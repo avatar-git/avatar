@@ -1,0 +1,3 @@
+# Exclude large FLAME texture PCA basis (600MB) — exceeds Vercel 100MB/file limit
+# Use tex_tex_dir_128x128_50.bin (9.4MB) for browser-side texture reconstruction
+public/models/flame/tex_tex_dir.bin

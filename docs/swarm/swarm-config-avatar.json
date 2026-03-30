@@ -1,0 +1,220 @@
+{
+  "projectSlug": "avatar",
+  "createdAt": "2026-03-30T04:00:00Z",
+  "lastUpdated": "2026-03-30T05:27:00Z",
+
+  "loop": {
+    "iteration": 0,
+    "maxIterations": 3,
+    "auditMode": "FULL",
+    "status": "executing",
+    "phase": "phase-1-reconciliation",
+    "closureGate": {
+      "noCriticals": false,
+      "noProductTruthViolations": false,
+      "noTenantFailures": true,
+      "noBillingContradictions": true,
+      "deploymentVerified": false,
+      "docsSynced": false,
+      "healthAboveBaseline": false,
+      "fitnessAbove75": false,
+      "allTodosResolved": false,
+      "deadLetterQueueClear": true
+    }
+  },
+
+  "fitness": {
+    "current": 45,
+    "baseline": 45,
+    "history": [
+      { "iteration": 0, "phase": "health-baseline", "score": 45 }
+    ],
+    "components": {
+      "healthScore": 57,
+      "resolutionRate": 12,
+      "testCoverageDelta": 40,
+      "truthAlignment": 30,
+      "deploymentReadiness": 20,
+      "entropyScore": 90
+    }
+  },
+
+  "health": {
+    "baseline": {
+      "typecheck": false,
+      "tests": false,
+      "smoke": false,
+      "build": false,
+      "boundaries": true,
+      "secrets": true,
+      "schemas": true,
+      "score": 3
+    },
+    "current": {
+      "typecheck": false,
+      "tests": false,
+      "smoke": false,
+      "build": false,
+      "boundaries": true,
+      "secrets": true,
+      "schemas": true,
+      "score": 3
+    },
+    "lastChecked": "2026-03-30T05:27:00Z",
+    "details": {
+      "typecheck_errors": "ml-core: 6 errors (dreamid-verifier missing import, restyle-adapter Uint8Array, fallback-strategy unknown prop)",
+      "test_failures": "2 of 114 tests fail (GLB export wiring, blendshape badge text mismatch)",
+      "smoke_failures": "1 of 108 smoke tests fail (blendshape badge expects '52' but page has different text)",
+      "build_errors": "avatar-server build fails (depends on ml-core typecheck errors)"
+    }
+  },
+
+  "agents": [],
+
+  "tasks": [
+    {
+      "id": "REM-ML-001",
+      "title": "Wire real face detection instead of hardcoded setFaceDetected(true)",
+      "type": "remediation",
+      "sourceChecklist": ["CHK-ML-002"],
+      "severity": "CRITICAL",
+      "wave": 0,
+      "status": "pending",
+      "assignedTo": null,
+      "dependencies": [],
+      "requiredSkills": ["SKL-ML-002", "SKL-FE-005"],
+      "healthGateResult": null,
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "id": "REM-UX-001",
+      "title": "Remove hardcoded verification scores (75%/85%/98.5%) — derive from actual pipeline",
+      "type": "remediation",
+      "sourceChecklist": ["CHK-UX-0022"],
+      "severity": "CRITICAL",
+      "wave": 0,
+      "status": "pending",
+      "assignedTo": null,
+      "dependencies": ["REM-ML-001"],
+      "requiredSkills": ["SKL-UX-001", "SKL-UX-007"],
+      "healthGateResult": null,
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "id": "REM-ML-002",
+      "title": "Replace pseudo-random shape params with photo-derived FLAME coefficients",
+      "type": "remediation",
+      "sourceChecklist": ["CHK-ML-001"],
+      "severity": "CRITICAL",
+      "wave": 0,
+      "status": "pending",
+      "assignedTo": null,
+      "dependencies": ["REM-ML-001"],
+      "requiredSkills": ["SKL-ML-001", "SKL-ML-003", "SKL-3D-005", "SKL-3D-006"],
+      "healthGateResult": null,
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "id": "REM-FE-001",
+      "title": "Fix ml-core typecheck errors (dreamid-verifier import, restyle Uint8Array, fallback-strategy prop)",
+      "type": "remediation",
+      "sourceChecklist": ["CHK-FE-001"],
+      "severity": "HIGH",
+      "wave": 0,
+      "status": "pending",
+      "assignedTo": null,
+      "dependencies": [],
+      "requiredSkills": ["SKL-FE-003"],
+      "healthGateResult": null,
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "id": "REM-UX-002",
+      "title": "Fix blendshape badge text to match reality (test expects '52 Blendshapes')",
+      "type": "remediation",
+      "sourceChecklist": ["CHK-UX-0023"],
+      "severity": "HIGH",
+      "wave": 0,
+      "status": "pending",
+      "assignedTo": null,
+      "dependencies": [],
+      "requiredSkills": ["SKL-FE-001", "SKL-BIZ-001"],
+      "healthGateResult": null,
+      "startedAt": null,
+      "completedAt": null
+    },
+    {
+      "id": "REM-BUILD-001",
+      "title": "Fix avatar-server build failure (cascading from ml-core type errors)",
+      "type": "remediation",
+      "sourceChecklist": ["CHK-FE-002"],
+      "severity": "HIGH",
+      "wave": 0,
+      "status": "pending",
+      "assignedTo": null,
+      "dependencies": ["REM-FE-001"],
+      "requiredSkills": ["SKL-FE-003", "SKL-BE-001"],
+      "healthGateResult": null,
+      "startedAt": null,
+      "completedAt": null
+    }
+  ],
+
+  "lockedFiles": [],
+
+  "escalations": [],
+
+  "deadLetterQueue": [],
+
+  "graduatedItems": [
+    {
+      "checklistId": "CHK-OPS-P0-001",
+      "description": "Durable job persistence via reconstruction-store.ts",
+      "graduatedAt": "2026-03-30T03:00:00Z",
+      "protectedFiles": ["packages/server/src/reconstruction-store.ts"],
+      "healthGateAtGraduation": 3
+    },
+    {
+      "checklistId": "CHK-OPS-P0-002",
+      "description": "Health probes + metrics export",
+      "graduatedAt": "2026-03-30T03:00:00Z",
+      "protectedFiles": ["packages/server/src/health.ts", "packages/server/src/metrics.ts"],
+      "healthGateAtGraduation": 3
+    },
+    {
+      "checklistId": "CHK-OPS-P0-003",
+      "description": "Model integrity SHA256 manifest verification",
+      "graduatedAt": "2026-03-30T03:00:00Z",
+      "protectedFiles": [],
+      "healthGateAtGraduation": 3
+    },
+    {
+      "checklistId": "CHK-CI-P0-001",
+      "description": "CI browser-first boundary enforcement",
+      "graduatedAt": "2026-03-30T03:00:00Z",
+      "protectedFiles": ["scripts/check-browser-boundary.sh", ".github/workflows/browser-first-guard.yml"],
+      "healthGateAtGraduation": 3
+    },
+    {
+      "checklistId": "CHK-SCHEMA-P0-001",
+      "description": "Schema versioning + Zod validation",
+      "graduatedAt": "2026-03-30T03:00:00Z",
+      "protectedFiles": [],
+      "healthGateAtGraduation": 3
+    }
+  ],
+
+  "skillCoverage": {
+    "assigned": 0,
+    "total": 61,
+    "gaps": [],
+    "escalations": []
+  },
+
+  "checkpoints": [],
+  "driftLog": []
+}

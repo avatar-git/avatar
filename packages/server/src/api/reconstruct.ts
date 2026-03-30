@@ -28,7 +28,13 @@ import {
 } from '../lib/reconstruction-store.js';
 import { metrics } from '../lib/metrics.js';
 import { validateBody } from '../middleware/validate.js';
-import { reconstructSchema, reconstructAndConformSchema } from '../schemas/index.js';
+import { reconstructSchema, reconstructAndConformSchema, reconstructFromVideoSchema } from '../schemas/index.js';
+import { ingestVideo, cleanupTempDir } from '../video/ingest.js';
+import {
+  reconstructFromVideo,
+  type VideoFrame,
+  type VideoReconstructionConfig,
+} from '../pipeline/video-reconstruction.js';
 
 export const reconstructRouter = Router();
 
@@ -258,6 +264,323 @@ reconstructRouter.post('/reconstruct-and-conform', validateBody(reconstructAndCo
     message: 'Reconstruction + conform pipeline started. Poll GET /identity/job/:id for status.',
   });
 });
+
+// ============================================================
+// POST /identity/reconstruct-from-video
+// Reconstruct identity from video file or pre-extracted frames.
+// ============================================================
+
+reconstructRouter.post('/reconstruct-from-video', validateBody(reconstructFromVideoSchema), async (req: Request, res: Response) => {
+  const { sessionId, orgId, projectId, videoUrl, frames: frameUrls, config: videoConfig } = req.body;
+
+  // Check avatar quota
+  const quota = await checkAvatarQuota(orgId, projectId ?? '', 'free');
+  if (!quota.allowed) {
+    res.status(402).json({
+      error: 'quota_exceeded',
+      message: `Monthly avatar limit reached (${quota.currentUsage}/${quota.limit}). Upgrade or wait for reset.`,
+      resetAt: quota.resetAt,
+    });
+    return;
+  }
+
+  const outputTier = videoConfig?.textureResolution === 2048 ? 'metahuman_ready' : 'standard';
+
+  // Idempotency check
+  const existing = reconstructionStore.getActiveBySessionId(sessionId, orgId);
+  if (existing) {
+    res.status(202).json({
+      jobId: existing.id,
+      status: existing.status,
+      progress: existing.progress,
+      steps: existing.steps.map((s) => ({ name: s.name, status: s.status })),
+      message: 'Idempotent: returning existing in-flight job for this session',
+    });
+    return;
+  }
+
+  const correlationId = (req as any).ctx?.correlationId as string | undefined;
+
+  const job: ReconstructionJobRecord = {
+    id: uuidv4(),
+    sessionId,
+    orgId,
+    projectId: projectId ?? null,
+    outputTier,
+    correlationId,
+    status: 'QUEUED',
+    progress: 0,
+    steps: [
+      { name: 'Video Ingest', status: videoUrl ? 'pending' : 'skipped' },
+      { name: 'Frame Selection', status: 'pending' },
+      { name: 'Per-Frame Encoding', status: 'pending' },
+      { name: 'Temporal Fusion', status: 'pending' },
+      { name: 'Texture Projection', status: 'pending' },
+      { name: 'Video Quality Assessment', status: 'pending' },
+      { name: 'Package Assembly', status: 'pending' },
+    ],
+    retryCount: 0,
+    createdAt: new Date().toISOString(),
+  };
+
+  await reconstructionStore.create(job);
+
+  // Run video pipeline async
+  runVideoPipeline(job, { videoUrl, frameUrls, config: videoConfig }).catch((err) => {
+    job.status = 'FAILED';
+    job.errorCode = 'VIDEO_RECONSTRUCTION_FAILED';
+    job.errorMessage = err instanceof Error ? err.message : String(err);
+    console.error(`[VIDEO-RECON] Job ${job.id} failed:`, err);
+    reconstructionStore.update(job.id, {
+      status: job.status,
+      errorCode: job.errorCode,
+      errorMessage: job.errorMessage,
+    });
+  });
+
+  res.status(202).json({
+    jobId: job.id,
+    status: job.status,
+    steps: job.steps.map((s) => ({ name: s.name, status: s.status })),
+    message: 'Video reconstruction pipeline started. Poll GET /identity/job/:id for status.',
+  });
+});
+
+/**
+ * Run the video-to-mesh pipeline.
+ */
+async function runVideoPipeline(
+  job: ReconstructionJobRecord,
+  opts: {
+    videoUrl?: string;
+    frameUrls?: string[];
+    config?: Partial<VideoReconstructionConfig>;
+  },
+): Promise<void> {
+  job.status = 'RECONSTRUCTING';
+  job.startedAt = new Date().toISOString();
+  job.progress = 5;
+  const pipelineStartMs = Date.now();
+  metrics.incrementCounter('video_reconstruction_started', { tier: job.outputTier });
+
+  const updateStep = (name: string, status: string, durationMs?: number) => {
+    const step = job.steps.find((s) => s.name.startsWith(name));
+    if (step) {
+      step.status = status;
+      if (durationMs !== undefined) step.durationMs = durationMs;
+    }
+    emitJobEvent(job.id, 'progress', {
+      progress: job.progress,
+      currentStep: `${name}: ${status}`,
+    });
+  };
+
+  let videoFrames: VideoFrame[];
+  let tempDir: string | undefined;
+
+  // ─── Video Ingest (if videoUrl provided) ────────────────────
+  if (opts.videoUrl) {
+    updateStep('Video Ingest', 'running');
+    try {
+      // Fetch video from URL
+      const response = await fetch(opts.videoUrl);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch video: HTTP ${response.status}`);
+      }
+      const videoBuffer = Buffer.from(await response.arrayBuffer());
+
+      const ingestResult = await ingestVideo(videoBuffer, {
+        extractFps: 2,
+        maxDurationSeconds: 30,
+        maxFrames: 60,
+      });
+
+      tempDir = ingestResult.tempDir;
+      videoFrames = ingestResult.frames.map((f) => ({
+        index: f.index,
+        timestampSeconds: f.timestampSeconds,
+        jpegBuffer: f.jpegBuffer,
+        width: f.width,
+        height: f.height,
+      }));
+
+      updateStep('Video Ingest', 'complete');
+      job.progress = 10;
+    } catch (err) {
+      updateStep('Video Ingest', 'failed');
+      throw err;
+    }
+  } else if (opts.frameUrls && opts.frameUrls.length > 0) {
+    // Pre-extracted frames from R2 URLs
+    updateStep('Video Ingest', 'skipped');
+    const frameBuffers = await Promise.all(
+      opts.frameUrls.map(async (url, i) => {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`Failed to fetch frame ${i}: HTTP ${resp.status}`);
+        return Buffer.from(await resp.arrayBuffer());
+      }),
+    );
+
+    videoFrames = frameBuffers.map((buf, i) => ({
+      index: i,
+      timestampSeconds: i * 0.5, // Assume 2fps extraction
+      jpegBuffer: buf,
+      width: 0, // Will be determined during frame selection
+      height: 0,
+    }));
+    job.progress = 10;
+  } else {
+    throw new Error('Either videoUrl or frames[] must be provided');
+  }
+
+  // ─── Run reconstruction pipeline ───────────────────────────
+  try {
+    updateStep('Frame Selection', 'running');
+    updateStep('Per-Frame Encoding', 'running');
+
+    const result = await reconstructFromVideo(videoFrames, {
+      ...opts.config,
+      enableMistralQA: opts.config?.enableMistralQA ?? isMistralEnabled(),
+      onProgress: (stage, progress) => {
+        job.progress = Math.min(progress, 95);
+        if (stage === 'frame_selection') {
+          updateStep('Frame Selection', progress >= 15 ? 'complete' : 'running');
+        } else if (stage === 'per_frame_inference') {
+          updateStep('Frame Selection', 'complete');
+          updateStep('Per-Frame Encoding', 'running');
+        } else if (stage === 'temporal_fusion') {
+          updateStep('Per-Frame Encoding', 'complete');
+          updateStep('Temporal Fusion', 'running');
+        } else if (stage === 'texture_projection') {
+          updateStep('Temporal Fusion', 'complete');
+          updateStep('Texture Projection', 'running');
+        } else if (stage === 'quality_assessment') {
+          updateStep('Texture Projection', 'complete');
+          updateStep('Video Quality Assessment', 'running');
+        } else if (stage === 'complete') {
+          updateStep('Video Quality Assessment', 'complete');
+        }
+      },
+    });
+
+    // ─── Package Assembly ─────────────────────────────────────
+    updateStep('Package Assembly', 'running');
+    job.status = 'PACKAGING';
+
+    const scope = { orgId: job.orgId, projectId: job.projectId ?? undefined, userId: job.sessionId };
+
+    const pkg = await assemblePackage({
+      jobId: job.id,
+      scope,
+      identity: {
+        shapeParams300: Array.from(result.fusedShape300) as unknown as number[],
+        flameParams236: Array.from(result.fusedParams236) as unknown as number[],
+        identityEmbedding512: Array.from(result.identityEmbedding) as unknown as number[],
+        confidence: {
+          overall: result.confidence,
+          shape: Math.max(0, 1 - (result.temporalConsistency?.overallScore ?? 0.8)),
+          expression: 0.9,
+          texture: result.textureCoverage,
+          detail: result.displacementMap ? 0.9 : 0.5,
+        },
+        viewCoverage: {
+          frontal: result.frameSelection.yawBinsCovered >= 1,
+          left45: result.frameSelection.yawBinsCovered >= 2,
+          right45: result.frameSelection.yawBinsCovered >= 3,
+          left90: result.frameSelection.yawBinsCovered >= 4,
+          right90: result.frameSelection.yawBinsCovered >= 5,
+          totalViews: result.frameSelection.frames.length,
+        },
+      },
+      meshVertices: result.meshVertices,
+      meshFaces: result.meshFaces,
+      meshUVs: result.meshUVs,
+      albedoTexturePng: Buffer.from(result.albedoTexture.buffer),
+      displacementExr: result.displacementMap ? Buffer.from(result.displacementMap.buffer) : undefined,
+      timing: {
+        preprocessingMs: result.timing.frameSelectionMs,
+        identityFusionMs: result.timing.perFrameInferenceMs + result.timing.temporalFusionMs,
+        detailEnhancementMs: 0,
+        textureProjectionMs: result.timing.textureProjectionMs,
+        packageAssemblyMs: 0,
+        totalMs: result.timing.totalMs,
+      },
+      viewCoverage: {
+        frontal: true,
+        left45: result.frameSelection.yawBinsCovered >= 2,
+        right45: result.frameSelection.yawBinsCovered >= 3,
+        left90: false,
+        right90: false,
+        totalViews: result.frameSelection.frames.length,
+      },
+    });
+
+    updateStep('Package Assembly', 'complete');
+    job.packageUrl = pkg.contents.identityJson;
+    job.status = 'COMPLETE';
+    job.progress = 100;
+    job.confidence = result.confidence;
+    job.completedAt = new Date().toISOString();
+
+    // QA status from video quality assessment
+    if (result.videoQuality) {
+      const passed = result.videoQuality.quality !== 'poor';
+      job.qaPreConformStatus = passed ? 'PASSED' : 'FAILED';
+      job.qaPreConformReasonCode = passed ? 'VIDEO_QUALITY_OK' : 'VIDEO_QUALITY_POOR';
+      job.qaPreConformSummary = `Video quality: ${result.videoQuality.quality} ` +
+        `(${result.videoQuality.issues.length} issues, confidence=${result.confidence.toFixed(3)})`;
+    } else {
+      job.qaPreConformStatus = 'PASSED';
+      job.qaPreConformReasonCode = 'AUTO_APPROVED';
+      job.qaPreConformSummary = 'Video QA disabled — auto-approved';
+    }
+
+    await reconstructionStore.update(job.id, {
+      status: job.status,
+      progress: job.progress,
+      steps: job.steps,
+      packageUrl: job.packageUrl,
+      confidence: job.confidence,
+      qaPreConformStatus: job.qaPreConformStatus,
+      qaPreConformReasonCode: job.qaPreConformReasonCode,
+      qaPreConformSummary: job.qaPreConformSummary,
+      completedAt: job.completedAt,
+    });
+
+    // Emit billable usage event
+    const event: UsageEvent = {
+      eventId: uuidv4(),
+      type: 'avatar.created',
+      orgId: job.orgId,
+      projectId: job.projectId ?? '',
+      appId: '',
+      jobId: job.id,
+      tier: job.outputTier,
+      timestamp: new Date().toISOString(),
+      metadata: {
+        inputSource: 'video',
+        inputFrames: result.frameSelection.frames.length,
+        durationMs: result.timing.totalMs,
+        videoQuality: result.videoQuality?.quality,
+      },
+    };
+    emitUsageEvent(event);
+
+    const durationMs = Date.now() - pipelineStartMs;
+    metrics.incrementCounter('video_reconstruction_completed', { tier: job.outputTier });
+    metrics.recordHistogram('video_reconstruction_duration_ms', durationMs, { tier: job.outputTier });
+
+    console.log(
+      `[VIDEO-RECON] Job ${job.id} complete in ${durationMs}ms ` +
+      `(${result.frameSelection.frames.length} frames, confidence=${result.confidence.toFixed(3)})`,
+    );
+  } finally {
+    // Clean up temp directory from video ingest
+    if (tempDir) {
+      await cleanupTempDir(tempDir);
+    }
+  }
+}
 
 // ============================================================
 // Pipeline Execution

@@ -179,3 +179,163 @@ export class TemporalFusionEngine {
     return frameScore * 0.4 + coverageScore * 0.3 + convergenceScore * 0.3;
   }
 }
+
+// ---------------------------------------------------------------------------
+// SPARK/SMIRK Tracking Frame (matches SPARKTrackingFrame from ml-core)
+// Redeclared here to avoid circular cross-package dependency.
+// ---------------------------------------------------------------------------
+
+export interface SPARKTrackingFrameCompat {
+  expression: Float32Array;  // 50-dim
+  pose: Float32Array;        // 6-dim (global_rot + jaw)
+  camera: Float32Array;      // 3-dim [scale, tx, ty]
+  shape: Float32Array;       // 100-dim
+  eyelids: Float32Array;     // 2-dim
+  timestampMs: number;
+  isValid: boolean;
+}
+
+export interface VideoFusionResult {
+  /** Temporally fused FLAME params (236-dim) — shape(100) + expression(50) + pose(6) + camera(3) + padding */
+  fusedParams: Float32Array;
+  /** Averaged shape from SMIRK tracking (100-dim) */
+  fusedShape: Float32Array;
+  /** Most neutral expression from tracking frames */
+  neutralExpression: Float32Array;
+  /** Best frontal frame index */
+  bestFrontalIdx: number;
+  /** Number of valid frames used */
+  validFrameCount: number;
+  /** Angle coverage 0-1 */
+  angleCoverage: number;
+  /** Overall confidence score */
+  confidence: number;
+}
+
+/**
+ * Fuse video frames using SPARK/SMIRK tracking results for temporally
+ * consistent shape averaging. This replaces the independent-frame fusion
+ * approach for the P5 video path.
+ *
+ * Strategy:
+ *   1. Filter to valid tracking frames (camera scale within range)
+ *   2. Compute trimmed mean of SMIRK shape params (drop top/bottom 10%)
+ *   3. Select most-neutral expression (lowest L2 norm of expression params)
+ *   4. Feed averaged shape + neutral expression into standard FLAME layout
+ *   5. Track angle coverage from pose params for quality scoring
+ *
+ * Handles variable frame counts: 6 (VideoCapture), 24 (ultra), 100+ (video upload).
+ *
+ * @param frames FusionImage array (for crop data passed to identity-fusion downstream)
+ * @param trackingResults Per-frame SPARK/SMIRK FLAME params
+ * @returns Fused result with temporally consistent shape
+ */
+export function fuseVideoFrames(
+  frames: Array<{ headPose: { yaw: number; pitch: number; roll: number }; quality: number }>,
+  trackingResults: SPARKTrackingFrameCompat[],
+): VideoFusionResult {
+  // Filter to valid frames only
+  const validIndices: number[] = [];
+  for (let i = 0; i < trackingResults.length; i++) {
+    if (trackingResults[i].isValid) {
+      validIndices.push(i);
+    }
+  }
+
+  if (validIndices.length === 0) {
+    throw new Error("No valid SPARK tracking frames — all frames failed confidence check");
+  }
+
+  // ── Step 1: Trimmed mean of shape params (100-dim) ──────────────
+  // Drop top/bottom 10% per dimension to reject outlier frames
+  const shapeDim = trackingResults[0].shape.length; // 100
+  const fusedShape = new Float32Array(shapeDim);
+  const trimCount = Math.max(1, Math.floor(validIndices.length * 0.1));
+
+  for (let d = 0; d < shapeDim; d++) {
+    // Collect dimension d across all valid frames
+    const vals = validIndices.map((idx) => trackingResults[idx].shape[d]);
+    vals.sort((a, b) => a - b);
+
+    // Trimmed mean: exclude top/bottom trimCount values
+    const lo = trimCount;
+    const hi = vals.length - trimCount;
+    let sum = 0;
+    let count = 0;
+    for (let k = lo; k < hi; k++) {
+      sum += vals[k];
+      count++;
+    }
+    fusedShape[d] = count > 0 ? sum / count : vals[Math.floor(vals.length / 2)];
+  }
+
+  // ── Step 2: Select most neutral expression ──────────────────────
+  // Neutral = lowest L2 norm of expression params (closest to zero expression)
+  let bestNeutralIdx = validIndices[0];
+  let bestNeutralNorm = Infinity;
+
+  for (const idx of validIndices) {
+    const expr = trackingResults[idx].expression;
+    let norm = 0;
+    for (let d = 0; d < expr.length; d++) {
+      norm += expr[d] * expr[d];
+    }
+    if (norm < bestNeutralNorm) {
+      bestNeutralNorm = norm;
+      bestNeutralIdx = idx;
+    }
+  }
+
+  const neutralExpression = new Float32Array(trackingResults[bestNeutralIdx].expression);
+
+  // ── Step 3: Best frontal frame (lowest absolute yaw from pose) ──
+  // Yaw is encoded in pose[1] (global rotation axis-angle, y-component)
+  let bestFrontalIdx = validIndices[0];
+  let bestFrontalYaw = Infinity;
+
+  for (const idx of validIndices) {
+    // Use head pose from frames if available, else estimate from tracking pose
+    const yaw = frames[idx]
+      ? Math.abs(frames[idx].headPose.yaw)
+      : Math.abs(trackingResults[idx].pose[1]); // axis-angle y ≈ yaw
+    if (yaw < bestFrontalYaw) {
+      bestFrontalYaw = yaw;
+      bestFrontalIdx = idx;
+    }
+  }
+
+  // ── Step 4: Angle coverage tracking ─────────────────────────────
+  const angleBins = new Set<number>();
+  for (const idx of validIndices) {
+    const yaw = frames[idx]
+      ? frames[idx].headPose.yaw
+      : trackingResults[idx].pose[1] * (180 / Math.PI); // Rough radians→degrees
+    const bin = Math.floor(((yaw % 360) + 360) % 360 / ANGLE_BIN_SIZE);
+    angleBins.add(bin);
+  }
+
+  // ── Step 5: Assemble 236-dim FLAME params ───────────────────────
+  // Layout: shape(100) + expression(50) + pose(6) + camera(3) + padding(77) = 236
+  const fusedParams = new Float32Array(FLAME_DIM);
+  fusedParams.set(fusedShape, 0);                    // dims 0-99: shape
+  fusedParams.set(neutralExpression, 100);            // dims 100-149: expression
+  fusedParams.set(trackingResults[bestFrontalIdx].pose, 150);    // dims 150-155: pose
+  fusedParams.set(trackingResults[bestFrontalIdx].camera, 156);  // dims 156-158: camera
+  // dims 159-235: padding (zeros) — reserved for texture/lighting codes
+
+  // ── Confidence scoring ──────────────────────────────────────────
+  const frameScore = Math.min(validIndices.length / 75, 1.0);
+  const coverageScore = angleBins.size / ANGLE_BINS_TOTAL;
+  const validRatio = validIndices.length / Math.max(trackingResults.length, 1);
+  const confidence = frameScore * 0.3 + coverageScore * 0.3 + validRatio * 0.4;
+
+  return {
+    fusedParams,
+    fusedShape,
+    neutralExpression,
+    bestFrontalIdx,
+    validFrameCount: validIndices.length,
+    angleCoverage: angleBins.size / ANGLE_BINS_TOTAL,
+    confidence,
+  };
+}

@@ -1,0 +1,83 @@
+{
+  "version": "1.1.0",
+  "description": "Alert definitions for Avatar platform monitoring. Compatible with Prometheus Alertmanager, Datadog, and PagerDuty.",
+  "alerts": [
+    {
+      "name": "high_failure_rate",
+      "metric": "reconstruction_failed",
+      "condition": "rate > 10%",
+      "window": "5m",
+      "severity": "critical",
+      "channel": "pagerduty",
+      "description": "Reconstruction failure rate exceeds 10% over 5 minutes. Indicates systemic pipeline issue.",
+      "instrumented": true,
+      "emittedBy": "packages/server/src/api/reconstruct.ts"
+    },
+    {
+      "name": "queue_backlog",
+      "metric": "active_jobs",
+      "condition": "> 50",
+      "window": "1m",
+      "severity": "warning",
+      "channel": "slack",
+      "description": "Active job count exceeds 50. May indicate worker stall or traffic spike.",
+      "instrumented": false,
+      "note": "Requires persistent job queue gauge. Phase 2: add setGauge('active_jobs') to job-store.ts on create/update."
+    },
+    {
+      "name": "webhook_delivery_failures",
+      "metric": "webhook_failed",
+      "condition": "rate > 5%",
+      "window": "15m",
+      "severity": "warning",
+      "channel": "slack",
+      "description": "Webhook delivery failure rate exceeds 5%. Check target endpoint health.",
+      "instrumented": false,
+      "note": "Phase 2: add incrementCounter('webhook_failed') to webhooks/dispatcher.ts on delivery failure."
+    },
+    {
+      "name": "mistral_api_errors",
+      "metric": "mistral_review_failed",
+      "condition": "> 3",
+      "window": "5m",
+      "severity": "critical",
+      "channel": "pagerduty",
+      "description": "More than 3 Mistral API errors in 5 minutes. Review pipeline may be down.",
+      "instrumented": false,
+      "note": "Phase 2: add incrementCounter('mistral_review_failed') to mistral/orchestrator.ts on API error."
+    },
+    {
+      "name": "billing_drift",
+      "metric": "reconciliation_drift",
+      "condition": "> 0",
+      "window": "1h",
+      "severity": "critical",
+      "channel": "pagerduty",
+      "description": "Billing event count does not match completed jobs. Immediate investigation required.",
+      "instrumented": false,
+      "note": "Phase 3: requires billing reconciliation loop in billing/usage-events.ts."
+    },
+    {
+      "name": "conform_timeout_rate",
+      "metric": "conform_failed",
+      "condition": "rate > 20%",
+      "window": "15m",
+      "severity": "warning",
+      "channel": "slack",
+      "description": "MetaHuman conform failure rate exceeds 20%. Check Unreal Worker connectivity.",
+      "instrumented": true,
+      "emittedBy": "packages/server/src/workers/unreal-worker.ts"
+    },
+    {
+      "name": "high_latency_reconstruction",
+      "metric": "reconstruction_duration_ms",
+      "condition": "p95 > 60000",
+      "window": "5m",
+      "severity": "warning",
+      "channel": "slack",
+      "description": "Reconstruction p95 latency exceeds 60 seconds. May indicate resource contention.",
+      "instrumented": true,
+      "emittedBy": "packages/server/src/api/reconstruct.ts"
+    }
+  ]
+}

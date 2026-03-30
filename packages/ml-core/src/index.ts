@@ -33,3 +33,10 @@ export {
   type TieredVerificationResult,
   type VerificationTier,
 } from "./identity/tiered-verification";
+export {
+  SPARKAdapter,
+  SMIRK_MODEL_PATHS,
+  type SPARKConfig,
+  type SPARKTrackingFrame,
+  type TrackingCallback,
+} from "./tracking/spark-adapter";

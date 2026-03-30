@@ -64,6 +64,25 @@ export type PipelineStatus =
 
 export type CaptureMode = "quick" | "standard" | "ultra";
 
+/** Blendshape indicators from live face tracking (mirrors LiveCameraCapture). */
+export interface BlendshapeIndicators {
+  browUp: number;
+  browDown: number;
+  eyeBlinkL: number;
+  eyeBlinkR: number;
+  mouthOpen: number;
+  mouthSmile: number;
+  jawOpen: number;
+  cheekPuff: number;
+}
+
+/** A single tracking frame with timestamp and blendshape data (mirrors LiveCameraCapture). */
+export interface FaceTrackingFrame {
+  timestamp: number;
+  blendshapes: BlendshapeIndicators;
+  confidence: number;
+}
+
 /** Device capability for telemetry and adaptive behavior */
 export interface DeviceInfo {
   tier: 1 | 2 | 3;
@@ -286,19 +305,13 @@ async function computeFLAMEMeshDirect(
 ): Promise<AvatarResult> {
   const startTime = performance.now();
 
-  // 1. Load FLAME data from CDN with IndexedDB cache (no server function in hot path)
-  const [vtBuf, fBuf, sdBuf, edBuf, uvBuf] = await Promise.all([
-    loadFLAMEAsset("v_template.bin"),
-    loadFLAMEAsset("faces.bin"),
-    loadFLAMEAsset("shapedirs.bin"),
-    loadFLAMEAsset("exprdirs.bin"),
-    loadFLAMEAsset("tex_vt.bin").catch(() => null),
-  ]);
+  // 1. Load FLAME model via FLAMELoader (handles all binary data + caching)
+  const { FLAMELoader, FLAMEModel } = await import("@morphaze/flame");
+  const flameLoader = new FLAMELoader({ baseUrl: FLAME_CDN_URL, numShapeParams: 100, numExprParams: 50 });
+  const flameData = await flameLoader.load();
+  const flameModel = new FLAMEModel(flameData);
 
-  const vTemplate = new Float32Array(vtBuf); // 5023×3
-  const facesRaw = new Int16Array(fBuf); // 9976×3
-  const shapedirs = new Float32Array(sdBuf); // 5023×3×100 (flattened)
-  const exprdirs = new Float32Array(edBuf); // 5023×3×50 (flattened)
+  // UVs come from flameData.uvs (loaded by FLAMELoader from tex_vt.bin)
 
   const NUM_VERTS = 5023;
   const NUM_SHAPE = 100;
@@ -357,47 +370,39 @@ async function computeFLAMEMeshDirect(
     decaFitConfidence = 0;
   }
 
-  // 3. FLAME forward pass: v = v_template + Σ β_i * shapedirs_i + Σ ψ_j * exprdirs_j
-  const vertices = new Float32Array(NUM_VERTS * 3);
-  vertices.set(vTemplate);
+  // 3. FLAME forward pass via FLAMEModel (correct row-major indexing + LBS skinning)
+  //    This replaces the inline blendshape math that had column-major indexing bugs
+  //    and was missing jaw LBS, pose correctives, and joint regression.
 
-  // Apply shape blendshapes (photo-derived identity)
-  for (let i = 0; i < NUM_SHAPE; i++) {
-    if (Math.abs(shapeParams[i]) < 1e-6) continue;
-    for (let v = 0; v < NUM_VERTS * 3; v++) {
-      vertices[v] += shapeParams[i] * shapedirs[i * NUM_VERTS * 3 + v];
-    }
-  }
+  // 3a. Rest-pose mesh for texture projection (no global rotation — DECA camera is calibrated for this)
+  const restPoseMesh = flameModel.forward({
+    shape: shapeParams,
+    expression: exprParams,
+    pose: new Float32Array(6), // zeroed pose = rest pose
+    camera: new Float32Array([cameraParams.scale, cameraParams.tx, cameraParams.ty]),
+    light: new Float32Array(27),
+  });
+  const verticesForProjection = restPoseMesh.vertices;
 
-  // Apply expression blendshapes (photo-derived expression)
-  for (let j = 0; j < NUM_EXPR; j++) {
-    if (Math.abs(exprParams[j]) < 1e-6) continue;
-    for (let v = 0; v < NUM_VERTS * 3; v++) {
-      vertices[v] += exprParams[j] * exprdirs[j * NUM_VERTS * 3 + v];
-    }
-  }
+  // 3b. Full posed mesh for viewport rendering (includes global rotation + jaw LBS)
+  const flameMesh = flameModel.forward({
+    shape: shapeParams,
+    expression: exprParams,
+    pose: poseParams,
+    camera: new Float32Array([cameraParams.scale, cameraParams.tx, cameraParams.ty]),
+    light: new Float32Array(27),
+  });
+  const vertices = flameMesh.vertices; // Float32Array(5023*3) with full pose applied
 
-  // 4. Save rest-pose FLAME-space vertices BEFORE pose application.
-  //    CRITICAL: The DECA camera params (scale, tx, ty) are calibrated for
-  //    the rest-pose mesh (no global rotation applied). Texture projection
-  //    must use these rest-pose vertices, NOT the posed or viewport-normalized
-  //    ones, or facial features will appear in wrong UV locations.
-  const verticesForProjection = new Float32Array(vertices);
+  // 5. Get faces from FLAME model (already validated by FLAMEModel)
+  const faces = flameMesh.faces instanceof Uint32Array
+    ? flameMesh.faces
+    : new Uint32Array(flameMesh.faces);
 
-  // 5. Convert faces (needed before texture projection)
-  const faces = new Uint32Array(facesRaw.length);
-  for (let i = 0; i < facesRaw.length; i++) {
-    // M-6 FIX: Guard against negative Int16 values wrapping to huge Uint32
-    if (facesRaw[i] < 0 || facesRaw[i] >= NUM_VERTS) {
-      throw new Error(`FLAME face index out of range at [${i}]: ${facesRaw[i]} (expected 0..${NUM_VERTS - 1})`);
-    }
-    faces[i] = facesRaw[i];
-  }
-
-  // 6. Generate UVs (use FLAME UV data if available, else generate spherical)
+  // 6. Generate UVs (use FLAME model UVs if available, else generate spherical)
   let uvs: Float32Array;
-  if (uvBuf) {
-    uvs = new Float32Array(uvBuf);
+  if (flameMesh.uvs && flameMesh.uvs.length > 0) {
+    uvs = flameMesh.uvs;
   } else {
     // Spherical UV fallback — uses FLAME-space vertices (not normalized)
     uvs = new Float32Array(NUM_VERTS * 2);
@@ -416,26 +421,8 @@ async function computeFLAMEMeshDirect(
   const texSize = mode === "ultra" ? 2048 : mode === "standard" ? 1024 : 1024;
   const texture = projectTextureUV(photo, texSize, verticesForProjection, faces, uvs, cameraParams);
 
-  // 8. Apply DECA pose to vertices via Rodrigues global rotation.
-  //    First 3 pose params = global head rotation (axis-angle).
-  //    Full LBS with jaw/eye is in FLAMEModel.forward(); here we apply global rotation only.
-  const globalRotAxisAngle = poseParams.subarray(0, 3);
-  const rotAngle = Math.sqrt(
-    globalRotAxisAngle[0] ** 2 +
-    globalRotAxisAngle[1] ** 2 +
-    globalRotAxisAngle[2] ** 2
-  );
-  if (rotAngle > 1e-6) {
-    const R = rodrigues(globalRotAxisAngle);
-    for (let i = 0; i < NUM_VERTS; i++) {
-      const vx = vertices[i * 3];
-      const vy = vertices[i * 3 + 1];
-      const vz = vertices[i * 3 + 2];
-      vertices[i * 3]     = R[0] * vx + R[1] * vy + R[2] * vz;
-      vertices[i * 3 + 1] = R[3] * vx + R[4] * vy + R[5] * vz;
-      vertices[i * 3 + 2] = R[6] * vx + R[7] * vy + R[8] * vz;
-    }
-  }
+  // 8. Pose already applied by FLAMEModel.forward() — includes global rotation,
+  //    jaw LBS, pose correctives, and joint regression. No manual Rodrigues needed.
 
   // 9. Viewport normalization: center and scale the posed mesh.
   //    Posed orientation preserved — mesh faces its natural direction.
@@ -933,6 +920,140 @@ async function fuseMultiPhotoDECA(
     light: avgLight,
     shapeParamsAreReal: true,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Video frame scoring — ranks frames by face confidence, sharpness, pose diversity
+// ---------------------------------------------------------------------------
+
+/** Score a single video frame for face detection quality and sharpness. */
+interface FrameScore {
+  index: number;
+  confidence: number;
+  sharpness: number;
+  yaw: number;  // head yaw from MediaPipe (for pose diversity)
+  /** Combined score: confidence * 0.6 + sharpness * 0.4 */
+  combined: number;
+}
+
+/**
+ * Compute a Laplacian-based sharpness score for an ImageData frame.
+ * Higher = sharper. Returns value in [0, 1] range.
+ */
+function computeSharpness(frame: ImageData): number {
+  const w = frame.width;
+  const h = frame.height;
+  const d = frame.data;
+  // Convert to grayscale luminance and compute Laplacian variance
+  let sumLap = 0;
+  let count = 0;
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const idx = (y * w + x) * 4;
+      const c = d[idx] * 0.299 + d[idx + 1] * 0.587 + d[idx + 2] * 0.114;
+      const t = d[((y - 1) * w + x) * 4] * 0.299 + d[((y - 1) * w + x) * 4 + 1] * 0.587 + d[((y - 1) * w + x) * 4 + 2] * 0.114;
+      const b = d[((y + 1) * w + x) * 4] * 0.299 + d[((y + 1) * w + x) * 4 + 1] * 0.587 + d[((y + 1) * w + x) * 4 + 2] * 0.114;
+      const l = d[(y * w + (x - 1)) * 4] * 0.299 + d[(y * w + (x - 1)) * 4 + 1] * 0.587 + d[(y * w + (x - 1)) * 4 + 2] * 0.114;
+      const r = d[(y * w + (x + 1)) * 4] * 0.299 + d[(y * w + (x + 1)) * 4 + 1] * 0.587 + d[(y * w + (x + 1)) * 4 + 2] * 0.114;
+      const lap = t + b + l + r - 4 * c;
+      sumLap += lap * lap;
+      count++;
+    }
+  }
+  const variance = count > 0 ? sumLap / count : 0;
+  // Normalize: typical face images have Laplacian variance 100-2000
+  return Math.min(1, variance / 1500);
+}
+
+/**
+ * Score video frames using MediaPipe face detection confidence and sharpness.
+ * Returns scored frames sorted by combined quality (best first).
+ */
+async function scoreVideoFrames(frames: ImageData[]): Promise<FrameScore[]> {
+  const { FaceLandmarkDetector } = await import("@morphaze/ml-core");
+  const detector = new FaceLandmarkDetector();
+  await detector.initialize();
+
+  const scores: FrameScore[] = [];
+
+  for (let i = 0; i < frames.length; i++) {
+    const frame = frames[i];
+    // Create canvas for MediaPipe detection (it needs canvas/image, not raw ImageData)
+    const canvas = typeof OffscreenCanvas !== "undefined"
+      ? new OffscreenCanvas(frame.width, frame.height)
+      : document.createElement("canvas");
+    canvas.width = frame.width;
+    canvas.height = frame.height;
+    const ctx = canvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+    if (!ctx) continue;
+    ctx.putImageData(frame, 0, 0);
+
+    let confidence = 0;
+    let yaw = 0;
+    try {
+      const result = await detector.detect(canvas);
+      if (result) {
+        confidence = result.confidence;
+        yaw = result.headRotation.yaw;
+      }
+    } catch {
+      // Detection failed for this frame — score 0
+    }
+
+    const sharpness = computeSharpness(frame);
+    scores.push({
+      index: i,
+      confidence,
+      sharpness,
+      yaw,
+      combined: confidence * 0.6 + sharpness * 0.4,
+    });
+  }
+
+  detector.dispose();
+
+  // Sort by combined score descending
+  scores.sort((a, b) => b.combined - a.combined);
+  return scores;
+}
+
+/**
+ * Select top N frames with pose diversity from scored frames.
+ * Ensures selected frames span a range of yaw angles for better multi-view reconstruction.
+ */
+function selectDiverseFrames(
+  scores: FrameScore[],
+  maxFrames: number,
+  minYawSpread: number = 0.05, // ~3 degrees minimum yaw difference
+): FrameScore[] {
+  if (scores.length <= maxFrames) return scores;
+
+  const selected: FrameScore[] = [];
+  // Always include the best frame
+  if (scores.length > 0) selected.push(scores[0]);
+
+  for (const score of scores.slice(1)) {
+    if (selected.length >= maxFrames) break;
+    // Check yaw diversity: skip if too similar to an already-selected frame
+    const tooSimilar = selected.some(
+      (s) => Math.abs(s.yaw - score.yaw) < minYawSpread
+    );
+    if (!tooSimilar) {
+      selected.push(score);
+    }
+  }
+
+  // If we haven't filled the quota with diverse frames, fill from remaining best
+  if (selected.length < maxFrames) {
+    for (const score of scores) {
+      if (selected.length >= maxFrames) break;
+      if (!selected.includes(score)) {
+        selected.push(score);
+      }
+    }
+  }
+
+  return selected;
 }
 
 // ---------------------------------------------------------------------------
@@ -1669,6 +1790,364 @@ export function useAvatarPipeline() {
   );
 
   // ---------------------------------------------------------------------------
+  // Video Frame Processing (6+ frames from VideoCapture with intelligent selection)
+  // ---------------------------------------------------------------------------
+
+  const processVideoFrames = useCallback(
+    async (frames: ImageData[]) => {
+      if (frames.length === 0) return;
+
+      // For 1-2 frames, just delegate to processPhotos
+      if (frames.length <= 2) {
+        return processPhotos(frames, "standard");
+      }
+
+      abortRef.current = false;
+
+      setState({
+        status: "detecting-face",
+        progress: 5,
+        result: null,
+        error: null,
+        verificationScore: null,
+        processingTimeMs: null,
+      });
+
+      try {
+        const startTime = performance.now();
+
+        // Step 1: Score each frame for face confidence, sharpness, and pose diversity
+        setState((s) => ({ ...s, status: "detecting-face", progress: 10 }));
+        console.log(`[Morphaze] Video mode: scoring ${frames.length} frames...`);
+        const scored = await scoreVideoFrames(frames);
+        if (abortRef.current) return;
+
+        // Filter out frames with no face detected
+        const validScored = scored.filter((s) => s.confidence > 0.3);
+        if (validScored.length === 0) {
+          throw new Error("No faces detected in video frames. Please ensure good lighting and face the camera.");
+        }
+
+        // Step 2: Select top 3-5 frames with diverse poses
+        const targetCount = Math.min(5, Math.max(3, validScored.length));
+        const selected = selectDiverseFrames(validScored, targetCount);
+        const selectedFrames = selected.map((s) => frames[s.index]);
+
+        console.log(
+          `[Morphaze] Video mode: selected ${selected.length}/${frames.length} frames — ` +
+          `confidences=[${selected.map((s) => s.confidence.toFixed(2)).join(",")}], ` +
+          `yaws=[${selected.map((s) => s.yaw.toFixed(3)).join(",")}]`
+        );
+
+        // Step 3: Run DECA on selected frames and fuse
+        setState((s) => ({ ...s, status: "predicting-params", progress: 30 }));
+        const fused = await fuseMultiPhotoDECA(selectedFrames);
+        if (abortRef.current) return;
+
+        if (!fused.shapeParamsAreReal) {
+          throw new Error("DECA inference failed on all selected video frames.");
+        }
+
+        // Step 4: Build FLAME mesh from fused params
+        setState((s) => ({ ...s, status: "building-mesh", progress: 55 }));
+
+        // Use the best frontal frame for texture projection
+        // (lowest absolute yaw among selected frames)
+        const bestFrontalIdx = selected.reduce(
+          (best, cur) => (Math.abs(cur.yaw) < Math.abs(best.yaw) ? cur : best),
+          selected[0]
+        ).index;
+        const textureFrame = frames[bestFrontalIdx];
+
+        const result = await computeFLAMEMeshDirect(textureFrame, "standard");
+
+        // Override shape params with fused multi-view values
+        if (fused.shapeParamsAreReal && result.shapeParamsAreReal) {
+          result.flameParams.shape = fused.shape;
+          result.flameParams.expression = fused.expression;
+          result.flameParams.pose = fused.pose;
+        }
+
+        if (abortRef.current) return;
+
+        // Step 5: Quality check and likeness scoring
+        setState((s) => ({ ...s, status: "generating-texture", progress: 75 }));
+
+        const qualityResult = runBrowserQualityCheck(
+          result.flameParams.shape,
+          result.flameParams.expression,
+          result.texture,
+          result.textureWidth,
+          result.textureHeight,
+        );
+
+        // Step 6: Identity verification across selected frames
+        setState((s) => ({ ...s, status: "verifying-identity", progress: 85 }));
+        const embeddings: Float32Array[] = [];
+        for (const frame of selectedFrames) {
+          const emb = await computeIdentityEmbedding(frame);
+          if (emb) embeddings.push(emb);
+        }
+
+        let identityConsistency = 1.0;
+        if (embeddings.length >= 2) {
+          const { IdentityEncoder } = await import("@morphaze/ml-core");
+          let totalSim = 0;
+          let pairs = 0;
+          for (let i = 0; i < embeddings.length; i++) {
+            for (let j = i + 1; j < embeddings.length; j++) {
+              totalSim += IdentityEncoder.computeSimilarity(embeddings[i], embeddings[j]);
+              pairs++;
+            }
+          }
+          identityConsistency = pairs > 0 ? totalSim / pairs : 0;
+        }
+
+        const likenessResult = await computeLikenessScore(
+          textureFrame,
+          qualityResult.compositeScore * 100,
+          result.shapeParamsAreReal,
+          result.texture,
+          result.textureWidth,
+          result.textureHeight,
+        );
+
+        const consistencyBoost = Math.round(identityConsistency * 5);
+        const verificationScore = Math.min(100, likenessResult.score + consistencyBoost);
+        const processingTimeMs = performance.now() - startTime;
+
+        // Cache FLAME data for editing
+        try {
+          flameCacheRef.current = {
+            vTemplate: new Float32Array(result.vertices.length).fill(0),
+            shapedirs: new Float32Array(0),
+            exprdirs: new Float32Array(0),
+            faces: result.faces instanceof Uint32Array ? result.faces : new Uint32Array(result.faces),
+            uvs: result.uvs,
+            numShape: 100,
+            numExpr: 50,
+          };
+          shapeParamsRef.current = new Float32Array(result.flameParams.shape);
+          exprParamsRef.current = new Float32Array(result.flameParams.expression);
+        } catch {
+          // Cache failure non-critical
+        }
+
+        setState({
+          status: "complete",
+          progress: 100,
+          result,
+          error: null,
+          verificationScore,
+          processingTimeMs,
+        });
+
+        console.log(
+          `[Morphaze] Video frame processing complete: ${frames.length} input → ${selected.length} selected, ` +
+          `identity consistency=${(identityConsistency * 100).toFixed(1)}%, ` +
+          `score=${verificationScore}, time=${processingTimeMs.toFixed(0)}ms`
+        );
+      } catch (err) {
+        setState({
+          status: "error",
+          progress: 0,
+          result: null,
+          error: err instanceof Error ? err.message : String(err),
+          verificationScore: null,
+          processingTimeMs: null,
+        });
+      }
+    },
+    [processPhotos]
+  );
+
+  // ---------------------------------------------------------------------------
+  // Live Session Processing (accumulated tracking frames → mesh construction)
+  // ---------------------------------------------------------------------------
+
+  const processLiveSession = useCallback(
+    async (trackingFrames: FaceTrackingFrame[], bestPhoto: ImageData) => {
+      if (trackingFrames.length === 0) return;
+
+      abortRef.current = false;
+
+      setState({
+        status: "detecting-face",
+        progress: 5,
+        result: null,
+        error: null,
+        verificationScore: null,
+        processingTimeMs: null,
+      });
+
+      try {
+        const startTime = performance.now();
+
+        // Step 1: Analyze tracking frames — average shape-related blendshape data
+        // and find the most neutral expression frame for mesh construction
+        setState((s) => ({ ...s, status: "predicting-params", progress: 15 }));
+
+        // Filter to high-confidence frames only
+        const highConfFrames = trackingFrames.filter((f) => f.confidence >= 0.7);
+        const usableFrames = highConfFrames.length > 0 ? highConfFrames : trackingFrames;
+
+        console.log(
+          `[Morphaze] Live session: ${trackingFrames.length} total frames, ${usableFrames.length} high-confidence`
+        );
+
+        // Find the most neutral expression frame (lowest total blendshape activation)
+        let mostNeutralIdx = 0;
+        let lowestActivation = Infinity;
+        for (let i = 0; i < usableFrames.length; i++) {
+          const bs = usableFrames[i].blendshapes;
+          const activation =
+            bs.browUp + bs.browDown + bs.eyeBlinkL + bs.eyeBlinkR +
+            bs.mouthOpen + bs.mouthSmile + bs.jawOpen + bs.cheekPuff;
+          if (activation < lowestActivation) {
+            lowestActivation = activation;
+            mostNeutralIdx = i;
+          }
+        }
+
+        // Compute average blendshape values across session for temporal stability
+        const avgBlendshapes: Record<string, number> = {};
+        const bsKeys: (keyof FaceTrackingFrame["blendshapes"])[] = [
+          "browUp", "browDown", "eyeBlinkL", "eyeBlinkR",
+          "mouthOpen", "mouthSmile", "jawOpen", "cheekPuff",
+        ];
+        for (const key of bsKeys) {
+          let sum = 0;
+          for (const frame of usableFrames) {
+            sum += frame.blendshapes[key];
+          }
+          avgBlendshapes[key] = sum / usableFrames.length;
+        }
+
+        // Compute temporal stability metric: how consistent were the tracking frames
+        // Lower variance = more stable tracking = higher confidence in the result
+        let totalVariance = 0;
+        for (const key of bsKeys) {
+          const mean = avgBlendshapes[key];
+          let variance = 0;
+          for (const frame of usableFrames) {
+            const diff = frame.blendshapes[key] - mean;
+            variance += diff * diff;
+          }
+          totalVariance += variance / usableFrames.length;
+        }
+        const temporalStability = Math.max(0, Math.min(1, 1 - totalVariance / 4));
+
+        if (abortRef.current) return;
+
+        // Step 2: Run DECA on the bestPhoto to get shape params
+        setState((s) => ({ ...s, status: "predicting-params", progress: 35 }));
+        const decaResult = await runDECAInference(bestPhoto).catch(() => null);
+
+        if (abortRef.current) return;
+
+        // Step 3: Build FLAME mesh from the bestPhoto
+        setState((s) => ({ ...s, status: "building-mesh", progress: 55 }));
+        const result = await computeFLAMEMeshDirect(bestPhoto, "quick");
+
+        // If DECA succeeded, override expression with the most neutral expression
+        // from the live tracking session (the DECA inference may capture a non-neutral moment)
+        if (decaResult && result.shapeParamsAreReal) {
+          // Zero out expression to get neutral face shape — live tracking provides expressions separately
+          const neutralExpr = new Float32Array(50);
+          // Map the neutral frame's blendshapes to FLAME expression damping
+          const neutralBs = usableFrames[mostNeutralIdx].blendshapes;
+          // Scale down any residual expression from the tracking neutral frame
+          const dampingFactor = 0.1; // Keep expressions very subtle for base mesh
+          neutralExpr[0] = neutralBs.jawOpen * dampingFactor;  // jaw
+          neutralExpr[1] = neutralBs.mouthOpen * dampingFactor; // lips
+          neutralExpr[2] = neutralBs.mouthSmile * dampingFactor; // smile
+          result.flameParams.expression = neutralExpr;
+        }
+
+        if (abortRef.current) return;
+
+        // Step 4: Quality check
+        setState((s) => ({ ...s, status: "generating-texture", progress: 75 }));
+
+        const qualityResult = runBrowserQualityCheck(
+          result.flameParams.shape,
+          result.flameParams.expression,
+          result.texture,
+          result.textureWidth,
+          result.textureHeight,
+        );
+
+        // Step 5: Likeness scoring
+        setState((s) => ({ ...s, status: "verifying-identity", progress: 90 }));
+
+        const likenessResult = await computeLikenessScore(
+          bestPhoto,
+          qualityResult.compositeScore * 100,
+          result.shapeParamsAreReal,
+          result.texture,
+          result.textureWidth,
+          result.textureHeight,
+        );
+
+        // Boost score with temporal stability (stable tracking = reliable result)
+        const stabilityBoost = Math.round(temporalStability * 3); // up to +3 points
+        const verificationScore = Math.min(100, likenessResult.score + stabilityBoost);
+        const processingTimeMs = performance.now() - startTime;
+
+        // Populate blendshapes map from averaged live tracking data
+        const blendshapeMap = new Map<string, number>();
+        for (const [key, value] of Object.entries(avgBlendshapes)) {
+          blendshapeMap.set(key, value);
+        }
+        result.blendshapes = blendshapeMap;
+
+        // Cache FLAME data for editing
+        try {
+          flameCacheRef.current = {
+            vTemplate: new Float32Array(result.vertices.length).fill(0),
+            shapedirs: new Float32Array(0),
+            exprdirs: new Float32Array(0),
+            faces: result.faces instanceof Uint32Array ? result.faces : new Uint32Array(result.faces),
+            uvs: result.uvs,
+            numShape: 100,
+            numExpr: 50,
+          };
+          shapeParamsRef.current = new Float32Array(result.flameParams.shape);
+          exprParamsRef.current = new Float32Array(result.flameParams.expression);
+        } catch {
+          // Cache failure non-critical
+        }
+
+        setState({
+          status: "complete",
+          progress: 100,
+          result,
+          error: null,
+          verificationScore,
+          processingTimeMs,
+        });
+
+        console.log(
+          `[Morphaze] Live session processing complete: ${trackingFrames.length} frames, ` +
+          `temporal stability=${(temporalStability * 100).toFixed(1)}%, ` +
+          `neutral frame=${mostNeutralIdx} (activation=${lowestActivation.toFixed(2)}), ` +
+          `score=${verificationScore}, time=${processingTimeMs.toFixed(0)}ms`
+        );
+      } catch (err) {
+        setState({
+          status: "error",
+          progress: 0,
+          result: null,
+          error: err instanceof Error ? err.message : String(err),
+          verificationScore: null,
+          processingTimeMs: null,
+        });
+      }
+    },
+    []
+  );
+
+  // ---------------------------------------------------------------------------
   // Undo / Redo — lightweight linear history for shape edits
   // ---------------------------------------------------------------------------
 
@@ -1900,6 +2379,10 @@ export function useAvatarPipeline() {
     processPhoto,
     /** Multi-photo processing with DECA fusion + cross-photo identity consistency (Standard mode) */
     processPhotos,
+    /** Video mode: score & select best frames from 6+ video frames, fuse via multi-view DECA */
+    processVideoFrames,
+    /** Live mode: accumulate tracking frames over time, construct mesh from best neutral photo */
+    processLiveSession,
     updateShape,
     reset,
     undo,

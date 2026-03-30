@@ -126,6 +126,26 @@ export interface SPARKConfig {
  */
 export type TrackingCallback = (frame: SPARKTrackingFrame) => void;
 
+/**
+ * Browser-loadable SMIRK ONNX model paths.
+ * These correspond to the split SMIRK encoder exports from
+ * export_runs/2026-03-29T21-39-50_full_release/
+ *
+ * Three separate models (pose, shape, expression) allow selective loading:
+ *   - Pose-only mode: load smirk_pose.onnx (~1.7MB) for head tracking
+ *   - Full tracking: load all three for complete FLAME parameter estimation
+ *
+ * SHA256 hashes are pinned in packages/avatar/src/model-hashes.ts.
+ */
+export const SMIRK_MODEL_PATHS = {
+  /** Pose encoder: global_rot(3) + jaw(3) → 6-dim pose */
+  pose: "smirk_pose.onnx",
+  /** Shape encoder: identity shape → 300-dim (truncated to 100) */
+  shape: "smirk_shape.onnx",
+  /** Expression encoder: blendshapes → 50-dim expression + 2-dim eyelids */
+  expression: "smirk_expression.onnx",
+} as const;
+
 export class SPARKAdapter {
   private sessionManager: ONNXSessionManager;
   private config: Required<SPARKConfig>;
@@ -453,5 +473,73 @@ export class SPARKAdapter {
 
   get isTracking(): boolean {
     return this.tracking;
+  }
+
+  /**
+   * Encode a batch of video frames and return per-frame FLAME tracking results
+   * with temporal smoothing applied between consecutive frames.
+   *
+   * Unlike real-time tracking (startTracking), this processes an array of
+   * pre-extracted frames sequentially — suitable for offline video pipelines
+   * (P5 video upload, VideoCapture 6-frame, ultra 24-frame, or 100+ frame
+   * video ingest).
+   *
+   * ONNX runtime cannot batch dynamic images in a single inference call,
+   * so frames are processed sequentially. Temporal smoothing (EMA with
+   * alpha=0.3) is applied between consecutive frames for expression, pose,
+   * camera, and eyelid parameters. Shape is averaged across all frames
+   * using a running mean (matching SPARK's per-subject adaptation from
+   * face_encoder.py lines 64-65).
+   *
+   * @param frames Array of face-cropped ImageData at CROP_RESOLUTION (224x224)
+   * @returns Array of tracking results with per-frame FLAME params
+   */
+  async encodeVideoFrames(frames: ImageData[]): Promise<SPARKTrackingFrame[]> {
+    if (!this.loaded) throw new Error("SPARK model not loaded. Call load() first.");
+    if (frames.length === 0) return [];
+
+    // Save and isolate temporal state so batch encoding doesn't pollute
+    // any ongoing real-time tracking session's smoothing state
+    const savedShapeAccumulator = this.shapeAccumulator;
+    const savedShapeFrameCount = this.shapeFrameCount;
+    const savedPrevExpression = this.prevExpression;
+    const savedPrevPose = this.prevPose;
+    const savedPrevCamera = this.prevCamera;
+    const savedPrevEyelids = this.prevEyelids;
+
+    // Reset temporal state for this batch
+    this.shapeAccumulator = null;
+    this.shapeFrameCount = 0;
+    this.prevExpression = null;
+    this.prevPose = null;
+    this.prevCamera = null;
+    this.prevEyelids = null;
+
+    // Override smoothing to batch EMA alpha=0.3
+    const savedSmoothing = this.config.temporalSmoothing;
+    this.config.temporalSmoothing = 0.3;
+
+    const results: SPARKTrackingFrame[] = [];
+
+    try {
+      // Process frames sequentially — ONNX can't batch dynamic images
+      for (let i = 0; i < frames.length; i++) {
+        const result = await this.encodeFrame(frames[i]);
+        // Override timestamp with frame index-based timing for video consistency
+        result.timestampMs = i * (1000 / 30); // Assume 30fps spacing
+        results.push(result);
+      }
+    } finally {
+      // Restore previous temporal state
+      this.shapeAccumulator = savedShapeAccumulator;
+      this.shapeFrameCount = savedShapeFrameCount;
+      this.prevExpression = savedPrevExpression;
+      this.prevPose = savedPrevPose;
+      this.prevCamera = savedPrevCamera;
+      this.prevEyelids = savedPrevEyelids;
+      this.config.temporalSmoothing = savedSmoothing;
+    }
+
+    return results;
   }
 }

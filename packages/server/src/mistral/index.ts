@@ -20,6 +20,15 @@ export type { ToolDefinition } from './tools';
 export {
   captureTools,
   reconstructionTools,
+  videoReconstructionTools,
   postConformTools,
   allTools,
 } from './tools';
+
+export {
+  videoQualityTools,
+  assessVideoQuality,
+  checkTemporalConsistency,
+  executeAssessVideoQuality,
+  executeCheckTemporalConsistency,
+} from './tools/video-quality';

@@ -25,7 +25,7 @@ import UltraCapture360 from "@/components/capture/UltraCapture360";
 import VideoCapture from "@/components/capture/VideoCapture";
 import LiveCameraCapture from "@/components/capture/LiveCameraCapture";
 import LanguageSelector from "@/components/ui/LanguageSelector";
-import { useAvatarPipeline, type CaptureMode } from "@/hooks/useAvatarPipeline";
+import { useAvatarPipeline, type CaptureMode, type FaceTrackingFrame } from "@/hooks/useAvatarPipeline";
 import BodyProportionSliders from "@/components/editor/BodyProportionSliders";
 
 const AvatarViewport = lazy(() => import("@/components/AvatarViewport"));
@@ -1480,9 +1480,11 @@ function AvatarApp() {
                 {captureMode === "video" && (
                   <motion.div key="v" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                     <VideoCapture
-                      onCapture={(frames) => {
-                        // Use the first extracted frame for the pipeline (multi-frame support TBD)
-                        if (frames.length > 0) handleCapture(frames[0]);
+                      onCapture={async (frames) => {
+                        if (frames.length === 0) return;
+                        setAppState("processing");
+                        await pipeline.processVideoFrames(frames);
+                        setAppState("editor");
                       }}
                     />
                   </motion.div>
@@ -1490,9 +1492,17 @@ function AvatarApp() {
                 {captureMode === "live" && (
                   <motion.div key="l" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                     <LiveCameraCapture
-                      onSessionRecorded={(session) => {
-                        // Session recording captured — integration with pipeline TBD
-                        console.log(`[Morphaze] Live session recorded: ${session.length} frames`);
+                      onSessionRecorded={async (session, bestPhoto) => {
+                        if (session.length === 0) return;
+                        setAppState("processing");
+                        // Map LiveCameraCapture TrackingFrame to pipeline FaceTrackingFrame
+                        const trackingFrames: FaceTrackingFrame[] = session.map((f) => ({
+                          timestamp: f.timestamp,
+                          blendshapes: f.blendshapes,
+                          confidence: f.confidence,
+                        }));
+                        await pipeline.processLiveSession(trackingFrames, bestPhoto);
+                        setAppState("editor");
                       }}
                     />
                   </motion.div>

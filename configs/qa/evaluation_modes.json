@@ -1,0 +1,24 @@
+{
+  "version": "1.0.0",
+  "modes": {
+    "hard_rules_only": {
+      "runHardRules": true,
+      "executeMistralSoftReview": false,
+      "enforceMistralDecision": false
+    },
+    "shadow": {
+      "runHardRules": true,
+      "executeMistralSoftReview": true,
+      "enforceMistralDecision": false,
+      "logMistralDecisions": true
+    },
+    "full": {
+      "runHardRules": true,
+      "executeMistralSoftReview": true,
+      "enforceMistralDecision": true,
+      "logMistralDecisions": true
+    }
+  },
+  "defaultMode": "hard_rules_only",
+  "_note": "Changed from 'shadow' (log-only) to 'hard_rules_only' (enforcing). Hard rules block failing jobs without Mistral API dependency. Upgrade to 'full' once Mistral integration is production-tested."
+}

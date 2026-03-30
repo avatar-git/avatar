@@ -25,15 +25,15 @@ interface BlendshapeIndicators {
 }
 
 /** A single tracking frame with timestamp and blendshape data. */
-interface TrackingFrame {
+export interface TrackingFrame {
   timestamp: number;
   blendshapes: BlendshapeIndicators;
   confidence: number;
 }
 
 interface Props {
-  /** Called with recorded tracking session data. */
-  onSessionRecorded?: (frames: TrackingFrame[]) => void;
+  /** Called with recorded tracking session data and a snapshot photo for texture projection. */
+  onSessionRecorded?: (frames: TrackingFrame[], bestPhoto: ImageData) => void;
   /** Called each frame with live blendshape data for avatar mirroring. */
   onLiveFrame?: (frame: TrackingFrame) => void;
 }
@@ -174,7 +174,24 @@ export default function LiveCameraCapture({ onSessionRecorded, onLiveFrame }: Pr
     setIsRecording(false);
     const frames = [...sessionFramesRef.current];
     if (onSessionRecorded && frames.length > 0) {
-      onSessionRecorded(frames);
+      // Capture a snapshot from the live video feed for texture projection
+      let bestPhoto: ImageData;
+      const video = videoRef.current;
+      if (video && video.videoWidth > 0 && video.videoHeight > 0) {
+        const snapCanvas = document.createElement("canvas");
+        snapCanvas.width = video.videoWidth;
+        snapCanvas.height = video.videoHeight;
+        const ctx = snapCanvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(video, 0, 0);
+          bestPhoto = ctx.getImageData(0, 0, snapCanvas.width, snapCanvas.height);
+        } else {
+          bestPhoto = new ImageData(224, 224);
+        }
+      } else {
+        bestPhoto = new ImageData(224, 224);
+      }
+      onSessionRecorded(frames, bestPhoto);
     }
   }, [onSessionRecorded]);
 

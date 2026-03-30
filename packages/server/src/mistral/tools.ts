@@ -247,6 +247,7 @@ export const escalateToHuman: ToolDefinition = {
 
 import { topologyTools } from './tools/topology.js';
 import { postConformTools as conformQATools } from './tools/conform-qa.js';
+import { videoQualityTools } from './tools/video-quality.js';
 
 // ─── All tools grouped by stage ────────────────────────────────────
 
@@ -277,6 +278,17 @@ export const postConformTools: ToolDefinition[] = [
   escalateToHuman,
 ];
 
+export const videoReconstructionTools: ToolDefinition[] = [
+  ...videoQualityTools,  // assess_video_quality, check_temporal_consistency
+  getReconstructionMetrics,
+  compareIdentityEmbeddings,
+  inspectTextureQuality,
+  checkLandmarkStability,
+  suggestRetryParams,
+  emitDecision,
+  escalateToHuman,
+];
+
 export const descriptionTools: ToolDefinition[] = [
   describeToFlameParams,
   emitDecision,
@@ -292,6 +304,7 @@ export const allTools: ToolDefinition[] = [
   inspectTextureQuality,
   checkLandmarkStability,
   ...topologyTools,
+  ...videoQualityTools,
   suggestRetryParams,
   comparePrePostConform,
   measureRegionalDrift,

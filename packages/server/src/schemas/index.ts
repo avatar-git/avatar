@@ -108,6 +108,33 @@ export const reconstructAndConformSchema = reconstructSchema.extend({
 export type ReconstructAndConformInput = z.infer<typeof reconstructAndConformSchema>;
 
 // ---------------------------------------------------------------------------
+// Video Reconstruction Schemas
+// ---------------------------------------------------------------------------
+
+export const reconstructFromVideoSchema = z.object({
+  sessionId: z.string().min(1).max(256),
+  orgId: z.string().min(1).max(256),
+  projectId: z.string().max(256).optional(),
+  /** Direct video URL (R2 presigned or public) */
+  videoUrl: z.string().url().optional(),
+  /** Pre-extracted frame URLs (R2 presigned) — alternative to videoUrl */
+  frames: z.array(z.string().url()).min(1).max(60).optional(),
+  config: z.object({
+    targetFrames: z.number().int().min(4).max(24).optional(),
+    minFrames: z.number().int().min(1).max(24).optional(),
+    maxFrames: z.number().int().min(4).max(60).optional(),
+    minSharpness: z.number().min(0).max(100).optional(),
+    enableMistralQA: z.boolean().optional(),
+    textureResolution: z.union([z.literal(512), z.literal(1024), z.literal(2048)]).optional(),
+  }).optional(),
+  schemaVersion: schemaVersionField,
+}).refine(
+  (data) => data.videoUrl || (data.frames && data.frames.length > 0),
+  { message: 'Either videoUrl or frames[] must be provided' },
+);
+export type ReconstructFromVideoInput = z.infer<typeof reconstructFromVideoSchema>;
+
+// ---------------------------------------------------------------------------
 // Batch Schemas
 // ---------------------------------------------------------------------------
 
@@ -175,6 +202,7 @@ export const SCHEMA_REGISTRY = {
   'capture.analyze': { schema: captureAnalyzeSchema, version: 1 },
   'reconstruct': { schema: reconstructSchema, version: 1 },
   'reconstruct-and-conform': { schema: reconstructAndConformSchema, version: 1 },
+  'reconstruct-from-video': { schema: reconstructFromVideoSchema, version: 1 },
   'batch.submit': { schema: batchSubmitSchema, version: 1 },
   'upload-urls': { schema: uploadUrlsSchema, version: 1 },
   'consent': { schema: consentSchema, version: 1 },

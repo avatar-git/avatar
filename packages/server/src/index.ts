@@ -64,9 +64,14 @@ export {
 } from './billing/stripe-integration.js';
 export { billingRouter } from './api/billing.js';
 
+// Video-to-mesh reconstruction pipeline
+export { reconstructFromVideo } from './pipeline/video-reconstruction.js';
+export type { VideoFrame, VideoReconstructionConfig, VideoReconstructionResult } from './pipeline/video-reconstruction.js';
+
 // Month 2: Video streaming + DNA blending + identity consistency
 export { streamReconstructRouter } from './api/stream-reconstruct.js';
-export { TemporalFusionEngine } from './pipeline/temporal-fusion.js';
+export { TemporalFusionEngine, fuseVideoFrames } from './pipeline/temporal-fusion.js';
+export type { VideoFusionResult, SPARKTrackingFrameCompat } from './pipeline/temporal-fusion.js';
 export { blendFlameParams, blendMicaShapes } from './blend/avatar-dna.js';
 export { applyCanonicalPrior, updateCanonical, deleteCanonical } from './identity/canonical-store.js';
 export { ExpressionRetargeter } from './transfer/expression-retarget.js';
@@ -131,6 +136,7 @@ export {
   SCHEMA_REGISTRY,
   reconstructSchema,
   reconstructAndConformSchema,
+  reconstructFromVideoSchema,
   captureSessionCreateSchema,
   captureAnalyzeSchema,
   batchSubmitSchema,

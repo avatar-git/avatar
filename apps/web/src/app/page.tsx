@@ -29,6 +29,7 @@ import { useAvatarPipeline, type CaptureMode, type FaceTrackingFrame } from "@/h
 import BodyProportionSliders from "@/components/editor/BodyProportionSliders";
 
 const AvatarViewport = lazy(() => import("@/components/AvatarViewport"));
+const EditorLayout = lazy(() => import("@/components/editor/EditorLayout"));
 
 /**
  * Browser-native GLB export using Three.js GLTFExporter.
@@ -1569,132 +1570,92 @@ function AvatarApp() {
             </motion.div>
           )}
 
-          {/* ═══ EDITOR STATE ═══ */}
+          {/* ═══ EDITOR STATE — Game-like Character Studio ═══ */}
           {appState === "editor" && pipeline.result && (
             <motion.div
               key="editor"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="py-4"
+              className="fixed inset-0 z-[100]"
             >
-              {/* Header with stats */}
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="text-xl font-semibold">Avatar Editor</h2>
-                  <p className="text-sm text-slate-400">
-                    {pipeline.result.vertices.length / 3} vertices •{" "}
-                    {pipeline.result.faces.length / 3} triangles •{" "}
-                    {Math.round(pipeline.result.processingTimeMs)}ms
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-                    <span className="text-xs text-emerald-400">
-                      Processing complete
-                    </span>
-                  </div>
-                  <div className="px-3 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20">
-                    <span className="text-xs text-indigo-400">
-                      {captureMode === "quick"
-                        ? "Quick"
-                        : captureMode === "standard"
-                          ? "Standard"
-                          : "Ultra"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Editor: Sliders + Viewport */}
-              <div className="flex gap-4">
-                {/* Face shape sliders */}
-                <div className="w-64 shrink-0 glass-panel rounded-xl p-5 hidden md:block">
-                  <BodyProportionSliders
-                    onChange={(id, value) => {
-                      // id is "shape-N" — extract PCA index and update
-                      const match = id.match(/^shape-(\d+)$/);
-                      if (match) {
-                        pipeline.updateShape(parseInt(match[1], 10), value);
-                      }
-                    }}
-                  />
-                </div>
-
-                {/* 3D Viewport */}
-                <div className="flex-1 h-[600px] rounded-2xl overflow-hidden border border-white/10 relative">
-                  <Suspense
-                    fallback={
-                      <div className="w-full h-full flex items-center justify-center bg-slate-900">
-                        <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+              <Suspense fallback={<div className="w-full h-full bg-[#060e20]" />}>
+                <EditorLayout
+                  avatarName={`Avatar-${Math.abs(pipeline.result.vertices[0] * 1e4 | 0).toString(16).slice(-4).toUpperCase()}`}
+                  avatarSubtitle={`${captureMode === "quick" ? "Quick" : captureMode === "standard" ? "Standard" : "Ultra"} • ${pipeline.executionOrigin?.includes("webgpu") ? "WebGPU" : pipeline.executionOrigin?.includes("wasm") ? "WASM" : "WebGL 2"}`}
+                  onSave={() => exportAvatarGLB(pipeline.result!, (captureMode === "video" ? "standard" : captureMode === "live" ? "quick" : captureMode) as CaptureMode)}
+                  viewport={
+                    <div className="w-full h-full relative">
+                      <Suspense fallback={
+                        <div className="w-full h-full flex items-center justify-center bg-[#0b1325]">
+                          <div className="w-8 h-8 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />
+                        </div>
+                      }>
+                        <AvatarViewport
+                          vertices={pipeline.result.vertices}
+                          faces={pipeline.result.faces}
+                          uvs={pipeline.result.uvs}
+                          texture={pipeline.result.texture}
+                          textureWidth={pipeline.result.textureWidth}
+                          textureHeight={pipeline.result.textureHeight}
+                        />
+                      </Suspense>
+                      <div className="absolute top-4 left-4 flex gap-2 pointer-events-none">
+                        <span className="px-2 py-1 rounded bg-black/60 backdrop-blur text-xs text-cyan-400">
+                          {pipeline.executionOrigin?.includes("webgpu") ? "WebGPU" : pipeline.executionOrigin?.includes("wasm") ? "WASM (CPU)" : "WebGL 2.0"} • 60fps
+                        </span>
+                        <span className="px-2 py-1 rounded bg-black/60 backdrop-blur text-xs text-emerald-400">
+                          {pipeline.result.vertices.length / 3} verts
+                        </span>
                       </div>
-                    }
-                  >
-                    <AvatarViewport
-                      vertices={pipeline.result.vertices}
-                      faces={pipeline.result.faces}
-                      uvs={pipeline.result.uvs}
-                      texture={pipeline.result.texture}
-                      textureWidth={pipeline.result.textureWidth}
-                      textureHeight={pipeline.result.textureHeight}
-                    />
-                  </Suspense>
-
-                  {/* Viewport overlay badges — M-1 FIX: show actual rendering backend */}
-                  <div className="absolute top-4 left-4 flex flex-col gap-2">
-                    <div className="px-2.5 py-1 rounded bg-black/60 backdrop-blur text-xs text-cyan-400">
-                      {pipeline.executionOrigin?.includes("webgpu") ? "WebGPU" : pipeline.executionOrigin?.includes("wasm") ? "WASM (CPU)" : "WebGL 2.0"} • 60fps
                     </div>
-                  </div>
-                  <div className="absolute bottom-4 right-4">
-                    <div className="px-2.5 py-1 rounded bg-black/60 backdrop-blur text-xs text-slate-400">
-                      Scroll to zoom • Drag to rotate
+                  }
+                  properties={
+                    <div className="flex flex-col gap-3">
+                      <div className="text-[10px] text-slate-500 uppercase tracking-widest font-[Manrope] font-bold">Actions</div>
+                      <button
+                        onClick={handleRetake}
+                        className="w-full px-4 py-2.5 rounded-lg text-sm text-slate-300 bg-white/5 border border-white/10 hover:bg-white/10 transition-all text-left"
+                      >
+                        ← Retake Photo
+                      </button>
+                      <button
+                        data-testid="undo-btn"
+                        onClick={() => pipeline.undo()}
+                        disabled={!pipeline.canUndo}
+                        className="w-full px-4 py-2.5 rounded-lg text-sm text-slate-300 bg-white/5 border border-white/10 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-left"
+                        title="Undo (Ctrl+Z)"
+                      >
+                        ↩ Undo
+                      </button>
+                      <button
+                        data-testid="redo-btn"
+                        onClick={() => pipeline.redo()}
+                        disabled={!pipeline.canRedo}
+                        className="w-full px-4 py-2.5 rounded-lg text-sm text-slate-300 bg-white/5 border border-white/10 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-left"
+                        title="Redo (Ctrl+Y)"
+                      >
+                        ↪ Redo
+                      </button>
+                      <div className="mt-2 text-[10px] text-slate-500 uppercase tracking-widest font-[Manrope] font-bold">Export</div>
+                      <button
+                        onClick={() => exportAvatarGLB(pipeline.result!, (captureMode === "video" ? "standard" : captureMode === "live" ? "quick" : captureMode) as CaptureMode)}
+                        className="w-full px-4 py-2.5 rounded-lg text-sm font-medium text-white bg-gradient-to-br from-violet-500 to-violet-700 hover:from-violet-400 hover:to-violet-600 shadow-lg shadow-violet-500/25 transition-all"
+                      >
+                        Export GLB ↓
+                      </button>
+                      <span
+                        className="w-full px-4 py-2.5 rounded-lg text-sm text-slate-500 bg-white/5 border border-white/5 cursor-not-allowed block text-left"
+                        title="VRM export available in server-enhanced tier"
+                      >
+                        VRM (Premium)
+                      </span>
+                      <p className="text-[10px] text-slate-600 mt-1">
+                        Browser-native • Mesh + texture + ARKit weights
+                      </p>
                     </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action buttons */}
-              <div className="flex justify-center gap-4 mt-6">
-                <button
-                  onClick={handleRetake}
-                  className="px-6 py-2.5 rounded-full text-sm text-slate-300 bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
-                >
-                  ← Retake
-                </button>
-                <button
-                  data-testid="undo-btn"
-                  onClick={() => pipeline.undo()}
-                  disabled={!pipeline.canUndo}
-                  className="px-6 py-2.5 rounded-full text-sm text-slate-300 bg-white/5 border border-white/10 hover:bg-white/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                  title="Undo (Ctrl+Z)"
-                >
-                  ↩ Undo
-                </button>
-                <button
-                  data-testid="redo-btn"
-                  onClick={() => pipeline.redo()}
-                  disabled={!pipeline.canRedo}
-                  className="px-6 py-2.5 rounded-full text-sm text-slate-300 bg-white/5 border border-white/10 hover:bg-white/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                  title="Redo (Ctrl+Y)"
-                >
-                  ↪ Redo
-                </button>
-                <button
-                  onClick={() => exportAvatarGLB(pipeline.result!, (captureMode === "video" ? "standard" : captureMode === "live" ? "quick" : captureMode) as CaptureMode)}
-                  className="px-6 py-2.5 rounded-full text-sm font-medium text-white bg-indigo-500 hover:bg-indigo-400 shadow-lg shadow-indigo-500/25 transition-all"
-                >
-                  Export GLB ↓
-                </button>
-                <span
-                  className="px-6 py-2.5 rounded-full text-sm text-slate-500 bg-white/5 border border-white/5 cursor-not-allowed"
-                  title="VRM export available in server-enhanced tier"
-                >
-                  VRM (Premium)
-                </span>
-              </div>
-              <p className="text-center text-xs text-slate-500 mt-2">
-                Browser-native export • Mesh + texture + ARKit weight metadata (no skeleton, no morph target geometry)
-              </p>
+                  }
+                />
+              </Suspense>
             </motion.div>
           )}
         </AnimatePresence>

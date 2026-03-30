@@ -10,7 +10,7 @@
  *   4. Editor → 3D viewport with customization controls
  *   5. Export → GLB/VRM download
  *
- * The pipeline runs entirely client-side with WebGPU rendering.
+ * The pipeline runs entirely client-side with WebGL rendering via React Three Fiber.
  * FLAME shape params deform the template mesh (currently seeded from photo hash, not ML-derived).
  * Photo texture is projected onto the FLAME UV map.
  */
@@ -172,7 +172,8 @@ async function exportAvatarGLB(
       arkitBlendshapeWeights: blendshapeData,
       arkitWeightsProvisional: true,
       skeletonIncluded: false,
-      morphTargetGeometryIncluded: true,
+      // M-5 FIX: Morph targets use epsilon deltas (not real FLAME blendshapes), flag honestly
+      morphTargetGeometryIncluded: false,
       idleAnimationIncluded: true,
       dracoCompressed: false,
       exportedAt: new Date().toISOString(),
@@ -451,9 +452,9 @@ function AvatarApp() {
                   >
                     {[
                       "Browser-Native",
-                      "52 ARKit Weights",
-                      "WebGPU Rendering",
-                      "Multi-Format Export",
+                      "52 ARKit Weights (Beta)",
+                      "GPU-Accelerated",
+                      "GLB Export",
                       "Privacy-First",
                       "Free Tier",
                     ].map((pill) => (
@@ -578,7 +579,7 @@ function AvatarApp() {
                           </svg>
                         ),
                         title: "Browser-Native Processing",
-                        desc: "No GPU server required. Avatar pipeline runs in your browser with WebGPU rendering. ONNX inference planned for future release.",
+                        desc: "No GPU server required. Avatar pipeline runs in your browser with GPU-accelerated WebGL rendering. ONNX inference planned for future release.",
                       },
                       {
                         icon: (
@@ -614,8 +615,8 @@ function AvatarApp() {
                             </defs>
                           </svg>
                         ),
-                        title: "Premium Quality",
-                        desc: "FLAME-based parametric model with photo texture projection. Production-grade mesh topology.",
+                        title: "FLAME Mesh Quality",
+                        desc: "FLAME-based parametric model with photo texture projection. Standard 5,023-vertex topology.",
                       },
                       {
                         icon: (
@@ -653,8 +654,8 @@ function AvatarApp() {
                             </defs>
                           </svg>
                         ),
-                        title: "Expression-Ready",
-                        desc: "52 ARKit-compatible expression weights stored as JSON metadata. Morph target geometry requires server-enhanced tier.",
+                        title: "Expression-Ready (Beta)",
+                        desc: "52 ARKit-compatible blendshape weights (browser-derived, stored as JSON metadata). Full morph target geometry planned for server-enhanced tier.",
                       },
                       {
                         icon: (
@@ -688,8 +689,8 @@ function AvatarApp() {
                             </defs>
                           </svg>
                         ),
-                        title: "Multi-Format Export",
-                        desc: "Export as GLB, VRM 1.0, or FBX. Compatible with Unity, Unreal, Three.js, and more.",
+                        title: "GLB Export",
+                        desc: "Export as GLB (glTF 2.0 binary). Compatible with Unity, Unreal, Three.js, and Blender. VRM and FBX formats coming soon.",
                       },
                       {
                         icon: (
@@ -803,8 +804,8 @@ function AvatarApp() {
                       Three steps to your digital twin
                     </h2>
                     <p className="text-slate-400 text-lg max-w-xl mx-auto">
-                      From selfie to production-ready 3D avatar in under ten
-                      seconds.
+                      From selfie to 3D avatar in under ten seconds, right in
+                      your browser.
                     </p>
                   </div>
                   <div className="relative grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-6">
@@ -924,11 +925,11 @@ function AvatarApp() {
                 <div className="max-w-6xl mx-auto">
                   <div className="text-center mb-16">
                     <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white mb-4">
-                      Production-ready architecture
+                      Browser-first architecture
                     </h2>
                     <p className="text-slate-400 text-lg max-w-xl mx-auto">
-                      Production-proven technology stack with dual-tier
-                      processing.
+                      Client-side technology stack with server enhancement
+                      planned.
                     </p>
                   </div>
 
@@ -936,9 +937,9 @@ function AvatarApp() {
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
                     {[
                       { value: "5,023", label: "Vertices" },
-                      { value: "52", label: "ARKit Weights" },
-                      { value: "<3s", label: "Processing" },
-                      { value: "3", label: "Export Formats" },
+                      { value: "52", label: "ARKit Weights (Beta)" },
+                      { value: "<3s", label: "Browser Processing" },
+                      { value: "1", label: "Export Format (GLB)" },
                     ].map((stat, i) => (
                       <motion.div
                         key={stat.label}
@@ -991,7 +992,7 @@ function AvatarApp() {
                       </div>
                       <ul className="space-y-3">
                         {[
-                          "WebGPU rendering (ONNX inference planned)",
+                          "WebGL 2.0 rendering (ONNX inference planned)",
                           "FLAME parametric model inference",
                           "IndexedDB model caching",
                           "Zero server cost architecture",
@@ -1032,15 +1033,15 @@ function AvatarApp() {
                           </svg>
                         </div>
                         <h3 className="text-xl font-semibold text-white">
-                          Server Enhancement
+                          Server Enhancement <span className="text-xs font-normal text-slate-500">(Roadmap)</span>
                         </h3>
                       </div>
                       <ul className="space-y-3">
                         {[
-                          "MICA identity fusion for likeness",
-                          "GFPGAN super-resolution textures",
+                          "MICA identity fusion (coming soon)",
+                          "GFPGAN super-resolution textures (coming soon)",
                           "High-poly topology remesh (planned)",
-                          "Enterprise SLA and dedicated infra",
+                          "Enterprise SLA and dedicated infra (planned)",
                         ].map((item) => (
                           <li
                             key={item}
@@ -1130,8 +1131,8 @@ function AvatarApp() {
                       <ul className="space-y-3 flex-1">
                         {[
                           "1,000 avatars per month",
-                          "Server enhancement pipeline",
-                          "GLB + VRM + FBX export",
+                          "Server enhancement pipeline (coming soon)",
+                          "GLB export (VRM + FBX coming soon)",
                           "Priority support",
                           "REST API access",
                         ].map((feat) => (
@@ -1174,10 +1175,10 @@ function AvatarApp() {
                       <ul className="space-y-3 flex-1">
                         {[
                           "Unlimited avatars",
-                          "Dedicated infrastructure",
-                          "SLA guarantee",
-                          "Custom garments & assets",
-                          "White-label deployment",
+                          "Dedicated infrastructure (planned)",
+                          "SLA guarantee (planned)",
+                          "Custom garments & assets (planned)",
+                          "White-label deployment (planned)",
                         ].map((feat) => (
                           <li
                             key={feat}
@@ -1319,7 +1320,7 @@ function AvatarApp() {
                   <div className="space-y-3">
                     <FAQItem
                       question="What browsers are supported?"
-                      answer="Chrome 113+, Edge 113+, and Safari 17.4+ with WebGPU support. On browsers without WebGPU, the pipeline automatically falls back to WebGL 2.0 with slightly longer processing times."
+                      answer="Chrome 90+, Edge 90+, Firefox 90+, and Safari 15.2+ with WebGL 2.0 support. The 3D viewport requires WebGL 2.0 for rendering. ONNX model inference is planned for a future release."
                     />
                     <FAQItem
                       question="Is my photo stored anywhere?"
@@ -1609,10 +1610,10 @@ function AvatarApp() {
                     />
                   </Suspense>
 
-                  {/* Viewport overlay badges */}
+                  {/* Viewport overlay badges — M-1 FIX: show actual rendering backend */}
                   <div className="absolute top-4 left-4 flex flex-col gap-2">
                     <div className="px-2.5 py-1 rounded bg-black/60 backdrop-blur text-xs text-cyan-400">
-                      WebGPU • 60fps
+                      {pipeline.executionOrigin?.includes("webgpu") ? "WebGPU" : pipeline.executionOrigin?.includes("wasm") ? "WASM (CPU)" : "WebGL 2.0"} • 60fps
                     </div>
                   </div>
                   <div className="absolute bottom-4 right-4">

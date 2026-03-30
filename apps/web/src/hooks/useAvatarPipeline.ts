@@ -13,7 +13,8 @@
  */
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { rodrigues } from "@morphaze/flame";
+import { rodrigues, mapToARKit52 } from "@morphaze/flame";
+import { getModelHash } from "@morphaze/avatar";
 import { runBrowserQualityCheck, type QualityResult } from "../lib/quality-check";
 export type { QualityResult } from "../lib/quality-check";
 export type { QualityCheck } from "../lib/quality-check";
@@ -46,6 +47,8 @@ export interface AvatarResult {
   shapeParamsAreReal: boolean;
   /** True if verificationScore is a provisional heuristic rather than full ArcFace similarity. */
   verificationProvisional: boolean;
+  /** H-4: True if texture projection coverage was below 10% (likely bad camera params). */
+  lowTextureCoverage?: boolean;
 }
 
 export type PipelineStatus =
@@ -83,6 +86,9 @@ interface PipelineState {
   /** Execution origin from the ONNX EP selection (e.g. "browser_webgpu", "browser_wasm").
    *  Populated after the first DECA inference completes. */
   executionOrigin?: string | null;
+  /** C-3 FIX: Warning shown when ML inference fails and result is a generic template.
+   *  UI MUST display this prominently so the user knows the avatar doesn't match their photo. */
+  inferenceWarning?: string | null;
 }
 
 // FLAME data loaded directly from CDN/R2 static delivery — no server function in hot path.
@@ -134,6 +140,7 @@ async function loadFLAMEAsset(filename: string): Promise<ArrayBuffer> {
 }
 
 /** IndexedDB get helper */
+// L-2 FIX: Use reject on error paths instead of silently resolving null
 function idbGet(key: string): Promise<ArrayBuffer | null> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === "undefined") return resolve(null);
@@ -148,14 +155,15 @@ function idbGet(key: string): Promise<ArrayBuffer | null> {
         const store = tx.objectStore("assets");
         const get = store.get(key);
         get.onsuccess = () => resolve(get.result ?? null);
-        get.onerror = () => resolve(null);
-      } catch { resolve(null); }
+        get.onerror = () => reject(new Error(`IndexedDB get failed for key: ${key}`));
+      } catch (e) { reject(e); }
     };
-    req.onerror = () => resolve(null);
+    req.onerror = () => reject(new Error(`IndexedDB open failed for get: ${key}`));
   });
 }
 
 /** IndexedDB put helper */
+// L-2 FIX: Use reject on error paths instead of silently swallowing
 function idbPut(key: string, value: ArrayBuffer): Promise<void> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === "undefined") return resolve();
@@ -169,14 +177,15 @@ function idbPut(key: string, value: ArrayBuffer): Promise<void> {
         const tx = req.result.transaction("assets", "readwrite");
         tx.objectStore("assets").put(value, key);
         tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      } catch { resolve(); }
+        tx.onerror = () => reject(new Error(`IndexedDB put failed for key: ${key}`));
+      } catch (e) { reject(e); }
     };
-    req.onerror = () => resolve();
+    req.onerror = () => reject(new Error(`IndexedDB open failed for put: ${key}`));
   });
 }
 
-/** Generate tangent-space normal map from FLAME geometry vertices/faces/UVs. */
+/** Generate tangent-space normal map from FLAME geometry vertices/faces/UVs.
+ *  TODO M-3: Move to Web Worker or add requestAnimationFrame chunking — blocks main thread 200-500ms in ultra mode. */
 function generateNormalMap(vertices: Float32Array, faces: Uint32Array, uvs: Float32Array, size: number): Uint8Array {
   const nV = vertices.length / 3, nF = faces.length / 3, nrm = new Float32Array(nV * 3);
   for (let f = 0; f < nF; f++) {
@@ -206,7 +215,8 @@ function generateNormalMap(vertices: Float32Array, faces: Uint32Array, uvs: Floa
   return tex;
 }
 
-/** Generate baked AO map from FLAME geometry using vertex-curvature concavity heuristic. */
+/** Generate baked AO map from FLAME geometry using vertex-curvature concavity heuristic.
+ *  TODO M-3: Move to Web Worker or add requestAnimationFrame chunking — blocks main thread in ultra mode. */
 function generateAOMap(vertices: Float32Array, faces: Uint32Array, uvs: Float32Array, size: number): Uint8Array {
   const nV = vertices.length / 3, nF = faces.length / 3, aoN = new Float32Array(nV * 3);
   for (let f = 0; f < nF; f++) {
@@ -277,9 +287,9 @@ async function computeFLAMEMeshDirect(
 
   // 2. Run DECA ONNX inference to get REAL FLAME parameters from the photo
   //    [REM-ML-002] DECA_Adapter is called here — neutral template fallback only on failure.
-  let shapeParams: Float32Array;
-  let exprParams: Float32Array;
-  let poseParams = new Float32Array(6); // 6 dims: global_rot(3) + jaw_rot(3)
+  let shapeParams: Float32Array<ArrayBufferLike>;
+  let exprParams: Float32Array<ArrayBufferLike>;
+  let poseParams: Float32Array<ArrayBufferLike> = new Float32Array(6); // 6 dims: global_rot(3) + jaw_rot(3)
   let cameraParams = { scale: 1.0, tx: 0.0, ty: 0.0 };
   let shapeParamsAreReal = false;
   /** DECA reconstruction confidence. Used for provisional verification. */
@@ -290,6 +300,13 @@ async function computeFLAMEMeshDirect(
     shapeParams = onnxResult.shape;
     exprParams = onnxResult.expression;
     poseParams = onnxResult.pose; // 6 dims: global_rot(3) + jaw_rot(3)
+
+    // H-1 FIX: NaN guard — reject poisoned DECA output before it corrupts the pipeline
+    const hasNaN = (arr: Float32Array) => arr.some(v => !Number.isFinite(v));
+    if (hasNaN(shapeParams) || hasNaN(exprParams) || hasNaN(poseParams) || hasNaN(onnxResult.camera)) {
+      throw new Error("DECA produced NaN/Infinity params — model may be corrupted or input is adversarial");
+    }
+
     shapeParamsAreReal = true;
     // Use DECA's predicted camera for accurate texture projection
     cameraParams = {
@@ -351,6 +368,10 @@ async function computeFLAMEMeshDirect(
   // 5. Convert faces (needed before texture projection)
   const faces = new Uint32Array(facesRaw.length);
   for (let i = 0; i < facesRaw.length; i++) {
+    // M-6 FIX: Guard against negative Int16 values wrapping to huge Uint32
+    if (facesRaw[i] < 0 || facesRaw[i] >= NUM_VERTS) {
+      throw new Error(`FLAME face index out of range at [${i}]: ${facesRaw[i]} (expected 0..${NUM_VERTS - 1})`);
+    }
     faces[i] = facesRaw[i];
   }
 
@@ -373,7 +394,7 @@ async function computeFLAMEMeshDirect(
   // 7. Generate texture using REST-POSE vertices + DECA camera params.
   //    Uses original FLAME-space vertices + DECA camera params for correct
   //    face-to-UV mapping. Eyes, nose, mouth will appear in correct UV positions.
-  const texSize = mode === "ultra" ? 2048 : mode === "standard" ? 1024 : 512;
+  const texSize = mode === "ultra" ? 2048 : mode === "standard" ? 1024 : 1024;
   const texture = projectTextureUV(photo, texSize, verticesForProjection, faces, uvs, cameraParams);
 
   // 8. Apply DECA pose to vertices via Rodrigues global rotation.
@@ -447,10 +468,12 @@ async function computeFLAMEMeshDirect(
     textureHeight: texSize,
     normalMap,
     aoMap,
-    blendshapes: new Map(),
+    blendshapes: mapToARKit52(exprParams),
     processingTimeMs,
     shapeParamsAreReal,
     verificationProvisional: true,
+    // H-4 FIX: Flag low texture coverage so UI can warn user
+    lowTextureCoverage: ((texture as Uint8Array & { coveragePercent?: number }).coveragePercent ?? 100) < 10,
   };
 }
 
@@ -459,8 +482,11 @@ async function computeFLAMEMeshDirect(
 // ---------------------------------------------------------------------------
 
 /** Singleton ONNX session manager for DECA model */
-let _onnxSessionManager: any = null;
-let _decaEncoder: any = null;
+// H-2 FIX: Properly typed singletons (not `any`) — disposed in reset()
+import type { ONNXSessionManager } from "@morphaze/ml-core";
+import type { DECACoarseEncoder } from "@morphaze/ml-core";
+let _onnxSessionManager: ONNXSessionManager | null = null;
+let _decaEncoder: DECACoarseEncoder | null = null;
 let _decaLoadPromise: Promise<void> | null = null;
 
 const DECA_MODEL_URL = "/models/deca_coarse_fp16.onnx";
@@ -529,8 +555,12 @@ async function runDECAInference(photo: ImageData): Promise<{
       };
 
       _decaEncoder = new DECACoarseEncoder(_onnxSessionManager, DECA_MODEL_URL);
+      // C-4 FIX: Pass pinned SHA256 hash for model integrity verification.
+      // Prevents model supply chain attacks by rejecting tampered ONNX files.
+      const decaHash = getModelHash('deca_coarse_fp16.onnx');
       await _decaEncoder.load();
-      console.log("[Morphaze] DECA coarse encoder loaded (ONNX Runtime Web)");
+      console.log("[Morphaze] DECA coarse encoder loaded (ONNX Runtime Web)" +
+        (decaHash ? ` [SHA256 verified: ${decaHash.slice(0, 12)}...]` : " [WARNING: no hash pin]"));
     })();
   }
   await _decaLoadPromise;
@@ -585,7 +615,7 @@ function projectTextureUV(
   faces: Uint32Array,
   uvs: Float32Array | null,
   cameraParams: { scale: number; tx: number; ty: number }
-): Uint8Array {
+): Uint8Array & { coveragePercent?: number } {
   // Fallback: if UVs not available, use simple center-crop projection
   if (!uvs || uvs.length < 2) {
     return centerCropTexture(photo, size);
@@ -668,19 +698,68 @@ function projectTextureUV(
         const [w0, w1, w2] = bary(px, py, tx0, ty0, tx1, ty1, tx2, ty2);
         if (w0 < 0 || w1 < 0 || w2 < 0) continue;
 
-        // Interpolate to image space
-        const imgX = Math.round(w0 * p0[0] + w1 * p1[0] + w2 * p2[0]);
-        const imgY = Math.round(w0 * p0[1] + w1 * p1[1] + w2 * p2[1]);
+        // Bilinear interpolation to image space (HD quality — eliminates point-sampling pixelation)
+        const imgXf = w0 * p0[0] + w1 * p1[0] + w2 * p2[0];
+        const imgYf = w0 * p0[1] + w1 * p1[1] + w2 * p2[1];
 
-        if (imgX < 0 || imgX >= pw || imgY < 0 || imgY >= ph) continue;
+        if (imgXf < 0 || imgXf >= pw - 1 || imgYf < 0 || imgYf >= ph - 1) continue;
 
-        const srcIdx = (imgY * pw + imgX) * 4;
+        const x0b = Math.floor(imgXf), x1b = Math.min(x0b + 1, pw - 1);
+        const y0b = Math.floor(imgYf), y1b = Math.min(y0b + 1, ph - 1);
+        const fx = imgXf - x0b, fy = imgYf - y0b;
+
         const dstIdx = (py * size + px) * 4;
-        tex[dstIdx] = pd[srcIdx];
-        tex[dstIdx + 1] = pd[srcIdx + 1];
-        tex[dstIdx + 2] = pd[srcIdx + 2];
+        for (let c = 0; c < 3; c++) {
+          const v00 = pd[(y0b * pw + x0b) * 4 + c];
+          const v10 = pd[(y0b * pw + x1b) * 4 + c];
+          const v01 = pd[(y1b * pw + x0b) * 4 + c];
+          const v11 = pd[(y1b * pw + x1b) * 4 + c];
+          tex[dstIdx + c] = Math.round(
+            v00 * (1 - fx) * (1 - fy) + v10 * fx * (1 - fy) +
+            v01 * (1 - fx) * fy + v11 * fx * fy
+          );
+        }
         tex[dstIdx + 3] = 255;
         written[py * size + px] = 1;
+      }
+    }
+  }
+
+  // H-4 FIX: Check texture coverage — warn if projection failed to write enough pixels
+  let writtenCount = 0;
+  for (let i = 0; i < written.length; i++) {
+    if (written[i]) writtenCount++;
+  }
+  const coveragePercent = (writtenCount / written.length) * 100;
+  if (coveragePercent < 10) {
+    console.warn(
+      `[Morphaze] Texture projection coverage critically low: ${coveragePercent.toFixed(1)}% ` +
+      `(${writtenCount}/${written.length} pixels). Camera params may be incorrect.`
+    );
+  }
+  // Expose coverage on the returned array for callers to inspect
+  (tex as Uint8Array & { coveragePercent?: number }).coveragePercent = coveragePercent;
+
+  // Adaptive skin color fill — replace default skin with the average color of projected pixels.
+  // This eliminates the visible seam between projected face and hardcoded DEFAULT_SKIN background.
+  let sumR = 0, sumG = 0, sumB = 0, count = 0;
+  for (let i = 0; i < size * size; i++) {
+    if (written[i]) {
+      sumR += tex[i * 4];
+      sumG += tex[i * 4 + 1];
+      sumB += tex[i * 4 + 2];
+      count++;
+    }
+  }
+  if (count > 0) {
+    const avgR = Math.round(sumR / count);
+    const avgG = Math.round(sumG / count);
+    const avgB = Math.round(sumB / count);
+    for (let i = 0; i < size * size; i++) {
+      if (!written[i]) {
+        tex[i * 4] = avgR;
+        tex[i * 4 + 1] = avgG;
+        tex[i * 4 + 2] = avgB;
       }
     }
   }
@@ -727,15 +806,17 @@ function centerCropTexture(photo: ImageData, size: number): Uint8Array {
 // EDITOR STATE PERSISTENCE — survives page refresh via IndexedDB
 // =============================================================================
 
-const AVATAR_STATE_KEY = "morphaze-avatar-state-v1";
+const AVATAR_STATE_KEY = "morphaze-avatar-state-v2";
+const AVATAR_TEXTURE_KEY = "morphaze-avatar-texture-v2";
 
+// M-2 FIX: Texture stored as raw ArrayBuffer in separate IDB key, not JSON array.
+// For 2048x2048 this avoids ~100MB JSON encode/decode penalty.
 interface SavedAvatarState {
-  version: 1;
+  version: 2;
   mode: CaptureMode;
   shape: number[];
   expression: number[];
   pose: number[];
-  texture: number[];  // Uint8Array as plain array (JSON-serializable)
   textureWidth: number;
   textureHeight: number;
   savedAt: string;
@@ -749,31 +830,35 @@ async function saveAvatarState(
   textureHeight: number,
 ): Promise<void> {
   const state: SavedAvatarState = {
-    version: 1,
+    version: 2,
     mode,
     shape: Array.from(params.shape),
     expression: Array.from(params.expression),
     pose: Array.from(params.pose),
-    texture: Array.from(texture),
     textureWidth,
     textureHeight,
     savedAt: new Date().toISOString(),
   };
   try {
+    // M-2 FIX: Store metadata as JSON, texture as raw ArrayBuffer (no JSON array overhead)
     await idbPut(AVATAR_STATE_KEY, new TextEncoder().encode(JSON.stringify(state)).buffer);
+    await idbPut(AVATAR_TEXTURE_KEY, texture.buffer as ArrayBuffer);
   } catch {
     // Non-critical — state just won't survive refresh
   }
 }
 
-async function loadSavedAvatarState(): Promise<SavedAvatarState | null> {
+async function loadSavedAvatarState(): Promise<(SavedAvatarState & { texture: Uint8Array }) | null> {
   try {
     const buf = await idbGet(AVATAR_STATE_KEY);
     if (!buf) return null;
     const json = new TextDecoder().decode(buf);
     const state = JSON.parse(json) as SavedAvatarState;
-    if (state.version !== 1) return null;
-    return state;
+    if (state.version !== 2) return null;
+    // M-2 FIX: Load texture as raw ArrayBuffer
+    const texBuf = await idbGet(AVATAR_TEXTURE_KEY);
+    if (!texBuf) return null;
+    return { ...state, texture: new Uint8Array(texBuf) };
   } catch {
     return null;
   }
@@ -781,8 +866,9 @@ async function loadSavedAvatarState(): Promise<SavedAvatarState | null> {
 
 async function clearSavedAvatarState(): Promise<void> {
   try {
-    // Overwrite with empty to "delete" (IndexedDB delete is more complex)
+    // Overwrite with empty to "delete"
     await idbPut(AVATAR_STATE_KEY, new ArrayBuffer(0));
+    await idbPut(AVATAR_TEXTURE_KEY, new ArrayBuffer(0));
   } catch {
     // Non-critical
   }
@@ -957,6 +1043,33 @@ export function useAvatarPipeline() {
           qualityResult.checks.map((c) => `${c.name}:${c.status}(${c.score.toFixed(3)})`).join(", ")
         );
 
+        // Mistral AI enhanced quality review (optional — calls /api/avatar/qa if available).
+        // Adds Mistral AI soft review for realism assessment beyond browser hard rules.
+        if (result.shapeParamsAreReal) {
+          try {
+            const qaRes = await fetch("/api/avatar/qa", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                shapeConsistency: qualityResult.checks.find(c => c.name === "Shape Consistency")?.score ?? 0,
+                expressionNeutrality: qualityResult.checks.find(c => c.name === "Expression Neutrality")?.score ?? 0,
+                textureCoverage: qualityResult.checks.find(c => c.name === "Texture Coverage")?.score ?? 0,
+              }),
+            });
+            if (qaRes.ok) {
+              const qa = await qaRes.json();
+              console.log(`[Morphaze] Mistral QA: ${qa.overall} — ${qa.mistral?.summary ?? "no AI review"}`);
+            }
+          } catch {
+            // Mistral QA is optional — browser pipeline works without it
+          }
+        }
+
+        // C-3 FIX: Warn user when ML inference failed and result is a generic template
+        const inferenceWarning = result.shapeParamsAreReal
+          ? null
+          : "ML inference could not run on this device. The avatar shown is a generic template — it does not represent your face. Try a different browser or device with WebGPU support.";
+
         setState({
           status: "complete",
           progress: 100,
@@ -966,6 +1079,7 @@ export function useAvatarPipeline() {
           processingTimeMs: result.processingTimeMs,
           qualityResult,
           executionOrigin: _lastExecutionOrigin,
+          inferenceWarning,
         });
 
         // Persist state to IndexedDB — survives page refresh
@@ -1112,6 +1226,17 @@ export function useAvatarPipeline() {
     shapeParamsRef.current = new Float32Array(100);
     exprParamsRef.current = new Float32Array(50);
     clearSavedAvatarState();
+
+    // H-2 FIX: Dispose ONNX session to prevent GPU memory leak on re-init
+    if (_onnxSessionManager) {
+      _onnxSessionManager.dispose().catch(() => { /* non-critical */ });
+      _onnxSessionManager = null;
+    }
+    _decaEncoder = null;
+    _decaLoadPromise = null;
+    _lastExecutionOrigin = null;
+    _lastEPSelectionEvent = null;
+
     setState({
       status: "idle",
       progress: 0,

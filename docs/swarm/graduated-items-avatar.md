@@ -15,3 +15,7 @@ Items that have passed all checks and are now protected from regression.
 | W2-1 | Real MediaPipe face detection wired | 2026-03-30 | `SinglePhotoCapture.tsx` | detector.detect() at L91, fallbacks at L103/109 |
 | W3-2 | Three.js material memory leak fix | 2026-03-30 | `AvatarViewport.tsx` | Material disposal in useEffect cleanup |
 | W4-2 | Honest export metadata | 2026-03-30 | `page.tsx` | 6 new GLB userData fields |
+| W0R-1 | Face detection fallbacks honestly report failure | 2026-03-30 | `SinglePhotoCapture.tsx` | setFaceDetected(false) on all 3 failure paths |
+| W0R-2 | Gaussian Splatting ghost toggle removed from editor | 2026-03-30 | `ViewportOverlay.tsx`, `ExportDialog.tsx` | No gaussianSplatting refs in production UI |
+| W0R-3 | DECA confidence tracking + provisional verification | 2026-03-30 | `useAvatarPipeline.ts` | shapeParamsAreReal flag, verificationProvisional flag |
+| W0R-4 | ml-core typecheck clean via workspace symlink restore | 2026-03-30 | `packages/ml-core/src/**` | tsc --noEmit passes with 0 errors |

@@ -8,7 +8,7 @@
     "maxIterations": 3,
     "auditMode": "FULL",
     "status": "iteration-0-complete",
-    "phase": "closure-gate",
+    "phase": "closure-gate-evaluated",
     "closureGate": {
       "noCriticals": false,
       "noProductTruthViolations": false,

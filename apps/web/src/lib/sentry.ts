@@ -11,16 +11,18 @@
  *   captureException(new Error(...)); // report errors
  */
 
-let SentryModule: typeof import('@sentry/nextjs') | null = null;
+// @ts-ignore — @sentry/nextjs is an optional dependency, may not be installed
+let SentryModule: any | null = null;
 let initialized = false;
 
 /**
  * Attempt to load @sentry/nextjs dynamically.
  * Returns null if the package is not installed.
  */
-async function loadSentry(): Promise<typeof import('@sentry/nextjs') | null> {
+async function loadSentry(): Promise<any | null> {
   if (SentryModule) return SentryModule;
   try {
+    // @ts-ignore — optional dependency
     SentryModule = await import('@sentry/nextjs');
     return SentryModule;
   } catch {

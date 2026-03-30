@@ -31,3 +31,8 @@
 | health-gate | master | score | health | 6/7 (pre-existing workers build issue) |
 | validation | master | spawn | shadow-validator | independent double-blind audit |
 | validation | master | spawn | red-team | adversarial security/truth audit |
+| validation-done | shadow-validator | complete | report | 5 PASS, 2 WARNING (landing page copy overstates) |
+| validation-done | red-team | complete | report | 4 CRITICAL (GDPR/pricing/secrets), 4 HIGH, 4 MEDIUM, 4 LOW |
+| graduation | master | graduate | W0R-1..W0R-4 | 4 items graduated (detection, gaussian, DECA, typecheck) |
+| closure | master | evaluate | closure-gate | fitness=67, health=6/7, 4 new CRITICALs from red team deferred |
+| memory | master | save | swarm_learnings.md | Architecture + red team backlog + process lessons |

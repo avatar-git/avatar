@@ -14,22 +14,30 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { z } from "zod";
+
+// REM-SEC-005: Zod validation schema for session creation
+const createSessionSchema = z.object({
+  apiKey: z.string().min(1, "Missing API key"),
+  userId: z.string().min(1, "Missing userId"),
+  type: z.enum(["create", "edit_existing", "create_or_edit"]).optional(),
+  avatarId: z.string().optional(),
+  config: z.record(z.unknown()).optional(),
+});
 
 // POST: Create new session
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const { apiKey, userId, type, avatarId, config } = body as {
-    apiKey: string;          // Developer's API key
-    userId: string;          // End-user ID in developer's system
-    type?: "create" | "edit_existing" | "create_or_edit";
-    avatarId?: string;       // Required for edit_existing
-    config?: Record<string, unknown>; // { disableUi, defaultAssets, theme }
-  };
 
-  // Validate API key
-  if (!apiKey) {
-    return NextResponse.json({ error: "Missing API key" }, { status: 401 });
+  const parsed = createSessionSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten().fieldErrors },
+      { status: 400 },
+    );
   }
+
+  const { apiKey, userId, type, avatarId, config } = parsed.data;
 
   const developer = await prisma.user.findUnique({
     where: { apiKey },
@@ -78,11 +86,13 @@ export async function POST(request: NextRequest) {
       avatarId: avatarId ?? null,
       config: config ? JSON.parse(JSON.stringify(config)) : undefined,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
-    },
+    } as any,
   });
 
   // Build session URL
-  const baseUrl = process.env.VERCEL_URL ?? "https://avatar.vercel.app";
+  // M-7 FIX: VERCEL_URL does not include protocol — prepend https://
+  const vercelUrl = process.env.VERCEL_URL;
+  const baseUrl = vercelUrl ? `https://${vercelUrl}` : "https://avatar.vercel.app";
   const sessionUrl = `${baseUrl}/embed/avatar-editor?token=${session.token}`;
 
   return NextResponse.json({

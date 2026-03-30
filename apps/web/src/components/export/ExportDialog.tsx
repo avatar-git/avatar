@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface ExportFormat {
@@ -98,10 +98,24 @@ export default function ExportDialog({
 
   const selectedFormatData = formats.find((f) => f.id === selectedFormat);
 
+  // Close dialog on Escape key
+  const handleEscapeKey = useCallback((e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      onClose?.();
+    }
+  }, [onClose]);
+
+  useEffect(() => {
+    if (isOpen) {
+      document.addEventListener('keydown', handleEscapeKey);
+      return () => document.removeEventListener('keydown', handleEscapeKey);
+    }
+  }, [isOpen, handleEscapeKey]);
+
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="dialog" aria-modal="true" aria-labelledby="export-dialog-title" className="fixed inset-0 z-50 flex items-center justify-center">
           {/* Backdrop */}
           <div className="absolute inset-0 bg-[#060e20]/80 backdrop-blur-sm" onClick={onClose} />
 
@@ -119,7 +133,7 @@ export default function ExportDialog({
             {/* Left: Avatar Preview */}
             <div className="flex-1 bg-gradient-to-br from-[#222a3d]/40 to-transparent relative flex flex-col p-8 border-r border-[#494454]/10">
               <div className="mb-auto">
-                <h1 className="text-2xl font-extrabold tracking-tight font-[Manrope] text-[#dae2fc] mb-1">Export Your Avatar</h1>
+                <h1 id="export-dialog-title" className="text-2xl font-extrabold tracking-tight font-[Manrope] text-[#dae2fc] mb-1">Export Your Avatar</h1>
                 <div className="h-1 w-24 bg-gradient-to-r from-[#8B5CF6] to-transparent rounded-full" />
               </div>
 
@@ -233,11 +247,17 @@ export default function ExportDialog({
                   {toggles.map((toggle) => {
                     const isComingSoon = toggle.id === 'draco';
                     return (
-                      <label key={toggle.id} className={`flex items-center justify-between group ${isComingSoon ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
-                        <span className={`font-[Inter] text-xs ${toggle.enabled ? 'text-[#cbc3d7]' : 'text-[#958ea0] italic'}`}>{toggle.label}</span>
+                      <div key={toggle.id} className={`flex items-center justify-between group ${isComingSoon ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
+                        <span id={`toggle-label-${toggle.id}`} className={`font-[Inter] text-xs ${toggle.enabled ? 'text-[#cbc3d7]' : 'text-[#958ea0] italic'}`}>{toggle.label}</span>
                         <motion.div
+                          role="switch"
+                          tabIndex={isComingSoon ? -1 : 0}
+                          aria-checked={toggle.enabled}
+                          aria-labelledby={`toggle-label-${toggle.id}`}
+                          aria-disabled={isComingSoon || undefined}
                           whileTap={isComingSoon ? undefined : { scale: 0.9 }}
                           onClick={() => !isComingSoon && toggleItem(toggle.id)}
+                          onKeyDown={(e: React.KeyboardEvent) => { if (!isComingSoon && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleItem(toggle.id); } }}
                           className={`w-10 h-5 rounded-full relative transition-colors border ${toggle.enabled ? 'bg-[#8B5CF6]/20 border-[#8B5CF6]/30' : 'bg-[#222a3d] border-[#494454]/30'}`}
                         >
                           <motion.div
@@ -246,7 +266,7 @@ export default function ExportDialog({
                             className={`absolute top-1 w-3 h-3 rounded-full ${toggle.enabled ? 'bg-[#8B5CF6] shadow-[0_0_8px_rgba(208,188,255,0.8)]' : 'bg-[#958ea0]/40'}`}
                           />
                         </motion.div>
-                      </label>
+                      </div>
                     );
                   })}
                 </div>

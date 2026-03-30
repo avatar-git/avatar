@@ -2,16 +2,18 @@
  * Avatar Scene — Main Three.js scene for the 3D avatar editor.
  *
  * Features:
- *   - Orbit controls with zoom/pan limits
+ *   - CameraControls (camera-controls via drei) with smooth transitions & collision
  *   - Studio lighting (3-point) for realistic skin rendering
  *   - Ground plane with subtle shadow
  *   - Dynamic avatar mesh loading and blendshape updates
  *   - Camera presets: face, full-body, profile
  */
 
-import { Suspense, useRef, useEffect } from 'react';
+import { Suspense, useRef, useEffect, useCallback } from 'react';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
-import { OrbitControls, Environment, ContactShadows, useGLTF } from '@react-three/drei';
+import { CameraControls, Environment, ContactShadows, useGLTF } from '@react-three/drei';
+// @ts-ignore — camera-controls types are provided by @react-three/drei
+import type CameraControlsImpl from 'camera-controls';
 import * as THREE from 'three';
 import { DEFAULT_SCENES } from '../panels/SceneSelector';
 import { DEFAULT_ANIMATIONS } from '../panels/AnimationPicker';
@@ -30,6 +32,8 @@ interface AvatarSceneProps {
   activeAnimation?: string | null;
   /** Active scene preset ID from SceneSelector. */
   activeSceneId?: string;
+  /** Ref to CameraControls for programmatic camera transitions (REM-CAMERA-001). */
+  cameraControlsRef?: React.RefObject<CameraControlsImpl | null>;
 }
 
 /**
@@ -94,7 +98,7 @@ function AvatarModel({ url, blendshapes, shapeParams, exprParams, onMeshLoaded }
 
     // REM-WIRE-002: Instantiate IdleAnimator for procedural micro-movements.
     // We dynamically import to avoid hard dependency on the render package build.
-    import('../../render/src/idle-animation')
+    import('@morphaze/render')
       .then(({ IdleAnimator }) => {
         idleAnimatorRef.current = new IdleAnimator(
           meshRef.current ?? undefined,
@@ -194,7 +198,7 @@ function SceneEnvironment({ activeSceneId }: { activeSceneId?: string }) {
     if (preset.bgColor === 'transparent') {
       scene.background = null;
     } else if (preset.bgColor) {
-      scene.background = new THREE.Color(preset.bgColor);
+      scene.background = new THREE.Color(preset.bgColor) as any;
     }
 
     // Apply exposure/tone mapping if renderer supports it
@@ -223,9 +227,9 @@ function AnimationDriver({ activeAnimation }: { activeAnimation?: string | null 
     let rootObject: THREE.Object3D | null = null;
 
     scene.traverse((child) => {
-      if ((child as THREE.SkinnedMesh).isSkinnedMesh && !skinnedMesh) {
-        skinnedMesh = child as THREE.SkinnedMesh;
-        rootObject = child.parent ?? child;
+      if ((child as any).isSkinnedMesh && !skinnedMesh) {
+        skinnedMesh = child as unknown as THREE.SkinnedMesh;
+        rootObject = (child.parent ?? child) as THREE.Object3D;
       }
     });
 
@@ -235,7 +239,7 @@ function AnimationDriver({ activeAnimation }: { activeAnimation?: string | null 
     mixerRef.current = mixer;
 
     // Try to import the AvatarAnimationController for crossfade support
-    import('../../render/src/animation-controller')
+    import('@morphaze/render')
       .then(({ AvatarAnimationController }) => {
         // Collect any animation clips attached to the scene
         const clips: THREE.AnimationClip[] = [];
@@ -294,13 +298,13 @@ function PostProcessingController() {
   useEffect(() => {
     let disposed = false;
 
-    import('../../render/src/post-processing')
+    import('@morphaze/render')
       .then(async ({ PostProcessingPipeline }) => {
         if (disposed) return;
         const pp = new PostProcessingPipeline(
           gl as unknown as import('three').WebGLRenderer,
           scene,
-          camera as import('three').PerspectiveCamera,
+          camera as unknown as import('three').PerspectiveCamera,
         );
         await pp.initialize();
         // Enable subtle bloom for avatar rendering
@@ -329,6 +333,27 @@ function PostProcessingController() {
   return null;
 }
 
+/**
+ * REM-CAMERA-001: CameraCollisionHandler — Sets collider meshes on
+ * CameraControls when avatar meshes are available, preventing the camera
+ * from clipping through the model.
+ */
+function CameraCollisionHandler({
+  cameraControlsRef,
+  avatarMeshes,
+}: {
+  cameraControlsRef: React.RefObject<CameraControlsImpl | null>;
+  avatarMeshes: THREE.Mesh[];
+}) {
+  useEffect(() => {
+    if (cameraControlsRef.current && avatarMeshes.length) {
+      cameraControlsRef.current.colliderMeshes = avatarMeshes;
+    }
+  }, [cameraControlsRef, avatarMeshes]);
+
+  return null;
+}
+
 export function AvatarScene({
   glbUrl,
   blendshapes,
@@ -337,7 +362,27 @@ export function AvatarScene({
   exprParams,
   activeAnimation,
   activeSceneId,
+  cameraControlsRef: externalRef,
 }: AvatarSceneProps) {
+  // REM-CAMERA-001: Internal ref for CameraControls; use external if provided
+  const internalRef = useRef<CameraControlsImpl>(null);
+  const cameraControlsRef = externalRef ?? internalRef;
+
+  // Collect avatar meshes for collision detection
+  const avatarMeshesRef = useRef<THREE.Mesh[]>([]);
+
+  const handleMeshLoaded = useCallback(
+    (mesh: THREE.SkinnedMesh | null) => {
+      if (mesh) {
+        avatarMeshesRef.current = [mesh];
+      } else {
+        avatarMeshesRef.current = [];
+      }
+      onMeshLoaded?.(mesh);
+    },
+    [onMeshLoaded],
+  );
+
   return (
     <Canvas
       camera={{ position: [0, 0, 2.5], fov: 30 }}
@@ -373,7 +418,7 @@ export function AvatarScene({
             blendshapes={blendshapes}
             shapeParams={shapeParams}
             exprParams={exprParams}
-            onMeshLoaded={onMeshLoaded}
+            onMeshLoaded={handleMeshLoaded}
           />
         )}
         <Environment preset="studio" />
@@ -387,15 +432,22 @@ export function AvatarScene({
         blur={2}
       />
 
-      {/* Controls */}
-      <OrbitControls
-        enablePan={true}
-        enableZoom={true}
+      {/* REM-CAMERA-001: CameraControls replaces OrbitControls for smooth
+          transitions, collision detection, and programmatic camera movement. */}
+      <CameraControls
+        ref={cameraControlsRef}
+        smoothTime={0.25}
         minDistance={0.5}
         maxDistance={5}
         minPolarAngle={Math.PI / 6}
         maxPolarAngle={Math.PI / 1.5}
-        target={[0, 0, 0]}
+        dragToOffset={true}
+      />
+
+      {/* REM-CAMERA-001: Set collider meshes when avatar loads */}
+      <CameraCollisionHandler
+        cameraControlsRef={cameraControlsRef}
+        avatarMeshes={avatarMeshesRef.current}
       />
     </Canvas>
   );
@@ -408,3 +460,23 @@ export const CAMERA_PRESETS = {
   leftProfile: { position: [-1.5, 0.1, 0.5] as [number, number, number], target: [0, 0.1, 0] as [number, number, number] },
   rightProfile: { position: [1.5, 0.1, 0.5] as [number, number, number], target: [0, 0.1, 0] as [number, number, number] },
 };
+
+/**
+ * REM-CAMERA-001: Navigate camera to a preset with smooth transition.
+ * Call this from UI buttons that trigger camera preset changes.
+ *
+ * @param controls  - CameraControls ref.current
+ * @param presetKey - Key from CAMERA_PRESETS
+ * @param enableTransition - Whether to animate (default: true)
+ */
+export function navigateToPreset(
+  controls: CameraControlsImpl | null,
+  presetKey: keyof typeof CAMERA_PRESETS,
+  enableTransition = true,
+): void {
+  if (!controls) return;
+  const preset = CAMERA_PRESETS[presetKey];
+  const [px, py, pz] = preset.position;
+  const [tx, ty, tz] = preset.target;
+  controls.setLookAt(px, py, pz, tx, ty, tz, enableTransition);
+}

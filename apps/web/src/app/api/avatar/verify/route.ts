@@ -10,8 +10,10 @@
  * - { event: "error", data: { message: "..." } }
  */
 
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { prisma } from '@/lib/prisma';
 
 function getSupabase() {
   return createClient(
@@ -21,11 +23,27 @@ function getSupabase() {
 }
 
 export async function GET(request: NextRequest) {
+  // REM-SEC-007: Require authentication — prevent IDOR on verify endpoint
+  const supabase = await createServerSupabaseClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const { searchParams } = new URL(request.url);
   const avatarId = searchParams.get('avatarId');
 
   if (!avatarId) {
     return new Response('Missing avatarId', { status: 400 });
+  }
+
+  // H-5 FIX: Verify the requesting user owns the avatar before subscribing
+  const avatar = await prisma.avatar.findFirst({
+    where: { id: avatarId, user: { supabaseId: user.id } },
+    select: { id: true },
+  });
+  if (!avatar) {
+    return NextResponse.json({ error: 'Avatar not found' }, { status: 404 });
   }
 
   const encoder = new TextEncoder();

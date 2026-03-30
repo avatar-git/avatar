@@ -14,6 +14,9 @@ export default function LanguageSelector() {
     <div className="relative">
       <button
         onClick={() => setOpen(!open)}
+        aria-haspopup="listbox"
+        aria-expanded={Boolean(open)}
+        aria-label="Select language"
         className="flex items-center gap-2 px-3 py-1.5 rounded-full text-sm
                    text-slate-300 hover:text-white bg-white/5 hover:bg-white/10
                    border border-white/10 transition-all duration-200"
@@ -32,12 +35,18 @@ export default function LanguageSelector() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.95 }}
             transition={{ duration: 0.15 }}
+            role="listbox"
+            aria-label="Language options"
+            onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setOpen(false); } }}
             className="absolute top-full mt-2 end-0 z-50 w-48 py-2
                        glass-panel rounded-xl shadow-xl"
           >
             {locales.map(([code, name]) => (
               <button
                 key={code}
+                type="button"
+                role="option"
+                aria-selected={Boolean(locale === code)}
                 onClick={() => { setLocale(code); setOpen(false); }}
                 className={`
                   w-full text-start px-4 py-2 text-sm transition-colors

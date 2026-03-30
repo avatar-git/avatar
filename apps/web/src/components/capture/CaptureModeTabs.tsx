@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import { useTranslation } from "@/lib/i18n";
 
@@ -26,16 +27,43 @@ interface Props {
 
 export default function CaptureModeTabs({ active, onChange }: Props) {
   const t = useTranslation();
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const handleKeyDown = useCallback((e: React.KeyboardEvent, currentIndex: number) => {
+    let nextIndex: number | null = null;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      e.preventDefault();
+      nextIndex = (currentIndex + 1) % MODES.length;
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      e.preventDefault();
+      nextIndex = (currentIndex - 1 + MODES.length) % MODES.length;
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      nextIndex = 0;
+    } else if (e.key === "End") {
+      e.preventDefault();
+      nextIndex = MODES.length - 1;
+    }
+    if (nextIndex !== null) {
+      onChange(MODES[nextIndex].id);
+      tabRefs.current[nextIndex]?.focus();
+    }
+  }, [onChange]);
 
   return (
-    <div className="flex gap-2 sm:gap-3 p-1.5 rounded-2xl bg-white/[0.03] backdrop-blur-sm border border-white/[0.08]">
-      {MODES.map((mode) => {
+    <div role="tablist" aria-label="Capture mode" className="flex gap-2 sm:gap-3 p-1.5 rounded-2xl bg-white/[0.03] backdrop-blur-sm border border-white/[0.08]">
+      {MODES.map((mode, index) => {
         const isActive = active === mode.id;
         return (
           <motion.button
             key={mode.id}
+            ref={(el: HTMLButtonElement | null) => { tabRefs.current[index] = el; }}
             type="button"
+            role="tab"
+            aria-selected={isActive}
+            tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(mode.id)}
+            onKeyDown={(e: React.KeyboardEvent) => handleKeyDown(e, index)}
             whileHover={{ scale: isActive ? 1 : 1.02 }}
             whileTap={{ scale: 0.98 }}
             className={`

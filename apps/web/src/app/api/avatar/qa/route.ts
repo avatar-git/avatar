@@ -30,6 +30,34 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
+// M-4 FIX: Simple in-memory rate limiter (per IP, 20 requests per minute)
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX = 20;
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(ip: string): { allowed: boolean; remaining: number; resetAt: number } {
+  const now = Date.now();
+  let entry = rateLimitMap.get(ip);
+  if (!entry || now > entry.resetAt) {
+    entry = { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
+    rateLimitMap.set(ip, entry);
+  }
+  entry.count++;
+  const remaining = Math.max(0, RATE_LIMIT_MAX - entry.count);
+  return { allowed: entry.count <= RATE_LIMIT_MAX, remaining, resetAt: entry.resetAt };
+}
+
+// REM-SEC-005: Zod validation schema for QA metrics
+const qaMetricsSchema = z.object({
+  shapeConsistency: z.number().min(0).max(1),
+  expressionNeutrality: z.number().min(0).max(1),
+  textureCoverage: z.number().min(0).max(1),
+  arcfaceSimilarity: z.number().min(0).max(1).optional(),
+  landmarkStability: z.number().min(0).optional(),
+  viewCount: z.number().int().min(0).optional(),
+});
 
 // ---------------------------------------------------------------------------
 // Hard rule thresholds (mirrored from configs/qa/hard_rule_thresholds.json)
@@ -198,37 +226,47 @@ Thresholds: shapeConsistency max ${THRESHOLDS.shapeConsistencyMax}, expressionNe
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-
-    // Extract numeric metrics
-    const metrics: Record<string, number> = {};
-    const numericFields = [
-      "shapeConsistency",
-      "expressionNeutrality",
-      "textureCoverage",
-      "arcfaceSimilarity",
-      "landmarkStability",
-      "viewCount",
-    ];
-    for (const field of numericFields) {
-      if (typeof body[field] === "number") {
-        metrics[field] = body[field] as number;
-      }
+    // M-4 FIX: Rate limit check (before auth to protect against brute-force)
+    const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+    const rateLimit = checkRateLimit(clientIp);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: "Too many requests" },
+        {
+          status: 429,
+          headers: {
+            "X-RateLimit-Remaining": "0",
+            "Retry-After": String(Math.ceil((rateLimit.resetAt - Date.now()) / 1000)),
+          },
+        },
+      );
     }
 
-    // Require at least the core three metrics
-    if (
-      metrics.shapeConsistency === undefined ||
-      metrics.expressionNeutrality === undefined ||
-      metrics.textureCoverage === undefined
-    ) {
+    // C-2 FIX: Authenticate the request — prevent unauthenticated QA abuse
+    const { createServerSupabaseClient } = await import("@/lib/supabase/server");
+    const supabase = await createServerSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await request.json();
+
+    // REM-SEC-005: Validate request body with Zod
+    const parsed = qaMetricsSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json(
-        {
-          error:
-            "Missing required metrics: shapeConsistency, expressionNeutrality, textureCoverage",
-        },
+        { error: "Validation failed", details: parsed.error.flatten().fieldErrors },
         { status: 400 },
       );
+    }
+
+    // Extract validated metrics
+    const metrics: Record<string, number> = {};
+    for (const [key, value] of Object.entries(parsed.data)) {
+      if (typeof value === "number") {
+        metrics[key] = value;
+      }
     }
 
     // Stage 1: Hard rules (always run)
@@ -258,6 +296,8 @@ export async function POST(request: NextRequest) {
       hardRules,
       mistral,
       overall,
+    }, {
+      headers: { "X-RateLimit-Remaining": String(rateLimit.remaining) },
     });
   } catch (err) {
     return NextResponse.json(

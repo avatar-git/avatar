@@ -57,11 +57,11 @@ export default function EyeColorSelector({ options = defaultOptions, selected: c
       </div>
 
       {/* Color Grid */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-4 gap-3" role="radiogroup" aria-label="Eye color options">
         {options.map((option) => {
           const isSelected = selected === option.id;
           return (
-            <motion.button key={option.id} whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={() => handleSelect(option.id)} className="flex flex-col items-center gap-1.5">
+            <motion.button key={option.id} whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={() => handleSelect(option.id)} role="radio" aria-checked={isSelected} aria-label={option.label} className="flex flex-col items-center gap-1.5">
               <div className={`w-8 h-8 rounded-full transition-all ${isSelected ? 'ring-2 ring-[#8B5CF6] ring-offset-2 ring-offset-[#060e20] shadow-[0_0_12px_rgba(139,92,246,0.4)]' : 'ring-1 ring-[#494454]/30'}`} style={{ background: option.irisGradient }} />
               <span className="text-[8px] font-[Inter] uppercase tracking-wider text-[#cbc3d7]/60">{option.label.split(' ')[0]}</span>
             </motion.button>
@@ -70,12 +70,21 @@ export default function EyeColorSelector({ options = defaultOptions, selected: c
       </div>
 
       {/* Heterochromia Toggle */}
-      <label className="flex items-center justify-between cursor-pointer pt-2">
-        <span className="text-[10px] font-[Inter] uppercase tracking-widest text-[#cbc3d7]">Heterochromia</span>
-        <motion.div whileTap={{ scale: 0.9 }} onClick={() => { const next = !heteroEnabled; setHeteroEnabled(next); onToggleHeterochromia?.(next); }} className={`w-10 h-5 rounded-full relative transition-colors border ${heteroEnabled ? 'bg-[#8B5CF6]/20 border-[#8B5CF6]/30' : 'bg-[#222a3d] border-[#494454]/30'}`}>
+      <div className="flex items-center justify-between cursor-pointer pt-2">
+        <span id="heterochromia-label" className="text-[10px] font-[Inter] uppercase tracking-widest text-[#cbc3d7]">Heterochromia</span>
+        <motion.div
+          role="switch"
+          tabIndex={0}
+          aria-checked={heteroEnabled}
+          aria-labelledby="heterochromia-label"
+          whileTap={{ scale: 0.9 }}
+          onClick={() => { const next = !heteroEnabled; setHeteroEnabled(next); onToggleHeterochromia?.(next); }}
+          onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const next = !heteroEnabled; setHeteroEnabled(next); onToggleHeterochromia?.(next); } }}
+          className={`w-10 h-5 rounded-full relative transition-colors border ${heteroEnabled ? 'bg-[#8B5CF6]/20 border-[#8B5CF6]/30' : 'bg-[#222a3d] border-[#494454]/30'}`}
+        >
           <motion.div animate={{ x: heteroEnabled ? 20 : 2 }} transition={{ type: 'spring', stiffness: 500, damping: 30 }} className={`absolute top-1 w-3 h-3 rounded-full ${heteroEnabled ? 'bg-[#8B5CF6] shadow-[0_0_8px_rgba(139,92,246,0.8)]' : 'bg-[#958ea0]/40'}`} />
         </motion.div>
-      </label>
+      </div>
     </section>
   );
 }

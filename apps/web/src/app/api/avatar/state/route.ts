@@ -16,6 +16,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { z } from "zod";
+
+// REM-SEC-005: Zod validation schemas for avatar state routes
+const createAvatarSchema = z.object({
+  name: z.string().max(100).optional(),
+  tier: z.enum(["QUICK", "STANDARD", "ULTRA"]).optional(),
+  inputMode: z.enum(["SINGLE_PHOTO", "MULTI_PHOTO", "VIDEO"]).optional(),
+});
+
+const updateAvatarSchema = z.object({
+  id: z.string().min(1, "Missing avatar ID"),
+  name: z.string().max(100).optional(),
+  description: z.string().max(500).optional(),
+  isPublic: z.boolean().optional(),
+  thumbnailUrl: z.string().url().optional(),
+  customization: z.record(z.unknown()).optional(),
+  flameShapeParams: z.array(z.number()).optional(),
+  flameExprParams: z.array(z.number()).optional(),
+  flamePoseParams: z.array(z.number()).optional(),
+});
 
 // GET: Load avatar state
 export async function GET(request: NextRequest) {
@@ -65,6 +85,15 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json();
 
+  // REM-SEC-005: Validate request body
+  const parsed = createAvatarSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten().fieldErrors },
+      { status: 400 },
+    );
+  }
+
   // Find or create user in our DB
   let dbUser = await prisma.user.findUnique({ where: { supabaseId: user.id } });
   if (!dbUser) {
@@ -80,11 +109,11 @@ export async function POST(request: NextRequest) {
   const avatar = await prisma.avatar.create({
     data: {
       userId: dbUser.id,
-      name: body.name ?? "My Avatar",
-      creationTier: body.tier ?? "QUICK",
-      inputMode: body.inputMode ?? "SINGLE_PHOTO",
+      name: parsed.data.name ?? "My Avatar",
+      creationTier: parsed.data.tier ?? "QUICK",
+      inputMode: parsed.data.inputMode ?? "SINGLE_PHOTO",
       status: "CREATING",
-    },
+    } as any,
   });
 
   return NextResponse.json(avatar, { status: 201 });
@@ -99,11 +128,17 @@ export async function PUT(request: NextRequest) {
   }
 
   const body = await request.json();
-  const { id, ...updateData } = body;
 
-  if (!id) {
-    return NextResponse.json({ error: "Missing avatar ID" }, { status: 400 });
+  // REM-SEC-005: Validate request body
+  const parsed = updateAvatarSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten().fieldErrors },
+      { status: 400 },
+    );
   }
+
+  const { id } = parsed.data;
 
   // Verify ownership
   const avatar = await prisma.avatar.findFirst({
@@ -113,10 +148,23 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Avatar not found" }, { status: 404 });
   }
 
+  // REM-SEC-008: Whitelist allowed update fields — prevent mass assignment.
+  // Only these fields can be updated by the user. All others are silently dropped.
+  const ALLOWED_UPDATE_FIELDS = [
+    'name', 'customization', 'flameShapeParams', 'flameExprParams', 'flamePoseParams',
+    'description', 'isPublic', 'thumbnailUrl',
+  ] as const;
+  const safeData: Record<string, unknown> = {};
+  for (const key of ALLOWED_UPDATE_FIELDS) {
+    if (key in parsed.data && parsed.data[key as keyof typeof parsed.data] !== undefined) {
+      safeData[key] = parsed.data[key as keyof typeof parsed.data];
+    }
+  }
+
   const updated = await prisma.avatar.update({
     where: { id },
     data: {
-      ...updateData,
+      ...safeData,
       version: { increment: 1 },
       updatedAt: new Date(),
     },

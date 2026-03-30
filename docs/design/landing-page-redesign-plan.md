@@ -83,7 +83,7 @@ LandingPage
 ### Messaging
 
 - **Headline**: "The Future of Digital Identity"
-- **Subheadline**: "Browser-native, MetaHuman-grade avatars. From a single photo to a photorealistic 3D identity in under 60 seconds."
+- **Subheadline**: "Browser-native, high-fidelity avatars. From a single photo to a detailed 3D identity in under 60 seconds."
 - **Dual CTAs**:
   - Primary: "Create Your Avatar" → `/capture` (creator path)
   - Secondary: "Explore the SDK" → `/docs` (developer path)
@@ -109,8 +109,8 @@ LandingPage
       </span>
     </h1>
     <p className="mt-6 text-lg md:text-xl text-slate-400 max-w-xl leading-relaxed">
-      Browser-native, MetaHuman-grade avatars. From a single photo to a
-      photorealistic 3D identity in under 60 seconds.
+      Browser-native, high-fidelity avatars. From a single photo to a
+      detailed 3D identity in under 60 seconds.
     </p>
     <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
       <a href="/capture" className="px-8 py-4 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-white font-semibold text-lg shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 transition-all duration-300 hover:scale-[1.02]">
@@ -411,7 +411,7 @@ export function Profile({ userId }) {
   return (
     <MorphazeAvatar
       userId={userId}
-      style="photorealistic"
+      style="realistic"
       animation="idle"
       className="w-64 h-64 rounded-full"
     />

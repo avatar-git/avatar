@@ -10,7 +10,7 @@ Honest accounting of what Morphaze Avatar Studio can and cannot do, as of March 
 
 - **Real-time face shape editing (6 PCA sliders)** -- Adjust face width, jaw shape, nose length, and other principal components interactively. Changes update the 3D mesh in real time.
 
-- **Photo texture projection onto 3D mesh** -- The uploaded photo is projected as a texture onto the generated FLAME mesh, giving the avatar a photorealistic appearance.
+- **Photo texture projection onto 3D mesh** -- The uploaded photo is projected as a texture onto the generated FLAME mesh using UV-aware barycentric rasterization, giving the avatar a recognizable likeness.
 
 - **GLB export with mesh + texture + ARKit weight metadata** -- Export the avatar as a GLB file containing the mesh geometry, projected texture, and ARKit blendshape weight metadata.
 

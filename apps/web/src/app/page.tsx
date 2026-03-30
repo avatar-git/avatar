@@ -18,10 +18,12 @@
 import { useState, useCallback, useEffect, Suspense, lazy, useRef, useMemo } from "react";
 import { motion, AnimatePresence, useInView } from "framer-motion";
 import { I18nProvider, useTranslation, useI18n } from "@/lib/i18n";
-import CaptureModeTabs from "@/components/capture/CaptureModeTabs";
+import CaptureModeTabs, { type CaptureModeId } from "@/components/capture/CaptureModeTabs";
 import SinglePhotoCapture from "@/components/capture/SinglePhotoCapture";
 import ThreePhotoCapture from "@/components/capture/ThreePhotoCapture";
 import UltraCapture360 from "@/components/capture/UltraCapture360";
+import VideoCapture from "@/components/capture/VideoCapture";
+import LiveCameraCapture from "@/components/capture/LiveCameraCapture";
 import LanguageSelector from "@/components/ui/LanguageSelector";
 import { useAvatarPipeline, type CaptureMode } from "@/hooks/useAvatarPipeline";
 import BodyProportionSliders from "@/components/editor/BodyProportionSliders";
@@ -272,7 +274,7 @@ function AvatarApp() {
   const t = useTranslation();
   const { dir } = useI18n();
   const [appState, setAppState] = useState<AppState>("hero");
-  const [captureMode, setCaptureMode] = useState<CaptureMode>("quick");
+  const [captureMode, setCaptureMode] = useState<CaptureModeId>("quick");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // ML Pipeline hook — manages the full photo→avatar flow
@@ -300,9 +302,12 @@ function AvatarApp() {
           placeholder.data[i + 2] = 160;
           placeholder.data[i + 3] = 255;
         }
-        await pipeline.processPhoto(placeholder, captureMode);
+        // Map video/live modes to pipeline-compatible tier
+        const pipelineTier: CaptureMode = captureMode === "video" ? "standard" : captureMode === "live" ? "quick" : captureMode as CaptureMode;
+        await pipeline.processPhoto(placeholder, pipelineTier);
       } else {
-        await pipeline.processPhoto(photo, captureMode);
+        const pipelineTier: CaptureMode = captureMode === "video" ? "standard" : captureMode === "live" ? "quick" : captureMode as CaptureMode;
+        await pipeline.processPhoto(photo, pipelineTier);
       }
 
       setAppState("editor");
@@ -1472,6 +1477,26 @@ function AvatarApp() {
                     />
                   </motion.div>
                 )}
+                {captureMode === "video" && (
+                  <motion.div key="v" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                    <VideoCapture
+                      onCapture={(frames) => {
+                        // Use the first extracted frame for the pipeline (multi-frame support TBD)
+                        if (frames.length > 0) handleCapture(frames[0]);
+                      }}
+                    />
+                  </motion.div>
+                )}
+                {captureMode === "live" && (
+                  <motion.div key="l" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                    <LiveCameraCapture
+                      onSessionRecorded={(session) => {
+                        // Session recording captured — integration with pipeline TBD
+                        console.log(`[Morphaze] Live session recorded: ${session.length} frames`);
+                      }}
+                    />
+                  </motion.div>
+                )}
               </AnimatePresence>
             </motion.div>
           )}
@@ -1526,6 +1551,8 @@ function AvatarApp() {
                   {captureMode === "quick" && "Quick mode — instant preview"}
                   {captureMode === "standard" && "Standard mode — better quality"}
                   {captureMode === "ultra" && "Ultra mode — maximum fidelity"}
+                  {captureMode === "video" && "Video mode — multi-view reconstruction"}
+                  {captureMode === "live" && "Live mode — real-time tracking"}
                 </p>
               </div>
 
@@ -1651,7 +1678,7 @@ function AvatarApp() {
                   ↪ Redo
                 </button>
                 <button
-                  onClick={() => exportAvatarGLB(pipeline.result!, captureMode)}
+                  onClick={() => exportAvatarGLB(pipeline.result!, (captureMode === "video" ? "standard" : captureMode === "live" ? "quick" : captureMode) as CaptureMode)}
                   className="px-6 py-2.5 rounded-full text-sm font-medium text-white bg-indigo-500 hover:bg-indigo-400 shadow-lg shadow-indigo-500/25 transition-all"
                 >
                   Export GLB ↓

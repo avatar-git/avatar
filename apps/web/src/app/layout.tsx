@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     { rel: "icon", url: "/icons/icon-192.png", sizes: "192x192" },
     { rel: "apple-touch-icon", url: "/icons/icon-512.png" },
   ],
-  keywords: ["avatar", "3D avatar", "digital identity", "detailed", "browser-native", "WebGPU", "FLAME", "blendshapes", "VRM", "GLB", "MetaHuman"],
+  keywords: ["avatar", "3D avatar", "digital identity", "detailed", "browser-native", "WebGL", "FLAME", "blendshapes", "VRM", "GLB", "MetaHuman"],
   openGraph: {
     title: "Morphaze — The Future of Digital Identity",
     description: "Create detailed 3D avatars from a single selfie. Browser-native. Privacy-first. Free.",
@@ -63,6 +63,7 @@ export default function RootLayout({
   return (
     <html lang="en" dir="ltr" className={`dark ${inter.variable} ${manrope.variable}`} suppressHydrationWarning>
       <head>
+        {/* TODO L-1: Replace dangerouslySetInnerHTML with Next.js <Script> component or external script file */}
         <script
           dangerouslySetInnerHTML={{
             __html: `

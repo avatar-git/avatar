@@ -16,6 +16,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import type { Server } from 'http';
 import { requireApiKey, type AuthenticatedRequest } from '../middleware/auth.js';
 import { generateCorrelationId } from '../lib/event-context.js';
+import { handleAudioStreamMessage, removeStreamState } from './audio-stream.js';
 
 interface WSClient {
   ws: WebSocket;
@@ -79,6 +80,7 @@ export function attachWebSocketServer(server: Server): WebSocketServer {
 
     ws.on('close', () => {
       clients.delete(correlationId);
+      removeStreamState(correlationId);
       console.log(`[WS] Client disconnected: ${orgId}`);
     });
 
@@ -98,7 +100,13 @@ export function attachWebSocketServer(server: Server): WebSocketServer {
   return wss;
 }
 
-function handleMessage(client: WSClient, msg: { type: string; data: any }): void {
+async function handleMessage(client: WSClient, msg: { type: string; data: any }): Promise<void> {
+  // Delegate audio streaming messages (audio_chunk, audio_stream_config)
+  if (msg.type.startsWith('audio_')) {
+    const handled = await handleAudioStreamMessage(client.ws, client.correlationId, msg);
+    if (handled) return;
+  }
+
   switch (msg.type) {
     case 'livelink_face': {
       // ARKit 52 blendshape weights at 60fps

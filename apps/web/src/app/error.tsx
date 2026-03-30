@@ -46,7 +46,7 @@ export default function Error({
             </li>
             <li className="flex items-start gap-2">
               <span className="text-cyan-400 mt-0.5">4.</span>
-              Ensure WebGPU is enabled in your browser settings
+              Ensure WebGL 2.0 is enabled in your browser settings
             </li>
           </ul>
         </div>

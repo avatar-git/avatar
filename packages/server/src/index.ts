@@ -43,6 +43,10 @@ export { CircuitBreaker } from './lib/circuit-breaker.js';
 export { attachWebSocketServer, pushJobProgress } from './api/websocket.js';
 export { BlenderPool } from './workers/blender-pool.js';
 
+// Audio2Face: audio capture → blendshape streaming
+export { audio2faceRouter } from './api/audio2face.js';
+export { audioStreamRouter, handleAudioStreamMessage } from './api/audio-stream.js';
+
 // Observability, metering & marketing intelligence
 export { consentRouter } from './api/consent.js';
 export { keysRouter } from './api/keys.js';
@@ -58,6 +62,7 @@ export {
   reportUsage,
   handleStripeWebhook,
 } from './billing/stripe-integration.js';
+export { billingRouter } from './api/billing.js';
 
 // Month 2: Video streaming + DNA blending + identity consistency
 export { streamReconstructRouter } from './api/stream-reconstruct.js';

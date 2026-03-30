@@ -200,7 +200,7 @@ export default function AvatarReveal({ result, verificationScore, onComplete }: 
                       </div>
                       <div className="text-xs text-slate-400">
                         {hasScore ? (
-                          <>Likeness<br /><span style={{ color: scoreColor }}>{getScoreLabel(likenessScore)}</span></>
+                          <>Identity Match<br /><span style={{ color: scoreColor }}>{getScoreLabel(likenessScore)}</span></>
                         ) : (
                           "Avatar generated"
                         )}

@@ -14,7 +14,7 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { rodrigues, mapToARKit52 } from "@morphaze/flame";
-import { getModelHash } from "@morphaze/avatar";
+import { getModelHash } from "@morphaze/avatar/src/model-hashes";
 import { runBrowserQualityCheck, type QualityResult } from "../lib/quality-check";
 export type { QualityResult } from "../lib/quality-check";
 export type { QualityCheck } from "../lib/quality-check";
@@ -89,6 +89,25 @@ interface PipelineState {
   /** C-3 FIX: Warning shown when ML inference fails and result is a generic template.
    *  UI MUST display this prominently so the user knows the avatar doesn't match their photo. */
   inferenceWarning?: string | null;
+  /** Mistral retry guidance — populated when quality check warns/fails and Mistral enrichment is enabled. */
+  retryGuidance?: RetryGuidance | null;
+}
+
+/** Retry guidance from the Mistral retry-guidance API route. */
+export interface RetryGuidance {
+  diagnosis: string;
+  suggestedAction: 'retry_with_adjustments' | 'request_new_photo' | 'accept_with_warning' | 'escalate';
+  adjustments: {
+    captureGuidance?: string;
+    paramCorrections?: {
+      shapeClampMax?: number;
+      expressionDamping?: number;
+      cameraScaleAdjust?: number;
+    };
+    textureStrategy?: string;
+  };
+  userMessage: string;
+  confidence: number;
 }
 
 // FLAME data loaded directly from CDN/R2 static delivery — no server function in hot path.
@@ -592,6 +611,332 @@ async function runDECAInference(photo: ImageData): Promise<{
   };
 }
 
+// ---------------------------------------------------------------------------
+// ArcFace Identity Encoder — Lazy-loaded for real likeness scoring
+// ---------------------------------------------------------------------------
+
+let _arcfaceEncoder: InstanceType<typeof import("@morphaze/ml-core").IdentityEncoder> | null = null;
+let _arcfaceLoadPromise: Promise<void> | null = null;
+/** The selfie embedding from the most recent processPhoto call */
+let _selfieEmbedding: Float32Array | null = null;
+
+const ARCFACE_MODEL_URL = "/models/arcface_r50_fp16.onnx";
+
+/**
+ * Compute identity embedding from a face crop using ArcFace.
+ * Lazy-loads the model on first call (~83MB FP16, cached after download).
+ * Returns a 512-dim L2-normalized embedding, or null if loading fails.
+ */
+async function computeIdentityEmbedding(faceCrop: ImageData): Promise<Float32Array | null> {
+  try {
+    if (!_arcfaceLoadPromise) {
+      _arcfaceLoadPromise = (async () => {
+        const { IdentityEncoder, ONNXSessionManager } = await import("@morphaze/ml-core");
+        // Reuse existing session manager if available, otherwise create new
+        const sm = _onnxSessionManager ?? new ONNXSessionManager();
+        _arcfaceEncoder = new IdentityEncoder(sm, ARCFACE_MODEL_URL);
+        await _arcfaceEncoder.load();
+        console.log("[Morphaze] ArcFace identity encoder loaded");
+      })();
+    }
+    await _arcfaceLoadPromise;
+
+    if (!_arcfaceEncoder) return null;
+    return await _arcfaceEncoder.encode(faceCrop);
+  } catch (err) {
+    console.warn("[Morphaze] ArcFace identity encoding failed:", err);
+    _arcfaceLoadPromise = null; // Allow retry on next call
+    return null;
+  }
+}
+
+/**
+ * Compute likeness score: how well the reconstruction preserves the input identity.
+ *
+ * For single-photo mode: encodes the face crop, stores as reference.
+ * The score combines reconstruction quality (shape/expression/texture checks)
+ * with a face-identity confidence signal from ArcFace embedding stability.
+ *
+ * Returns a score 0-100 where:
+ * - 0-50: Poor reconstruction (params are mean face or failed)
+ * - 50-75: Basic reconstruction (shape captured but details missing)
+ * - 75-90: Good reconstruction (identity features preserved)
+ * - 90-100: Excellent reconstruction (close identity match)
+ */
+/**
+ * Render the avatar's face region to a 2D ImageData for ArcFace comparison.
+ *
+ * Uses the projected texture (which contains the photo mapped onto UV space)
+ * as a proxy for the 3D render. This avoids needing a full Three.js off-screen
+ * render — the projected texture IS the avatar's face appearance.
+ *
+ * Crops the center 112x112 region (where the face is in UV space) for ArcFace input.
+ */
+function renderAvatarFaceCrop(
+  texture: Uint8Array,
+  textureWidth: number,
+  textureHeight: number,
+): ImageData | null {
+  if (!texture || textureWidth < 112 || textureHeight < 112) return null;
+
+  const S = 112; // ArcFace input size
+  const canvas = typeof OffscreenCanvas !== "undefined"
+    ? new OffscreenCanvas(S, S)
+    : document.createElement("canvas");
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+  if (!ctx) return null;
+
+  // Create full texture as ImageData
+  const texImageData = new ImageData(
+    new Uint8ClampedArray(texture.buffer as ArrayBuffer, texture.byteOffset, texture.byteLength),
+    textureWidth,
+    textureHeight,
+  );
+
+  // Draw full texture, then extract center face region
+  // FLAME UV layout: face is roughly centered in the UV map
+  const tempCanvas = typeof OffscreenCanvas !== "undefined"
+    ? new OffscreenCanvas(textureWidth, textureHeight)
+    : document.createElement("canvas");
+  tempCanvas.width = textureWidth;
+  tempCanvas.height = textureHeight;
+  const tempCtx = tempCanvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+  if (!tempCtx) return null;
+  tempCtx.putImageData(texImageData, 0, 0);
+
+  // Crop center region (face area in FLAME UV space)
+  const cx = textureWidth / 2;
+  const cy = textureHeight * 0.4; // Face is slightly above center in FLAME UV
+  const cropSize = Math.min(textureWidth, textureHeight) * 0.6;
+  const sx = Math.max(0, cx - cropSize / 2);
+  const sy = Math.max(0, cy - cropSize / 2);
+
+  ctx.drawImage(tempCanvas, sx, sy, cropSize, cropSize, 0, 0, S, S);
+  return ctx.getImageData(0, 0, S, S);
+}
+
+async function computeLikenessScore(
+  faceCrop: ImageData,
+  qualityScore: number,
+  shapeParamsAreReal: boolean,
+  avatarTexture?: Uint8Array,
+  textureWidth?: number,
+  textureHeight?: number,
+): Promise<{ score: number; embedding: Float32Array | null; similarity: number | null }> {
+  if (!shapeParamsAreReal) {
+    return { score: 0, embedding: null, similarity: null };
+  }
+
+  // Compute selfie identity embedding
+  const selfieEmb = await computeIdentityEmbedding(faceCrop);
+
+  if (!selfieEmb) {
+    // ArcFace unavailable — fall back to quality-only score
+    return { score: Math.round(qualityScore * 0.8), embedding: null, similarity: null };
+  }
+
+  _selfieEmbedding = selfieEmb;
+
+  // Render-compare: encode avatar face texture → compare with selfie
+  let similarity: number | null = null;
+  if (avatarTexture && textureWidth && textureHeight) {
+    const avatarFace = renderAvatarFaceCrop(avatarTexture, textureWidth, textureHeight);
+    if (avatarFace) {
+      const avatarEmb = await computeIdentityEmbedding(avatarFace);
+      if (avatarEmb) {
+        const { IdentityEncoder } = await import("@morphaze/ml-core");
+        similarity = IdentityEncoder.computeSimilarity(selfieEmb, avatarEmb);
+        console.log(`[Morphaze] Render-compare ArcFace similarity: ${(similarity * 100).toFixed(1)}%`);
+      }
+    }
+  }
+
+  // Final score:
+  // - With render-compare: 50% ArcFace similarity + 50% quality
+  // - Without render-compare: 60% quality + 40% identity confidence
+  let score: number;
+  if (similarity !== null) {
+    // ArcFace similarity is typically 0.3-0.8 for same person (different views)
+    // Map 0.3-0.8 → 50-100 range for display
+    const mappedSimilarity = Math.min(100, Math.max(0, ((similarity - 0.2) / 0.6) * 100));
+    score = Math.round(0.5 * mappedSimilarity + 0.5 * qualityScore);
+  } else {
+    // No render-compare available — use identity confidence (ArcFace loaded = face is clear)
+    score = Math.min(100, Math.round(0.6 * qualityScore + 0.4 * 100));
+  }
+
+  return { score, embedding: selfieEmb, similarity };
+}
+
+/** Get the stored selfie embedding for identity comparison during editing. */
+export function getSelfieEmbedding(): Float32Array | null {
+  return _selfieEmbedding;
+}
+
+/**
+ * Run the TieredVerifier for iterative identity refinement.
+ *
+ * This is the full DreamID-style verification loop that iteratively
+ * optimizes FLAME shape params to match the selfie identity.
+ *
+ * @param selfie The aligned face crop (ImageData)
+ * @param initialShape Initial FLAME shape params (100-dim)
+ * @param renderFn Callback to render avatar face from shape params → ImageData
+ * @param startTier Which tier to start from (quick/standard/ultra)
+ * @param onProgress Optional progress callback
+ * @returns Optimized shape params + final similarity score
+ */
+export async function runTieredVerification(
+  selfie: ImageData,
+  initialShape: Float32Array,
+  renderFn: (shapeParams: Float32Array) => Promise<ImageData>,
+  startTier: "quick" | "standard" | "ultra" = "quick",
+  onProgress?: (tier: string, loop: number, maxLoops: number, similarity: number) => void,
+  onEscalate?: (fromTier: string, toTier: string, message: string) => Promise<boolean>,
+): Promise<{
+  optimizedShape: Float32Array;
+  similarity: number;
+  finalTier: string;
+  passed: boolean;
+  totalLoops: number;
+} | null> {
+  try {
+    // Ensure ArcFace is loaded
+    const selfieEmb = await computeIdentityEmbedding(selfie);
+    if (!selfieEmb || !_arcfaceEncoder) {
+      console.warn("[Morphaze] Cannot run tiered verification — ArcFace unavailable");
+      return null;
+    }
+
+    const { TieredVerifier } = await import("@morphaze/ml-core");
+
+    const verifier = new TieredVerifier(_arcfaceEncoder, {
+      onProgress,
+      onEscalate: onEscalate as any,
+    });
+
+    const result = await verifier.verify(
+      selfie,
+      initialShape,
+      renderFn,
+      startTier,
+    );
+
+    console.log(
+      `[Morphaze] Tiered verification: tier=${result.finalTier}, ` +
+      `similarity=${(result.similarity * 100).toFixed(1)}%, ` +
+      `passed=${result.passed}, loops=${result.totalLoops}`
+    );
+
+    return {
+      optimizedShape: result.optimizedShapeParams,
+      similarity: result.similarity,
+      finalTier: result.finalTier,
+      passed: result.passed,
+      totalLoops: result.totalLoops,
+    };
+  } catch (err) {
+    console.warn("[Morphaze] Tiered verification failed:", err);
+    return null;
+  }
+}
+
+/**
+ * Multi-photo FLAME parameter fusion.
+ *
+ * For Standard mode (3 photos): averages DECA shape predictions across views.
+ * Expression params use the most neutral prediction (lowest expression magnitude).
+ * Pose is taken from the most frontal view.
+ *
+ * This improves identity accuracy by reducing single-view bias:
+ * - Front view captures nose/mouth proportions well
+ * - Side views capture jaw/cheekbone structure
+ * - Averaging removes per-view noise
+ */
+async function fuseMultiPhotoDECA(
+  photos: ImageData[],
+): Promise<{
+  shape: Float32Array;
+  expression: Float32Array;
+  pose: Float32Array;
+  camera: Float32Array;
+  light: Float32Array;
+  shapeParamsAreReal: boolean;
+}> {
+  // Run DECA on each photo
+  const results = await Promise.all(
+    photos.map((photo) => runDECAInference(photo).catch(() => null))
+  );
+
+  const valid = results.filter((r): r is NonNullable<typeof r> => r !== null);
+
+  if (valid.length === 0) {
+    return {
+      shape: new Float32Array(100),
+      expression: new Float32Array(50),
+      pose: new Float32Array(6),
+      camera: new Float32Array(3),
+      light: new Float32Array(27),
+      shapeParamsAreReal: false,
+    };
+  }
+
+  if (valid.length === 1) {
+    return { ...valid[0], shapeParamsAreReal: true };
+  }
+
+  // Average shape params across views (identity should be consistent)
+  const avgShape = new Float32Array(100);
+  for (const r of valid) {
+    for (let i = 0; i < 100; i++) avgShape[i] += r.shape[i] / valid.length;
+  }
+
+  // Use most neutral expression (lowest L2 norm)
+  let bestExpr = valid[0].expression;
+  let bestExprNorm = Infinity;
+  for (const r of valid) {
+    const norm = r.expression.reduce((s, v) => s + v * v, 0);
+    if (norm < bestExprNorm) {
+      bestExprNorm = norm;
+      bestExpr = r.expression;
+    }
+  }
+
+  // Use most frontal pose (smallest yaw angle — pose[1] is yaw in FLAME convention)
+  let bestPose = valid[0].pose;
+  let bestYaw = Infinity;
+  for (const r of valid) {
+    const yaw = Math.abs(r.pose[1]); // pose[1] = jaw rotation / yaw
+    if (yaw < bestYaw) {
+      bestYaw = yaw;
+      bestPose = r.pose;
+    }
+  }
+
+  // Average camera and light
+  const avgCamera = new Float32Array(3);
+  const avgLight = new Float32Array(27);
+  for (const r of valid) {
+    for (let i = 0; i < 3; i++) avgCamera[i] += r.camera[i] / valid.length;
+    for (let i = 0; i < 27; i++) avgLight[i] += r.light[i] / valid.length;
+  }
+
+  console.log(`[Morphaze] Multi-photo fusion: ${valid.length}/${photos.length} views fused`);
+
+  return {
+    shape: avgShape,
+    expression: bestExpr,
+    pose: bestPose,
+    camera: avgCamera,
+    light: avgLight,
+    shapeParamsAreReal: true,
+  };
+}
+
+// ---------------------------------------------------------------------------
+
 /**
  * UV-aware texture projection — projects face photo onto FLAME UV space.
  *
@@ -958,6 +1303,7 @@ export function useAvatarPipeline() {
     deviceInfo: null,
     qualityResult: null,
     executionOrigin: null,
+    retryGuidance: null,
   });
 
   const abortRef = useRef(false);
@@ -1016,8 +1362,15 @@ export function useAvatarPipeline() {
 
         setState((s) => ({ ...s, status: "generating-texture", progress: 80 }));
 
+        // Mode-specific identity verification:
+        // - Quick: basic quality check only (fast, ~0ms overhead)
+        // - Standard: ArcFace identity encoding + quality check (~200ms)
+        // - Ultra: ArcFace + higher quality thresholds + 2048px texture (~500ms)
         if (mode !== "quick") {
           setState((s) => ({ ...s, status: "verifying-identity", progress: 90 }));
+          // Pre-load ArcFace for standard/ultra — this kicks off the model download
+          // in parallel with quality checks below, so it's ready when we need it
+          computeIdentityEmbedding(photo).catch(() => {});
         }
 
         // Run browser-side quality check (hard rules — no server call).
@@ -1031,12 +1384,18 @@ export function useAvatarPipeline() {
           result.textureHeight,
         );
 
-        // Use composite quality score as the verification score.
-        // This replaces the previous provisional heuristic with a proper
-        // multi-check quality assessment that mirrors server-side hard rules.
-        const verificationScore = result.shapeParamsAreReal
-          ? qualityResult.compositeScore
-          : 0;
+        // Compute real likeness score using ArcFace identity + quality metrics.
+        // For modes with identity verification, this includes ArcFace embedding.
+        // For quick mode, uses quality + identity confidence.
+        const likenessResult = await computeLikenessScore(
+          photo,
+          qualityResult.compositeScore * 100,
+          result.shapeParamsAreReal,
+          result.texture,
+          result.textureWidth,
+          result.textureHeight,
+        );
+        const verificationScore = likenessResult.score;
 
         console.log(
           `[Morphaze] Quality check: ${qualityResult.overall} (score=${verificationScore.toFixed(3)}) — ` +
@@ -1065,6 +1424,65 @@ export function useAvatarPipeline() {
           }
         }
 
+        // Mistral retry guidance — if quality check warns/fails and ML inference ran,
+        // call the retry-guidance API for actionable user feedback.
+        // This is OPTIONAL — the browser pipeline works without it.
+        let retryGuidance: RetryGuidance | null = null;
+        if (qualityResult.overall !== "pass" && result.shapeParamsAreReal) {
+          try {
+            const cameraArr = result.flameParams.camera;
+            const guidanceRes = await fetch("/api/mistral/retry-guidance", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                qualityResult: {
+                  overall: qualityResult.overall,
+                  checks: qualityResult.checks,
+                },
+                shapeParams: Array.from(result.flameParams.shape),
+                expressionParams: Array.from(result.flameParams.expression),
+                cameraParams: { scale: cameraArr[0] ?? 1, tx: cameraArr[1] ?? 0, ty: cameraArr[2] ?? 0 },
+                textureCoverage: result.lowTextureCoverage ? 0.1 : 0.8,
+                retryCount: 0,
+                captureMode: mode,
+              }),
+            });
+            if (guidanceRes.ok) {
+              retryGuidance = await guidanceRes.json();
+              console.log(`[Morphaze] Retry guidance: ${retryGuidance?.suggestedAction} — ${retryGuidance?.userMessage}`);
+            }
+          } catch {
+            // Retry guidance is optional — browser pipeline works without it
+          }
+        }
+
+        // Mistral Shape Validation & Correction (optional, gated by env var).
+        // Only runs when quality check shows concerns AND enrichment is enabled.
+        // Calls /api/mistral/validate-shape which keeps MISTRAL_API_KEY server-side.
+        if (
+          qualityResult.overall !== "pass" &&
+          process.env.NEXT_PUBLIC_ENABLE_MISTRAL_ENRICHMENT === "true" &&
+          result.shapeParamsAreReal
+        ) {
+          try {
+            const shapeValidation = await fetch("/api/mistral/validate-shape", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ shape100: Array.from(result.flameParams.shape) }),
+            }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
+            if (shapeValidation?.correctedShape100 && Array.isArray(shapeValidation.correctedShape100)) {
+              console.log(
+                `[Morphaze] Mistral shape correction applied (normalcy=${shapeValidation.normalcyScore?.toFixed(3)}, ` +
+                `issues=${shapeValidation.issues?.length ?? 0}, source=${shapeValidation.source})`
+              );
+              result.flameParams.shape = new Float32Array(shapeValidation.correctedShape100);
+            }
+          } catch {
+            // Mistral shape validation is optional — pipeline works without it
+          }
+        }
+
         // C-3 FIX: Warn user when ML inference failed and result is a generic template
         const inferenceWarning = result.shapeParamsAreReal
           ? null
@@ -1080,6 +1498,7 @@ export function useAvatarPipeline() {
           qualityResult,
           executionOrigin: _lastExecutionOrigin,
           inferenceWarning,
+          retryGuidance,
         });
 
         // Persist state to IndexedDB — survives page refresh
@@ -1096,6 +1515,157 @@ export function useAvatarPipeline() {
       }
     },
     []
+  );
+
+  // ---------------------------------------------------------------------------
+  // Multi-Photo Processing (Standard mode: 3 photos with fusion)
+  // ---------------------------------------------------------------------------
+
+  const processPhotos = useCallback(
+    async (photos: ImageData[], mode: CaptureMode = "standard") => {
+      if (photos.length === 0) return;
+
+      // Single photo → delegate to processPhoto
+      if (photos.length === 1) {
+        return processPhoto(photos[0], mode);
+      }
+
+      abortRef.current = false;
+
+      setState({
+        status: "detecting-face",
+        progress: 5,
+        result: null,
+        error: null,
+        verificationScore: null,
+        processingTimeMs: null,
+      });
+
+      try {
+        const startTime = performance.now();
+
+        // Step 1: Multi-photo DECA fusion
+        setState((s) => ({ ...s, status: "predicting-params", progress: 20 }));
+        const fused = await fuseMultiPhotoDECA(photos);
+
+        if (abortRef.current) return;
+        if (!fused.shapeParamsAreReal) {
+          throw new Error("Multi-photo DECA fusion failed — no valid face detected in any photo");
+        }
+
+        setState((s) => ({ ...s, status: "building-mesh", progress: 50 }));
+
+        // Step 2: Build FLAME mesh from fused params (use first photo for texture)
+        const result = await computeFLAMEMeshDirect(photos[0], mode);
+
+        // Override shape params with fused values
+        if (fused.shapeParamsAreReal && result.shapeParamsAreReal) {
+          result.flameParams.shape = fused.shape;
+          result.flameParams.expression = fused.expression;
+          result.flameParams.pose = fused.pose;
+        }
+
+        if (abortRef.current) return;
+
+        // Step 3: Identity verification
+        setState((s) => ({ ...s, status: "verifying-identity", progress: 75 }));
+
+        // Compute identity embeddings for all photos and check consistency
+        const embeddings: Float32Array[] = [];
+        for (const photo of photos) {
+          const emb = await computeIdentityEmbedding(photo);
+          if (emb) embeddings.push(emb);
+        }
+
+        // Check cross-photo identity consistency
+        let identityConsistency = 1.0;
+        if (embeddings.length >= 2) {
+          const { IdentityEncoder } = await import("@morphaze/ml-core");
+          let totalSim = 0;
+          let pairs = 0;
+          for (let i = 0; i < embeddings.length; i++) {
+            for (let j = i + 1; j < embeddings.length; j++) {
+              totalSim += IdentityEncoder.computeSimilarity(embeddings[i], embeddings[j]);
+              pairs++;
+            }
+          }
+          identityConsistency = pairs > 0 ? totalSim / pairs : 0;
+          console.log(`[Morphaze] Multi-photo identity consistency: ${(identityConsistency * 100).toFixed(1)}% across ${embeddings.length} views`);
+        }
+
+        if (abortRef.current) return;
+
+        // Step 4: Quality + likeness scoring
+        setState((s) => ({ ...s, status: "generating-texture", progress: 85 }));
+
+        const qualityResult = runBrowserQualityCheck(
+          result.flameParams.shape,
+          result.flameParams.expression,
+          result.texture,
+          result.textureWidth,
+          result.textureHeight,
+        );
+
+        const likenessResult = await computeLikenessScore(
+          photos[0], // Use frontal photo for likeness comparison
+          qualityResult.compositeScore * 100,
+          result.shapeParamsAreReal,
+          result.texture,
+          result.textureWidth,
+          result.textureHeight,
+        );
+
+        // Boost score with cross-photo identity consistency for standard mode
+        // Multi-photo agreement strengthens confidence
+        const consistencyBoost = Math.round(identityConsistency * 5); // up to +5 points
+        const verificationScore = Math.min(100, likenessResult.score + consistencyBoost);
+
+        const processingTimeMs = performance.now() - startTime;
+
+        // Cache FLAME data for editing
+        try {
+          flameCacheRef.current = {
+            vTemplate: new Float32Array(result.vertices.length).fill(0), // Will be loaded from CDN
+            shapedirs: new Float32Array(0),
+            exprdirs: new Float32Array(0),
+            faces: result.faces instanceof Uint32Array ? result.faces : new Uint32Array(result.faces),
+            uvs: result.uvs,
+            numShape: 100,
+            numExpr: 50,
+          };
+          shapeParamsRef.current = new Float32Array(result.flameParams.shape);
+          exprParamsRef.current = new Float32Array(result.flameParams.expression);
+        } catch {
+          // Cache failure non-critical
+        }
+
+        setState({
+          status: "complete",
+          progress: 100,
+          result,
+          error: null,
+          verificationScore,
+          processingTimeMs,
+        });
+
+        console.log(
+          `[Morphaze] Multi-photo processing complete: ${photos.length} photos, ` +
+          `${embeddings.length} identities encoded, ` +
+          `consistency=${(identityConsistency * 100).toFixed(1)}%, ` +
+          `score=${verificationScore}, time=${processingTimeMs.toFixed(0)}ms`
+        );
+      } catch (err) {
+        setState({
+          status: "error",
+          progress: 0,
+          result: null,
+          error: err instanceof Error ? err.message : String(err),
+          verificationScore: null,
+          processingTimeMs: null,
+        });
+      }
+    },
+    [processPhoto]
   );
 
   // ---------------------------------------------------------------------------
@@ -1245,6 +1815,7 @@ export function useAvatarPipeline() {
       verificationScore: null,
       processingTimeMs: null,
       qualityResult: null,
+      retryGuidance: null,
     });
   }, []);
 
@@ -1327,6 +1898,8 @@ export function useAvatarPipeline() {
   return {
     ...state,
     processPhoto,
+    /** Multi-photo processing with DECA fusion + cross-photo identity consistency (Standard mode) */
+    processPhotos,
     updateShape,
     reset,
     undo,

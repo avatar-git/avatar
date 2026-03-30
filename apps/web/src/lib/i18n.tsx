@@ -65,6 +65,10 @@ type TranslationKeys = {
   "capture.noFaceDetected": string;
   "capture.detectionError": string;
   "capture.detectorNotReady": string;
+  "capture.video": string;
+  "capture.videoDesc": string;
+  "capture.live": string;
+  "capture.liveDesc": string;
   // Editor
   "editor.body": string;
   "editor.hair": string;
@@ -148,6 +152,10 @@ const translations: Record<Locale, TranslationKeys> = {
     "capture.noFaceDetected": "No face detected. Please use a clear photo with your face visible.",
     "capture.detectionError": "Face detection encountered an error. Please try another photo.",
     "capture.detectorNotReady": "Face detector is not ready. Please wait and try again.",
+    "capture.video": "Video",
+    "capture.videoDesc": "Record a short video for multi-view capture",
+    "capture.live": "Live",
+    "capture.liveDesc": "Real-time face tracking and expression mirror",
     "editor.body": "Body",
     "editor.hair": "Hair",
     "editor.face": "Face",
@@ -224,6 +232,10 @@ const translations: Record<Locale, TranslationKeys> = {
     "capture.noFaceDetected": "لم يتم اكتشاف وجه. يرجى استخدام صورة واضحة يظهر فيها وجهك.",
     "capture.detectionError": "واجه اكتشاف الوجه خطأ. يرجى تجربة صورة أخرى.",
     "capture.detectorNotReady": "كاشف الوجه غير جاهز. يرجى الانتظار والمحاولة مرة أخرى.",
+    "capture.video": "فيديو",
+    "capture.videoDesc": "سجل فيديو قصير للالتقاط متعدد الزوايا",
+    "capture.live": "مباشر",
+    "capture.liveDesc": "تتبع الوجه في الوقت الحقيقي ومرآة التعبيرات",
     "editor.body": "الجسم",
     "editor.hair": "الشعر",
     "editor.face": "الوجه",

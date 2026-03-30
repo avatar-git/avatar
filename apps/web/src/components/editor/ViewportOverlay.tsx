@@ -30,10 +30,10 @@ export default function ViewportOverlay({
 }: ViewportOverlayProps) {
   return (
     <div className="absolute inset-0 pointer-events-none z-10">
-      {/* Top-Left Badge: Likeness Score */}
+      {/* Top-Left Badge: Identity Match Score */}
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="absolute top-28 left-[320px] pointer-events-auto">
         <div className="backdrop-blur-[20px] bg-[#131b2e]/40 border border-[#494454]/20 px-4 py-2 rounded-[0.25rem]">
-          <span className="text-[10px] font-[Manrope] uppercase tracking-widest text-[#d0bcff] font-bold">{likenessScore != null ? `${likenessScore}% Likeness` : 'Avatar Ready'}</span>
+          <span className="text-[10px] font-[Manrope] uppercase tracking-widest text-[#d0bcff] font-bold">{likenessScore != null ? `${likenessScore}% Identity Match` : 'Avatar Ready'}</span>
         </div>
       </motion.div>
 

@@ -4,10 +4,12 @@ import { useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import { useTranslation } from "@/lib/i18n";
 
+export type CaptureModeId = "quick" | "standard" | "ultra" | "video" | "live";
+
 interface CaptureMode {
-  id: "quick" | "standard" | "ultra";
-  labelKey: "capture.quick" | "capture.standard" | "capture.ultra";
-  descKey: "capture.quickDesc" | "capture.standardDesc" | "capture.ultraDesc";
+  id: CaptureModeId;
+  labelKey: "capture.quick" | "capture.standard" | "capture.ultra" | "capture.video" | "capture.live";
+  descKey: "capture.quickDesc" | "capture.standardDesc" | "capture.ultraDesc" | "capture.videoDesc" | "capture.liveDesc";
   icon: string;
   tier: string;
   accentColor: string;
@@ -15,14 +17,18 @@ interface CaptureMode {
 }
 
 const MODES: CaptureMode[] = [
-  { id: "quick", labelKey: "capture.quick", descKey: "capture.quickDesc", icon: "📸", tier: "Basic", accentColor: "text-cyan-400", glowColor: "shadow-cyan-500/20" },
-  { id: "standard", labelKey: "capture.standard", descKey: "capture.standardDesc", icon: "📷", tier: "Enhanced", accentColor: "text-indigo-400", glowColor: "shadow-indigo-500/20" },
-  { id: "ultra", labelKey: "capture.ultra", descKey: "capture.ultraDesc", icon: "🎯", tier: "Premium", accentColor: "text-violet-400", glowColor: "shadow-violet-500/20" },
+  { id: "quick", labelKey: "capture.quick", descKey: "capture.quickDesc", icon: "📸", tier: "1 photo · DECA", accentColor: "text-cyan-400", glowColor: "shadow-cyan-500/20" },
+  { id: "standard", labelKey: "capture.standard", descKey: "capture.standardDesc", icon: "📷", tier: "3 photos · ArcFace ID", accentColor: "text-indigo-400", glowColor: "shadow-indigo-500/20" },
+  { id: "ultra", labelKey: "capture.ultra", descKey: "capture.ultraDesc", icon: "🎯", tier: "24 angles · HD texture", accentColor: "text-violet-400", glowColor: "shadow-violet-500/20" },
+  { id: "video", labelKey: "capture.video", descKey: "capture.videoDesc", icon: "🎬", tier: "5-10s video", accentColor: "text-amber-400", glowColor: "shadow-amber-500/20" },
+  { id: "live", labelKey: "capture.live", descKey: "capture.liveDesc", icon: "🔴", tier: "Live tracking", accentColor: "text-red-400", glowColor: "shadow-red-500/20" },
 ];
 
 interface Props {
-  active: "quick" | "standard" | "ultra";
-  onChange: (mode: "quick" | "standard" | "ultra") => void;
+  active: CaptureModeId;
+  onChange: (mode: CaptureModeId) => void;
+  /** Restrict which modes to show (defaults to all) */
+  visibleModes?: CaptureModeId[];
 }
 
 export default function CaptureModeTabs({ active, onChange }: Props) {

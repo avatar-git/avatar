@@ -124,15 +124,65 @@ router.get('/avatars/:id', async (req, res) => {
   res.json(avatar);
 });
 
-/** PATCH /v1/avatars/:id — Update avatar customization. */
+/** PATCH /v1/avatars/:id — Update avatar customization with validation & optimistic locking. */
 router.patch('/avatars/:id', async (req, res) => {
   const { id } = req.params;
   const updates = req.body;
   const prisma = getPrisma(req);
 
-  const allowedFields = ['name', 'hairId', 'clothingIds', 'bodyParams', 'flameShape', 'customization'];
+  // ---------------------------------------------------------------------------
+  // 1. Request body validation
+  // ---------------------------------------------------------------------------
+
+  const allowedFields: Record<string, string> = {
+    name: 'string',
+    customization: 'object',
+    flameShapeParams: 'object',
+    flameExprParams: 'object',
+    runtimeOrigin: 'string',
+  };
+
+  // Reject unknown fields (exclude 'version' which is handled separately)
+  const unknownFields = Object.keys(updates).filter(
+    (k) => k !== 'version' && !(k in allowedFields),
+  );
+  if (unknownFields.length > 0) {
+    res.status(400).json({
+      code: 'unknown_fields',
+      message: `Unknown fields: ${unknownFields.join(', ')}`,
+      fields: unknownFields,
+    });
+    return;
+  }
+
+  // Type-check each provided field
+  const fieldErrors: Record<string, string> = {};
+  for (const [field, expectedType] of Object.entries(allowedFields)) {
+    if (updates[field] === undefined) continue;
+    const val = updates[field];
+    if (expectedType === 'string') {
+      if (typeof val !== 'string') {
+        fieldErrors[field] = `must be a string, got ${typeof val}`;
+      }
+    } else if (expectedType === 'object') {
+      if (typeof val !== 'object' || val === null || Array.isArray(val)) {
+        fieldErrors[field] = `must be a non-null object, got ${Array.isArray(val) ? 'array' : typeof val}`;
+      }
+    }
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    res.status(400).json({
+      code: 'validation_error',
+      message: 'Invalid field types in request body',
+      fieldErrors,
+    });
+    return;
+  }
+
+  // Build filtered update payload
   const filtered: Record<string, unknown> = {};
-  for (const key of allowedFields) {
+  for (const key of Object.keys(allowedFields)) {
     if (updates[key] !== undefined) {
       filtered[key] = updates[key];
     }
@@ -143,15 +193,57 @@ router.patch('/avatars/:id', async (req, res) => {
     return;
   }
 
-  if (!prisma) {
-    res.json({ id, updated: Object.keys(filtered), updatedAt: new Date().toISOString(), note: 'DB not connected — changes not persisted' });
+  // ---------------------------------------------------------------------------
+  // 2. Optimistic locking — require version in request body
+  // ---------------------------------------------------------------------------
+
+  if (updates.version === undefined || typeof updates.version !== 'number') {
+    res.status(400).json({
+      code: 'version_required',
+      message: 'Field "version" (number) is required for optimistic locking',
+    });
     return;
   }
+
+  const clientVersion: number = updates.version;
+
+  if (!prisma) {
+    res.json({
+      id,
+      updated: Object.keys(filtered),
+      version: clientVersion + 1,
+      updatedAt: new Date().toISOString(),
+      note: 'DB not connected — changes not persisted',
+    });
+    return;
+  }
+
+  // Fetch current avatar to check version
+  const current = await prisma.avatar.findUnique({ where: { id } });
+
+  if (!current) {
+    res.status(404).json({ code: 'avatar_not_found', message: `Avatar ${id} not found` });
+    return;
+  }
+
+  if (current.version !== clientVersion) {
+    res.status(409).json({
+      code: 'version_conflict',
+      message: `Version conflict: you sent version ${clientVersion}, but current version is ${current.version}`,
+      currentVersion: current.version,
+    });
+    return;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. Perform update with version increment
+  // ---------------------------------------------------------------------------
 
   const updated = await prisma.avatar.update({
     where: { id },
     data: {
       ...filtered,
+      version: clientVersion + 1,
       updatedAt: new Date(),
     },
   });
@@ -159,6 +251,7 @@ router.patch('/avatars/:id', async (req, res) => {
   res.json({
     id: updated.id,
     updated: Object.keys(filtered),
+    version: updated.version,
     updatedAt: updated.updatedAt,
   });
 });

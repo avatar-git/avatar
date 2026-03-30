@@ -6,7 +6,7 @@ This document defines the design philosophy and principles that govern every sur
 
 ## 1. Product Identity
 
-Morphaze is a browser-native MetaHuman-grade avatar finishing system. It is premium, fast, intelligent, and technically superior. It serves creators who want photorealistic digital identities and developers who need reliable avatar infrastructure.
+Morphaze is a browser-native high-fidelity avatar creation system. It is premium, fast, intelligent, and technically capable. It serves creators who want detailed, identity-preserving digital avatars and developers who need reliable avatar infrastructure.
 
 ---
 

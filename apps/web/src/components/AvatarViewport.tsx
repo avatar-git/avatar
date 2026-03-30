@@ -13,7 +13,7 @@
  * - Improved environment lighting (envMapIntensity 1.0, eye-region cornea props)
  *
  * Uses @react-three/fiber for React integration.
- * WebGPU renderer with automatic WebGL 2.0 fallback.
+ * Renders via WebGL 2.0 through React Three Fiber (R3F).
  */
 
 import { useRef, useMemo, useEffect, useState } from "react";
@@ -314,6 +314,7 @@ export default function AvatarViewport(props: AvatarViewportProps) {
           dampingFactor={0.05}
         />
         {/* Ground contact shadow hint */}
+        {/* TODO L-4: This mesh is not in FLAMEMesh disposal scope — may leak on error boundary unmount */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.17, 0]} receiveShadow>
           <circleGeometry args={[0.15, 32]} />
           <meshStandardMaterial color="#060e20" opacity={0.5} transparent />

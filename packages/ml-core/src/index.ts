@@ -26,3 +26,10 @@ export { DECACoarseEncoder, type DECACoarseOutput } from "./deca/coarse-encoder"
 export { DECADetailDecoder } from "./deca/detail-decoder";
 export { decomposeParams, composeParams, type FLAMEParamsRaw } from "./deca/param-decomposer";
 export { FaceLandmarkDetector, type FaceDetectionResult, type FaceLandmark } from "./mediapipe/face-detector";
+export { IdentityEncoder } from "./identity/identity-encoder";
+export {
+  TieredVerifier,
+  type TieredVerificationConfig,
+  type TieredVerificationResult,
+  type VerificationTier,
+} from "./identity/tiered-verification";

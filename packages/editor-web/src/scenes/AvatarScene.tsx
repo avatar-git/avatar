@@ -34,6 +34,14 @@ interface AvatarSceneProps {
   activeSceneId?: string;
   /** Ref to CameraControls for programmatic camera transitions (REM-CAMERA-001). */
   cameraControlsRef?: React.RefObject<CameraControlsImpl | null>;
+  /**
+   * Mirror Mode: when provided, these ARKit blendshape weights are applied
+   * every frame, driving the avatar face from real-time webcam tracking.
+   * Keys are ARKit blendshape names (e.g. "eyeBlinkLeft"), values are weights [0,1].
+   */
+  faceTrackingBlendshapes?: Record<string, number> | null;
+  /** Head rotation from face tracking (pitch/yaw/roll in radians). */
+  faceTrackingHeadRotation?: { pitch: number; yaw: number; roll: number } | null;
 }
 
 /**
@@ -354,6 +362,72 @@ function CameraCollisionHandler({
   return null;
 }
 
+/**
+ * FaceTrackingDriver — Applies real-time face tracking blendshapes to the avatar mesh
+ * every render frame. This is the "Mirror Mode" bridge: webcam -> MediaPipe -> blendshapes -> morph targets.
+ *
+ * Runs inside the R3F Canvas so it has access to the render loop via useFrame.
+ * When faceTrackingBlendshapes is null/undefined, this component is a no-op.
+ */
+function FaceTrackingDriver({
+  faceTrackingBlendshapes,
+  faceTrackingHeadRotation,
+}: {
+  faceTrackingBlendshapes?: Record<string, number> | null;
+  faceTrackingHeadRotation?: { pitch: number; yaw: number; roll: number } | null;
+}) {
+  const { scene } = useThree();
+  const meshRef = useRef<THREE.SkinnedMesh | null>(null);
+  const headBoneRef = useRef<THREE.Bone | null>(null);
+
+  // Find the skinned mesh and head bone once
+  useEffect(() => {
+    meshRef.current = null;
+    headBoneRef.current = null;
+    scene.traverse((child) => {
+      if ((child as THREE.SkinnedMesh).isSkinnedMesh && !meshRef.current) {
+        meshRef.current = child as THREE.SkinnedMesh;
+      }
+      if ((child as THREE.Bone).isBone) {
+        const name = child.name.toLowerCase();
+        if (name.includes('head') && !headBoneRef.current) {
+          headBoneRef.current = child as THREE.Bone;
+        }
+      }
+    });
+  }, [scene]);
+
+  // Apply blendshapes every frame for smooth real-time updates
+  useFrame(() => {
+    const mesh = meshRef.current;
+    if (!mesh?.morphTargetInfluences || !mesh.morphTargetDictionary) return;
+    if (!faceTrackingBlendshapes) return;
+
+    const dict = mesh.morphTargetDictionary;
+    const influences = mesh.morphTargetInfluences;
+
+    for (const [name, weight] of Object.entries(faceTrackingBlendshapes)) {
+      const idx = dict[name];
+      if (idx !== undefined) {
+        influences[idx] = Math.max(0, Math.min(1, weight));
+      }
+    }
+
+    // Apply head rotation to the head bone if available
+    if (faceTrackingHeadRotation && headBoneRef.current) {
+      const { pitch, yaw, roll } = faceTrackingHeadRotation;
+      // Clamp rotations to reasonable range to avoid extreme head poses
+      const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v));
+      headBoneRef.current.rotation.x = clamp(pitch, 0.5);
+      // Mirror yaw: webcam left = avatar right
+      headBoneRef.current.rotation.y = clamp(-yaw, 0.7);
+      headBoneRef.current.rotation.z = clamp(-roll, 0.4);
+    }
+  });
+
+  return null;
+}
+
 export function AvatarScene({
   glbUrl,
   blendshapes,
@@ -363,6 +437,8 @@ export function AvatarScene({
   activeAnimation,
   activeSceneId,
   cameraControlsRef: externalRef,
+  faceTrackingBlendshapes,
+  faceTrackingHeadRotation,
 }: AvatarSceneProps) {
   // REM-CAMERA-001: Internal ref for CameraControls; use external if provided
   const internalRef = useRef<CameraControlsImpl>(null);
@@ -409,6 +485,12 @@ export function AvatarScene({
 
       {/* REM-WIRE-003: Post-processing pipeline (bloom, tone mapping) */}
       <PostProcessingController />
+
+      {/* Mirror Mode: Apply real-time face tracking blendshapes to avatar */}
+      <FaceTrackingDriver
+        faceTrackingBlendshapes={faceTrackingBlendshapes}
+        faceTrackingHeadRotation={faceTrackingHeadRotation}
+      />
 
       {/* Avatar */}
       <Suspense fallback={<LoadingFallback />}>

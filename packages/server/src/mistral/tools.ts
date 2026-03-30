@@ -198,7 +198,7 @@ export const describeToFlameParams: ToolDefinition = {
       type: 'object',
       properties: {
         description: { type: 'string', description: 'Natural language face description (e.g., "round face with high cheekbones, narrow jaw, prominent brow ridge")' },
-        style: { type: 'string', enum: ['realistic', 'stylized'], description: 'Output style — realistic for photorealistic, stylized for artistic interpretation' },
+        style: { type: 'string', enum: ['realistic', 'stylized'], description: 'Output style — realistic for high-fidelity rendering, stylized for artistic interpretation' },
         skinTone: { type: 'string', description: 'Skin tone description or hex color (e.g., "warm olive" or "#c4956a")' },
       },
       required: ['description'],

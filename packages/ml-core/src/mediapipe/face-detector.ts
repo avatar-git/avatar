@@ -228,6 +228,11 @@ export class FaceLandmarkDetector {
     // Inter-ocular distance — primary scale reference
     const eyeDist = Math.sqrt(dx * dx + dy * dy);
 
+    // H-6 FIX: Guard against zero/tiny eye distance (degenerate landmarks)
+    if (eyeDist < 1e-4) {
+      return null as unknown as ImageData; // Caller's try/catch falls back to unaligned crop
+    }
+
     // Face center: midpoint between eyes, shifted down toward nose
     const eyeCenter = {
       x: (leftEye.x + rightEye.x) / 2,

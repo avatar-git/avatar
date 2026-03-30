@@ -19,8 +19,10 @@ import { ExpressionPresets, DEFAULT_PRESETS, type ExpressionPreset } from './pan
 import { EyewearSelector, DEFAULT_EYEWEAR } from './panels/EyewearSelector';
 import { FootwearSelector, DEFAULT_FOOTWEAR } from './panels/FootwearSelector';
 import { ExportDialog } from './export/ExportDialog';
+import { MirrorMode } from './panels/MirrorMode';
+import { useFaceTracking } from './hooks/useFaceTracking';
 
-type Tab = 'face' | 'body' | 'hair' | 'clothing' | 'shoes' | 'glasses' | 'animation' | 'scene';
+type Tab = 'face' | 'body' | 'hair' | 'clothing' | 'shoes' | 'glasses' | 'animation' | 'scene' | 'mirror';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'face', label: 'Face', icon: '👤' },
@@ -31,6 +33,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'glasses', label: 'Glasses', icon: '👓' },
   { id: 'animation', label: 'Anim', icon: '🎬' },
   { id: 'scene', label: 'Scene', icon: '🌄' },
+  { id: 'mirror', label: 'Mirror', icon: '🪞' },
 ];
 
 export function App() {
@@ -71,6 +74,17 @@ export function App() {
 
   // Footwear
   const [currentFootwearId, setCurrentFootwearId] = useState<string | null>(null);
+
+  // Face tracking (Mirror Mode)
+  const faceTracking = useFaceTracking();
+
+  const handleMirrorToggle = useCallback(() => {
+    if (faceTracking.isTracking) {
+      faceTracking.stop();
+    } else {
+      faceTracking.start();
+    }
+  }, [faceTracking]);
 
   // Persist editor state to survive page refresh
   useEffect(() => {
@@ -215,6 +229,16 @@ export function App() {
                 onSelectScene={setCurrentSceneId}
               />
             )}
+            {activeTab === 'mirror' && (
+              <MirrorMode
+                isTracking={faceTracking.isTracking}
+                onToggle={handleMirrorToggle}
+                fps={faceTracking.fps}
+                confidence={faceTracking.currentFrame?.confidence}
+                error={faceTracking.error}
+                videoRef={faceTracking.videoRef}
+              />
+            )}
           </div>
         </div>
 
@@ -226,6 +250,8 @@ export function App() {
             exprParams={exprParams}
             activeAnimation={currentAnimId}
             activeSceneId={currentSceneId}
+            faceTrackingBlendshapes={faceTracking.currentFrame?.blendshapes ?? null}
+            faceTrackingHeadRotation={faceTracking.currentFrame?.headRotation ?? null}
           />
 
           {/* Viewport toolbar */}
@@ -260,6 +286,14 @@ export function App() {
           Expression: {DEFAULT_PRESETS.find((p) => p.id === activePresetId)?.name ?? 'Custom'}
         </span>
         <div style={{ flex: 1 }} />
+        {faceTracking.isTracking && (
+          <>
+            <span style={styles.timelineLabel}>|</span>
+            <span style={{ ...styles.timelineLabel, color: '#4ade80' }}>
+              Mirror: {faceTracking.fps}fps
+            </span>
+          </>
+        )}
         <span style={styles.timelineLabel} title="Scene">
           🌄 {DEFAULT_SCENES.find((s) => s.id === currentSceneId)?.name ?? 'Custom'}
         </span>

@@ -56,9 +56,9 @@ export default function SinglePhotoCapture({ onCapture }: Props) {
     detector.initialize().then(() => {
       setDetectorReady(true);
     }).catch((err) => {
-      console.warn("[Morphaze] Face detector init failed, using fallback:", err);
-      // Fallback: allow capture without detection
-      setDetectorReady(true);
+      console.warn("[Morphaze] Face detector init failed:", err);
+      // Keep detectorReady as false — user will see a message that detection is unavailable
+      setDetectorReady(false);
     });
     return () => {
       detector.dispose();

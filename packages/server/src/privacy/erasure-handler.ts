@@ -119,10 +119,10 @@ export async function eraseUserData(
     log("R2 credentials not configured — skipping R2 cleanup");
   }
 
-  // 4. Delete API keys
+  // 4. Delete API keys belonging to this user only (not all org keys)
   if (!dryRun) {
     const keys = await prisma.apiKey.deleteMany({
-      where: { orgId }, // Delete all keys for the org
+      where: { userId },
     });
     result.deletedApiKeys = keys.count;
   }

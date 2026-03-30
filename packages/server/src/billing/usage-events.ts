@@ -118,10 +118,13 @@ export interface UsageEvent {
   /** Additional metadata for reconciliation */
   metadata: {
     inputImages?: number;
+    inputFrames?: number;
+    inputSource?: string;
     outputSizeMB?: number;
     durationMs?: number;
     modelUsed?: string;
     mistralTokens?: number;
+    videoQuality?: string;
   };
 }
 
@@ -411,10 +414,36 @@ export function getAssetRetentionDays(planId: string): number {
 // ============================================================
 
 /**
- * Emit a usage event (append-only).
+ * In-process dedup set — prevents double-emission within the same process lifetime.
+ * Bounded to 10k entries; entries expire after 24h to prevent unbounded growth.
+ * NOTE: The DB adapter's insertEvent MUST also be idempotent (upsert on eventId /
+ * ON CONFLICT DO NOTHING) so that cross-process or post-restart replays are safe.
+ */
+const _emittedEventIds = new Map<string, number>(); // eventId → expiresAt (ms)
+const DEDUP_TTL_MS = 24 * 60 * 60 * 1000; // 24h
+const DEDUP_MAX_SIZE = 10_000;
+
+/**
+ * Emit a usage event (append-only, idempotent on eventId).
  * In production, this writes to an event store (Postgres, Kafka, etc.)
  */
 export async function emitUsageEvent(event: UsageEvent): Promise<void> {
+  // Idempotency guard — reject duplicate eventIds within this process
+  const now = Date.now();
+  const existing = _emittedEventIds.get(event.eventId);
+  if (existing !== undefined && now < existing) {
+    console.warn('[USAGE] Duplicate event suppressed:', event.eventId);
+    return;
+  }
+
+  // Evict expired entries if approaching capacity
+  if (_emittedEventIds.size >= DEDUP_MAX_SIZE) {
+    for (const [id, exp] of _emittedEventIds) {
+      if (now >= exp) _emittedEventIds.delete(id);
+    }
+  }
+  _emittedEventIds.set(event.eventId, now + DEDUP_TTL_MS);
+
   // Always log (structured logging)
   console.log('[USAGE]', JSON.stringify(event));
   // Persist to database if adapter available

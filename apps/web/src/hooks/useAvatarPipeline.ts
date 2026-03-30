@@ -521,6 +521,16 @@ export function getLastEPSelectionEvent() {
   return _lastEPSelectionEvent;
 }
 
+/** Reject a promise after `ms` milliseconds with a timeout error. */
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
+    ),
+  ]);
+}
+
 /**
  * Run DECA coarse encoder on a photo to get FLAME parameters.
  *
@@ -586,8 +596,8 @@ async function runDECAInference(photo: ImageData): Promise<{
   } catch (ae) { console.warn("[Morphaze] Face alignment failed:", ae); }
   const inputTensor = DECACoarseEncoder.preprocessImageBilinear(alignedPhoto, 224);
 
-  // Run inference
-  const result = await _decaEncoder.encode(inputTensor);
+  // Run inference — 30s timeout guards against hung WASM/WebGPU sessions
+  const result = await withTimeout(_decaEncoder.encode(inputTensor), 30000, "DECA inference");
 
   return {
     shape: result.shape,       // 100 dims — photo-derived identity
@@ -629,7 +639,7 @@ async function computeIdentityEmbedding(faceCrop: ImageData): Promise<Float32Arr
     await _arcfaceLoadPromise;
 
     if (!_arcfaceEncoder) return null;
-    return await _arcfaceEncoder.encode(faceCrop);
+    return await withTimeout(_arcfaceEncoder.encode(faceCrop), 30000, "ArcFace inference");
   } catch (err) {
     console.warn("[Morphaze] ArcFace identity encoding failed:", err);
     _arcfaceLoadPromise = null; // Allow retry on next call
@@ -1745,12 +1755,17 @@ export function useAvatarPipeline() {
 
         const processingTimeMs = performance.now() - startTime;
 
-        // Cache FLAME data for editing
+        // Cache FLAME data for editing (load binaries so sliders work)
         try {
+          const [vtBuf, sdBuf, edBuf] = await Promise.all([
+            loadFLAMEAsset("v_template.bin"),
+            loadFLAMEAsset("shapedirs.bin"),
+            loadFLAMEAsset("exprdirs.bin"),
+          ]);
           flameCacheRef.current = {
-            vTemplate: new Float32Array(result.vertices.length).fill(0), // Will be loaded from CDN
-            shapedirs: new Float32Array(0),
-            exprdirs: new Float32Array(0),
+            vTemplate: new Float32Array(vtBuf),
+            shapedirs: new Float32Array(sdBuf),
+            exprdirs: new Float32Array(edBuf),
             faces: result.faces instanceof Uint32Array ? result.faces : new Uint32Array(result.faces),
             uvs: result.uvs,
             numShape: 100,
@@ -1759,7 +1774,7 @@ export function useAvatarPipeline() {
           shapeParamsRef.current = new Float32Array(result.flameParams.shape);
           exprParamsRef.current = new Float32Array(result.flameParams.expression);
         } catch {
-          // Cache failure non-critical
+          // Cache load failure non-critical — sliders won't work but avatar still renders
         }
 
         setState({

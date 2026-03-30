@@ -1076,7 +1076,7 @@ function AvatarApp() {
                       </div>
                       <ul className="space-y-3 flex-1">
                         {[
-                          "10 avatars per month",
+                          "50 avatars per month",
                           "Browser pipeline",
                           "GLB export",
                           "Community support",
@@ -1121,7 +1121,7 @@ function AvatarApp() {
                       <h3 className="text-lg font-semibold text-white">Pro</h3>
                       <div className="mt-4 mb-6">
                         <span className="text-4xl font-bold text-white">
-                          $49
+                          $800
                         </span>
                         <span className="text-slate-500 text-sm">/month</span>
                       </div>

@@ -12,3 +12,10 @@
 | phase-1 | ue5-research | complete | ue5-groom-strategy-ux-studio.md | 39 assets, card-based LOD, 4-tier cache design |
 | phase-2 | master | write | scope-definition-ux-studio.md | 6 domains, success criteria defined |
 | phase-2 | master | write | swarm-config-ux-studio.json | Initialized |
+| phase-2 | master | health-baseline | typecheck+tests | PASS: 271/271, 6/7 |
+| phase-2 | master | checkpoint | swarm/ux-studio/pre-execution | git tag created |
+| phase-3 | master | write | extract_groom_cards.py | UE5 groom extraction script |
+| phase-3 | master | write | groom_to_glb.py | Blender FBX→GLB conversion |
+| phase-4 | master | spawn | exec-viewport | worktree: AvatarViewport + ViewportControls |
+| phase-4 | master | spawn | exec-editor | worktree: unify 2 editors (face, hair, clothing, expression) |
+| phase-4 | master | spawn | exec-face | worktree: ExpressionWheel + FaceRegionSelector |

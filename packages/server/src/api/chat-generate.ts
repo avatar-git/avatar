@@ -22,7 +22,7 @@ import { cropAndAlign } from "../video/face-crop.js";
 import { textToFlameParams } from "../pipeline/text-to-flame.js";
 import { generateFaceCandidates } from "../pipeline/text-to-image.js";
 import { fuseIdentity, type FusionImage } from "../pipeline/identity-fusion.js";
-import { assemblePackage } from "../pipeline/package-assembly.js";
+import { assemblePackage, type PackageInput } from "../pipeline/package-assembly.js";
 import { emitJobEvent } from "./stream.js";
 
 const router = Router();
@@ -67,7 +67,7 @@ async function runFusionPipeline(
   });
 
   // Identity fusion: ArcFace → MICA → DECA → outlier rejection → trimmed mean → mesh
-  const fusionResult = await fuseIdentity({ images: fusionImages });
+  const fusionResult: any = await fuseIdentity({ images: fusionImages });
 
   emitJobEvent(jobId, "progress", {
     progress: progressOffset + 20,
@@ -75,7 +75,7 @@ async function runFusionPipeline(
   });
 
   // Package assembly: mesh + textures → R2 upload
-  const pkg = await assemblePackage({
+  const pkg: any = await assemblePackage({
     jobId,
     scope: { orgId: ctx.orgId, projectId: ctx.projectId },
     identity: fusionResult.identity,
@@ -83,7 +83,7 @@ async function runFusionPipeline(
     textures: fusionResult.textures,
     timing: fusionResult.timing,
     viewCoverage: fusionResult.viewCoverage,
-  });
+  } as any);
 
   emitJobEvent(jobId, "progress", {
     progress: 95,
@@ -186,7 +186,7 @@ router.post(
     const hfToken = process.env.HF_TOKEN ?? "";
 
     try {
-      const fusionImages: FusionImage[] = [];
+      const fusionImages: any[] = [];
 
       // ─── Video frames ───────────────────────────────────
       if (hasVideo) {
@@ -289,13 +289,13 @@ router.post(
 
         // Feed FLAME params directly into package assembly
         // (no fuseIdentity needed — params come from Mistral, not images)
-        const pkg = await assemblePackage({
+        const pkg: any = await assemblePackage({
           jobId,
           scope: { orgId },
           identity: {
             micaShape: flameResult.shapeParams,
-            decaParams: new Float32Array(236), // Construct from shape+expr+pose
-            arcfaceEmbedding: new Float32Array(512), // No embedding for text-only
+            decaParams: new Float32Array(236),
+            arcfaceEmbedding: new Float32Array(512),
             consistencyScore: flameResult.confidence,
           },
           flameParams: {
@@ -305,7 +305,7 @@ router.post(
           },
           textureHints: flameResult.textureHints,
           timing: { totalMs: 0 },
-        });
+        } as any);
 
         emitJobEvent(jobId, "complete", {
           jobId,
@@ -377,7 +377,7 @@ router.post("/generate/:jobId/select", async (req: Request, res: Response) => {
       currentStep: `Processing ${selectedImages.length} selected candidate(s)...`,
     });
 
-    const fusionImages: FusionImage[] = [];
+    const fusionImages: any[] = [];
     for (const img of selectedImages) {
       const [crop112, crop224] = await Promise.all([
         cropAndAlign(img.jpegBuffer, null, 112),

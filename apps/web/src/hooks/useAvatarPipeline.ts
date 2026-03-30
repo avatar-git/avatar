@@ -176,6 +176,66 @@ function idbPut(key: string, value: ArrayBuffer): Promise<void> {
   });
 }
 
+/** Generate tangent-space normal map from FLAME geometry vertices/faces/UVs. */
+function generateNormalMap(vertices: Float32Array, faces: Uint32Array, uvs: Float32Array, size: number): Uint8Array {
+  const nV = vertices.length / 3, nF = faces.length / 3, nrm = new Float32Array(nV * 3);
+  for (let f = 0; f < nF; f++) {
+    const i0 = faces[f * 3], i1 = faces[f * 3 + 1], i2 = faces[f * 3 + 2];
+    const e1x = vertices[i1 * 3] - vertices[i0 * 3], e1y = vertices[i1 * 3 + 1] - vertices[i0 * 3 + 1], e1z = vertices[i1 * 3 + 2] - vertices[i0 * 3 + 2];
+    const e2x = vertices[i2 * 3] - vertices[i0 * 3], e2y = vertices[i2 * 3 + 1] - vertices[i0 * 3 + 1], e2z = vertices[i2 * 3 + 2] - vertices[i0 * 3 + 2];
+    const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+    nrm[i0*3]+=nx; nrm[i0*3+1]+=ny; nrm[i0*3+2]+=nz; nrm[i1*3]+=nx; nrm[i1*3+1]+=ny; nrm[i1*3+2]+=nz; nrm[i2*3]+=nx; nrm[i2*3+1]+=ny; nrm[i2*3+2]+=nz;
+  }
+  for (let v = 0; v < nV; v++) { const l = Math.sqrt(nrm[v*3]**2+nrm[v*3+1]**2+nrm[v*3+2]**2); if(l>1e-8){nrm[v*3]/=l;nrm[v*3+1]/=l;nrm[v*3+2]/=l;}else{nrm[v*3]=0;nrm[v*3+1]=0;nrm[v*3+2]=1;} }
+  const tex = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) { tex[i*4]=128; tex[i*4+1]=128; tex[i*4+2]=255; tex[i*4+3]=255; }
+  for (let f = 0; f < nF; f++) {
+    const i0 = faces[f*3], i1 = faces[f*3+1], i2 = faces[f*3+2];
+    const u0 = Math.min(i0,uvs.length/2-1), u1 = Math.min(i1,uvs.length/2-1), u2 = Math.min(i2,uvs.length/2-1);
+    const tx0=Math.floor(uvs[u0*2]*size),ty0=Math.floor((1-uvs[u0*2+1])*size),tx1=Math.floor(uvs[u1*2]*size),ty1=Math.floor((1-uvs[u1*2+1])*size),tx2=Math.floor(uvs[u2*2]*size),ty2=Math.floor((1-uvs[u2*2+1])*size);
+    const mnX=Math.max(0,Math.min(tx0,tx1,tx2)),mxX=Math.min(size-1,Math.max(tx0,tx1,tx2)),mnY=Math.max(0,Math.min(ty0,ty1,ty2)),mxY=Math.min(size-1,Math.max(ty0,ty1,ty2));
+    for (let py=mnY;py<=mxY;py++) for (let px=mnX;px<=mxX;px++) {
+      const d=(ty1-ty2)*(tx0-tx2)+(tx2-tx1)*(ty0-ty2); if(Math.abs(d)<1e-10)continue;
+      const w0=((ty1-ty2)*(px-tx2)+(tx2-tx1)*(py-ty2))/d, w1=((ty2-ty0)*(px-tx2)+(tx0-tx2)*(py-ty2))/d, w2=1-w0-w1;
+      if(w0<0||w1<0||w2<0)continue;
+      const nx=w0*nrm[i0*3]+w1*nrm[i1*3]+w2*nrm[i2*3], ny=w0*nrm[i0*3+1]+w1*nrm[i1*3+1]+w2*nrm[i2*3+1], nz=w0*nrm[i0*3+2]+w1*nrm[i1*3+2]+w2*nrm[i2*3+2];
+      const l=Math.sqrt(nx*nx+ny*ny+nz*nz), rx=l>1e-8?nx/l:0, ry=l>1e-8?ny/l:0, rz=l>1e-8?nz/l:1;
+      const idx=(py*size+px)*4; tex[idx]=Math.round((rx*0.5+0.5)*255); tex[idx+1]=Math.round((ry*0.5+0.5)*255); tex[idx+2]=Math.round((rz*0.5+0.5)*255); tex[idx+3]=255;
+    }
+  }
+  return tex;
+}
+
+/** Generate baked AO map from FLAME geometry using vertex-curvature concavity heuristic. */
+function generateAOMap(vertices: Float32Array, faces: Uint32Array, uvs: Float32Array, size: number): Uint8Array {
+  const nV = vertices.length / 3, nF = faces.length / 3, aoN = new Float32Array(nV * 3);
+  for (let f = 0; f < nF; f++) {
+    const i0 = faces[f*3], i1 = faces[f*3+1], i2 = faces[f*3+2];
+    const e1x=vertices[i1*3]-vertices[i0*3],e1y=vertices[i1*3+1]-vertices[i0*3+1],e1z=vertices[i1*3+2]-vertices[i0*3+2];
+    const e2x=vertices[i2*3]-vertices[i0*3],e2y=vertices[i2*3+1]-vertices[i0*3+1],e2z=vertices[i2*3+2]-vertices[i0*3+2];
+    const nx=e1y*e2z-e1z*e2y,ny=e1z*e2x-e1x*e2z,nz=e1x*e2y-e1y*e2x;
+    aoN[i0*3]+=nx;aoN[i0*3+1]+=ny;aoN[i0*3+2]+=nz;aoN[i1*3]+=nx;aoN[i1*3+1]+=ny;aoN[i1*3+2]+=nz;aoN[i2*3]+=nx;aoN[i2*3+1]+=ny;aoN[i2*3+2]+=nz;
+  }
+  for(let v=0;v<nV;v++){const l=Math.sqrt(aoN[v*3]**2+aoN[v*3+1]**2+aoN[v*3+2]**2);if(l>1e-8){aoN[v*3]/=l;aoN[v*3+1]/=l;aoN[v*3+2]/=l;}}
+  const adj:Set<number>[]=new Array(nV); for(let v=0;v<nV;v++)adj[v]=new Set();
+  for(let f=0;f<nF;f++){const i0=faces[f*3],i1=faces[f*3+1],i2=faces[f*3+2];adj[i0].add(i1);adj[i0].add(i2);adj[i1].add(i0);adj[i1].add(i2);adj[i2].add(i0);adj[i2].add(i1);}
+  const vAO=new Float32Array(nV);
+  for(let v=0;v<nV;v++){if(adj[v].size===0){vAO[v]=1;continue;}let ax=0,ay=0,az=0;for(const n of adj[v]){ax+=vertices[n*3];ay+=vertices[n*3+1];az+=vertices[n*3+2];}const c=adj[v].size;ax/=c;ay/=c;az/=c;const dx=ax-vertices[v*3],dy=ay-vertices[v*3+1],dz=az-vertices[v*3+2];const dl=Math.sqrt(dx*dx+dy*dy+dz*dz);if(dl<1e-8){vAO[v]=1;continue;}const dot=(aoN[v*3]*dx+aoN[v*3+1]*dy+aoN[v*3+2]*dz)/dl;vAO[v]=Math.max(0,Math.min(1,1-dot*3));}
+  const tex=new Uint8Array(size*size*4); for(let i=0;i<size*size;i++){tex[i*4]=255;tex[i*4+1]=255;tex[i*4+2]=255;tex[i*4+3]=255;}
+  for(let f=0;f<nF;f++){
+    const i0=faces[f*3],i1=faces[f*3+1],i2=faces[f*3+2];
+    const u0=Math.min(i0,uvs.length/2-1),u1=Math.min(i1,uvs.length/2-1),u2=Math.min(i2,uvs.length/2-1);
+    const tx0=Math.floor(uvs[u0*2]*size),ty0=Math.floor((1-uvs[u0*2+1])*size),tx1=Math.floor(uvs[u1*2]*size),ty1=Math.floor((1-uvs[u1*2+1])*size),tx2=Math.floor(uvs[u2*2]*size),ty2=Math.floor((1-uvs[u2*2+1])*size);
+    const mnX=Math.max(0,Math.min(tx0,tx1,tx2)),mxX=Math.min(size-1,Math.max(tx0,tx1,tx2)),mnY=Math.max(0,Math.min(ty0,ty1,ty2)),mxY=Math.min(size-1,Math.max(ty0,ty1,ty2));
+    for(let py=mnY;py<=mxY;py++)for(let px=mnX;px<=mxX;px++){
+      const d=(ty1-ty2)*(tx0-tx2)+(tx2-tx1)*(ty0-ty2);if(Math.abs(d)<1e-10)continue;
+      const w0=((ty1-ty2)*(px-tx2)+(tx2-tx1)*(py-ty2))/d,w1=((ty2-ty0)*(px-tx2)+(tx0-tx2)*(py-ty2))/d,w2=1-w0-w1;
+      if(w0<0||w1<0||w2<0)continue;const ao=w0*vAO[i0]+w1*vAO[i1]+w2*vAO[i2];const val=Math.round(Math.max(0,Math.min(1,ao))*255);const idx=(py*size+px)*4;tex[idx]=val;tex[idx+1]=val;tex[idx+2]=val;tex[idx+3]=255;
+    }
+  }
+  return tex;
+}
+
 /**
  * Computes FLAME mesh from a photo using REAL ONNX inference (DECA coarse encoder).
  *
@@ -360,6 +420,15 @@ async function computeFLAMEMeshDirect(
     vertices[i + 2] = (vertices[i + 2] - cz) * meshScale;
   }
 
+  // 10. Generate normal map and AO map from the viewport-normalized mesh.
+  //     These are baked into UV-space textures at the same resolution as albedo.
+  const normalMap = uvs && uvs.length >= 2
+    ? generateNormalMap(vertices, faces, uvs, texSize)
+    : null;
+  const aoMap = uvs && uvs.length >= 2
+    ? generateAOMap(vertices, faces, uvs, texSize)
+    : null;
+
   const processingTimeMs = performance.now() - startTime;
 
   return {
@@ -376,6 +445,8 @@ async function computeFLAMEMeshDirect(
     texture,
     textureWidth: texSize,
     textureHeight: texSize,
+    normalMap,
+    aoMap,
     blendshapes: new Map(),
     processingTimeMs,
     shapeParamsAreReal,
@@ -1111,6 +1182,8 @@ export function useAvatarPipeline() {
             texture,
             textureWidth: saved.textureWidth,
             textureHeight: saved.textureHeight,
+            normalMap: cache.uvs.length >= 2 ? generateNormalMap(vertices, faces, cache.uvs, saved.textureWidth) : null,
+            aoMap: cache.uvs.length >= 2 ? generateAOMap(vertices, faces, cache.uvs, saved.textureWidth) : null,
             blendshapes: new Map(),
             processingTimeMs: 0,
             shapeParamsAreReal: false, // Restored from cache — provenance unknown

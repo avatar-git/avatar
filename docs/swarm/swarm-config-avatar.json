@@ -24,17 +24,18 @@
   },
 
   "fitness": {
-    "current": 58,
+    "current": 67,
     "baseline": 45,
     "history": [
       { "iteration": 0, "phase": "health-baseline", "score": 45 },
-      { "iteration": 0, "phase": "wave-0-complete", "score": 58 }
+      { "iteration": 0, "phase": "wave-0-complete", "score": 58 },
+      { "iteration": 0, "phase": "wave-0-resumed-complete", "score": 67 }
     ],
     "components": {
-      "healthScore": 71,
-      "resolutionRate": 50,
-      "testCoverageDelta": 45,
-      "truthAlignment": 40,
+      "healthScore": 86,
+      "resolutionRate": 67,
+      "testCoverageDelta": 60,
+      "truthAlignment": 55,
       "deploymentReadiness": 20,
       "entropyScore": 90
     }
@@ -49,13 +50,14 @@
       "typecheck": true, "tests": true, "smoke": true, "build": false,
       "boundaries": true, "secrets": true, "schemas": true, "score": 6
     },
-    "lastChecked": "2026-03-30T11:30:00Z",
+    "lastChecked": "2026-03-30T11:55:00Z",
     "details": {
-      "typecheck": "ml-core PASSES (was 6 errors). workers has pre-existing errors (not our regression).",
-      "tests": "114/114 pass (was 112/114)",
-      "smoke": "108/108 pass (was 107/108)",
-      "build": "workers typecheck blocks turbo build chain (pre-existing)",
-      "note": "Health improved from 3/7 to 6/7. The remaining failure (build) is pre-existing in workers package, not a regression."
+      "typecheck": "ml-core PASSES (0 errors).",
+      "tests": "209/209 pass across 17 files (was 114/114 across 13 files — more tests now loadable)",
+      "smoke": "183/183 pass across 14 files",
+      "boundaries": "PASS: 13 dirs, 26 patterns, 8 deps, 7 env vars",
+      "build": "workers typecheck blocks turbo build chain (pre-existing, not our regression)",
+      "note": "Health stable at 6/7. DECA confidence + provisional verification scores wired."
     }
   },
 

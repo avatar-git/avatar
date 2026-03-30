@@ -26,3 +26,8 @@
 | wave-0-resume | master | spawn | exec-typecheck | worktree-isolated: fix web typecheck + test infra |
 | wave-0-resume | master | spawn | exec-capture | worktree-isolated: fix detection fallback + remove gaussian splatting |
 | wave-0-resume | master | spawn | exec-pipeline | worktree-isolated: wire DECA inference + verification scores |
+| wave-0-merge | master | cherry-pick | exec-pipeline | DECA confidence tracking + verification score — REJECTED texture regression |
+| wave-0-merge | master | verify | health-gate | typecheck: PASS, tests: 209/209, smoke: 183/183, boundary: PASS |
+| health-gate | master | score | health | 6/7 (pre-existing workers build issue) |
+| validation | master | spawn | shadow-validator | independent double-blind audit |
+| validation | master | spawn | red-team | adversarial security/truth audit |

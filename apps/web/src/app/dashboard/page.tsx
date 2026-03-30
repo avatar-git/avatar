@@ -198,10 +198,10 @@ export default function DashboardPage() {
         {/* Stats Row */}
         {activeTab === "usage" && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <StatCard label="Avatars Created" value="2,573" subtext="+12% from last month" accentColor="indigo" />
-            <StatCard label="API Calls" value="18.4K" subtext="This month" accentColor="cyan" />
-            <StatCard label="Avg Latency" value="2.3s" subtext="P95: 4.1s" accentColor="emerald" />
-            <StatCard label="Success Rate" value="99.2%" subtext="Last 30 days" accentColor="amber" />
+            <StatCard label="Avatars Created" value="—" subtext="Connect API to view" accentColor="indigo" />
+            <StatCard label="API Calls" value="—" subtext="Connect API to view" accentColor="cyan" />
+            <StatCard label="Avg Latency" value="—" subtext="Connect API to view" accentColor="emerald" />
+            <StatCard label="Success Rate" value="—" subtext="Connect API to view" accentColor="amber" />
           </div>
         )}
 

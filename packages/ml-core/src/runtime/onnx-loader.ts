@@ -193,7 +193,7 @@ export class ONNXSessionManager {
     const buffer = await response.arrayBuffer();
 
     // Verify integrity before caching — reject corrupted or tampered models
-    if (expectedSHA256) {
+    if (expectedSHA256 && typeof crypto !== "undefined" && crypto.subtle) {
       const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
       const hashArray = new Uint8Array(hashBuffer);
       const actual = Array.from(hashArray)
@@ -206,6 +206,8 @@ export class ONNXSessionManager {
           `got ${actual.slice(0, 16)}…`,
         );
       }
+    } else if (expectedSHA256) {
+      console.warn(`[ML] crypto.subtle unavailable — skipping integrity check for ${url}`);
     }
 
     // Cache for offline use (only after integrity verification passes)

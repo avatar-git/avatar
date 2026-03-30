@@ -41,6 +41,7 @@ interface DeepStackData {
     metadata: Record<string, unknown>;
     extensions: string[];
   };
+  [key: string]: unknown;
 }
 
 /**
@@ -178,7 +179,8 @@ async function getBlenderPool(): Promise<BlenderPool> {
   if (blenderPool) return blenderPool;
 
   const blenderPath = process.env.BLENDER_PATH ?? '/Applications/Blender.app/Contents/MacOS/Blender';
-  blenderPool = new BlenderPool({ poolSize: 1, blenderPath });
+  const scriptPath = process.env.BLENDER_SCRIPT_PATH ?? 'scripts/blender/conform.py';
+  blenderPool = new BlenderPool({ poolSize: 1, blenderPath, scriptPath });
   await blenderPool.initialize();
   return blenderPool;
 }

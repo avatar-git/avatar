@@ -6,6 +6,12 @@
  * Takes raw FLAME mesh data (vertices, faces, UVs) and renders it
  * as an interactive 3D head with orbit controls.
  *
+ * Rendering enhancements (Team 3 — Render Quality):
+ * - Normal map from FLAME geometry for wrinkle-level surface detail
+ * - Baked ambient occlusion map for cavity darkening
+ * - Enhanced skin material (clearcoat, sheen, realistic roughness)
+ * - Improved environment lighting (envMapIntensity 1.0, eye-region cornea props)
+ *
  * Uses @react-three/fiber for React integration.
  * WebGPU renderer with automatic WebGL 2.0 fallback.
  */
@@ -28,6 +34,10 @@ interface AvatarViewportProps {
   textureWidth?: number;
   /** Texture height */
   textureHeight?: number;
+  /** Tangent-space normal map as RGBA Uint8Array (from generateNormalMap), optional */
+  normalMap?: Uint8Array | null;
+  /** Baked ambient occlusion map as RGBA Uint8Array (from generateAOMap), optional */
+  aoMap?: Uint8Array | null;
   /** Container width */
   width?: number;
   /** Container height */
@@ -41,10 +51,14 @@ function FLAMEMesh({
   texture,
   textureWidth,
   textureHeight,
+  normalMap,
+  aoMap,
 }: AvatarViewportProps) {
   const meshRef = useRef<THREE.Mesh>(null);
   const geometryRef = useRef<THREE.BufferGeometry | null>(null);
   const textureRef = useRef<THREE.DataTexture | null>(null);
+  const normalMapRef = useRef<THREE.DataTexture | null>(null);
+  const aoMapRef = useRef<THREE.DataTexture | null>(null);
 
   // Build geometry from flat arrays
   const geometry = useMemo(() => {
@@ -103,7 +117,58 @@ function FLAMEMesh({
     return tex;
   }, [texture, textureWidth, textureHeight]);
 
-  // Cleanup on unmount — dispose geometry, texture, and material to prevent GPU memory leaks
+  // Build normal map texture from baked FLAME geometry normals (Task 1)
+  const normalMapTex = useMemo(() => {
+    if (normalMapRef.current) {
+      normalMapRef.current.dispose();
+    }
+
+    if (!normalMap || !textureWidth || !textureHeight) {
+      normalMapRef.current = null;
+      return null;
+    }
+
+    const tex = new THREE.DataTexture(
+      new Uint8Array(normalMap.buffer) as unknown as BufferSource,
+      textureWidth,
+      textureHeight,
+      THREE.RGBAFormat,
+      THREE.UnsignedByteType
+    );
+    tex.needsUpdate = true;
+    tex.flipY = true;
+    // Normal maps should be in linear color space (not sRGB)
+    tex.colorSpace = THREE.LinearSRGBColorSpace;
+    normalMapRef.current = tex;
+    return tex;
+  }, [normalMap, textureWidth, textureHeight]);
+
+  // Build ambient occlusion map texture (Task 2)
+  const aoMapTex = useMemo(() => {
+    if (aoMapRef.current) {
+      aoMapRef.current.dispose();
+    }
+
+    if (!aoMap || !textureWidth || !textureHeight) {
+      aoMapRef.current = null;
+      return null;
+    }
+
+    const tex = new THREE.DataTexture(
+      new Uint8Array(aoMap.buffer) as unknown as BufferSource,
+      textureWidth,
+      textureHeight,
+      THREE.RGBAFormat,
+      THREE.UnsignedByteType
+    );
+    tex.needsUpdate = true;
+    tex.flipY = true;
+    tex.colorSpace = THREE.LinearSRGBColorSpace;
+    aoMapRef.current = tex;
+    return tex;
+  }, [aoMap, textureWidth, textureHeight]);
+
+  // Cleanup on unmount — dispose geometry, textures, and material to prevent GPU memory leaks
   useEffect(() => {
     return () => {
       if (geometryRef.current) {
@@ -111,6 +176,12 @@ function FLAMEMesh({
       }
       if (textureRef.current) {
         textureRef.current.dispose();
+      }
+      if (normalMapRef.current) {
+        normalMapRef.current.dispose();
+      }
+      if (aoMapRef.current) {
+        aoMapRef.current.dispose();
       }
       // Dispose material on the mesh (meshPhysicalMaterial allocated by R3F declarative API)
       if (meshRef.current) {
@@ -136,15 +207,25 @@ function FLAMEMesh({
       <meshPhysicalMaterial
         color={texMap ? "#ffffff" : "#e8c4a0"}
         map={texMap}
-        roughness={0.55}
+        /* Task 1: Normal map from FLAME geometry for wrinkle-level surface detail */
+        normalMap={normalMapTex}
+        normalScale={normalMapTex ? new THREE.Vector2(0.5, 0.5) : undefined}
+        /* Task 2: Baked ambient occlusion for cavity darkening (eye sockets, nostrils, chin) */
+        aoMap={aoMapTex}
+        aoMapIntensity={aoMapTex ? 1.2 : undefined}
+        /* Task 3: Improved environment lighting — increase envMapIntensity from 0.6 to 1.0 */
+        envMapIntensity={1.0}
+        /* Task 4: Enhanced skin material properties */
+        roughness={0.75}
         metalness={0.02}
-        clearcoat={0.15}
+        /* Subtle skin sheen — oily skin reflection layer */
+        clearcoat={0.1}
         clearcoatRoughness={0.4}
+        /* Velvet-like skin appearance (subsurface scattering approximation) */
         sheen={0.3}
         sheenRoughness={0.5}
-        sheenColor={new THREE.Color("#ff9977")}
+        sheenColor={new THREE.Color("#ffccaa")}
         side={THREE.DoubleSide}
-        envMapIntensity={0.6}
       />
     </mesh>
   );
@@ -178,6 +259,8 @@ export default function AvatarViewport(props: AvatarViewportProps) {
         />
         <directionalLight position={[-2, 1, 1]} intensity={0.6} color="#c4d4ff" />
         <directionalLight position={[0, -1, 2]} intensity={0.3} color="#ffd4b8" />
+        {/* Task 3: Rim light for specular highlights on skin edges (bloom approximation) */}
+        <directionalLight position={[-1, 0.5, -2]} intensity={0.4} color="#ffeedd" />
         <hemisphereLight args={["#b8c9e8", "#2d1f14", 0.5]} />
         <Environment preset="studio" />
         <FLAMEMesh {...props} />

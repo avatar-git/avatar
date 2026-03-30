@@ -1,0 +1,60 @@
+{
+  "projectSlug": "ux-studio",
+  "createdAt": "2026-03-30T12:20:00Z",
+  "lastUpdated": "2026-03-30T12:20:00Z",
+
+  "loop": {
+    "iteration": 0,
+    "maxIterations": 3,
+    "auditMode": "TARGETED",
+    "status": "auditing",
+    "phase": "scope-defined",
+    "closureGate": {
+      "noCriticals": false,
+      "noProductTruthViolations": false,
+      "noTenantFailures": true,
+      "noBillingContradictions": true,
+      "deploymentVerified": false,
+      "docsSynced": false,
+      "healthAboveBaseline": false,
+      "fitnessAbove75": false,
+      "allTodosResolved": false,
+      "deadLetterQueueClear": true
+    }
+  },
+
+  "fitness": {
+    "current": 0,
+    "baseline": 0,
+    "history": [],
+    "components": {
+      "healthScore": 0,
+      "resolutionRate": 0,
+      "testCoverageDelta": 0,
+      "truthAlignment": 0,
+      "deploymentReadiness": 0,
+      "entropyScore": 100
+    }
+  },
+
+  "health": {
+    "baseline": null,
+    "current": null,
+    "lastChecked": null
+  },
+
+  "agents": [
+    { "name": "canary", "status": "completed", "type": "audit" },
+    { "name": "competitor-research", "status": "completed", "type": "audit" },
+    { "name": "ue5-research", "status": "completed", "type": "audit" }
+  ],
+
+  "tasks": [],
+  "lockedFiles": [],
+  "escalations": [],
+  "deadLetterQueue": [],
+  "graduatedItems": [],
+  "skillCoverage": { "assigned": 0, "total": 61, "gaps": [], "escalations": [] },
+  "checkpoints": [],
+  "driftLog": []
+}

@@ -1,6 +1,9 @@
 # Large files that should NOT be deployed to Vercel
 # These are hosted on Cloudflare R2 instead
 
+# ONNX models in web public dir (748MB — served from R2 via rewrite)
+apps/web/public/models/
+
 # FLAME raw model files (614MB+)
 models/flame_raw/
 models/flame/tex_tex_dir.bin

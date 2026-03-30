@@ -1368,20 +1368,22 @@ function recomputeVertices(
   vertices.set(cache.vTemplate);
 
   // Apply shape blendshapes
+  // FLAME shapedirs is row-major [5023, 3, numShape]: index = v * numShape + i
   const nShape = Math.min(shapeParams.length, cache.numShape);
   for (let i = 0; i < nShape; i++) {
     if (Math.abs(shapeParams[i]) < 1e-6) continue;
     for (let v = 0; v < NUM_VERTS * 3; v++) {
-      vertices[v] += shapeParams[i] * cache.shapedirs[i * NUM_VERTS * 3 + v];
+      vertices[v] += shapeParams[i] * cache.shapedirs[v * cache.numShape + i];
     }
   }
 
   // Apply expression blendshapes
+  // FLAME exprdirs is row-major [5023, 3, numExpr]: index = v * numExpr + j
   const nExpr = Math.min(exprParams.length, cache.numExpr);
   for (let j = 0; j < nExpr; j++) {
     if (Math.abs(exprParams[j]) < 1e-6) continue;
     for (let v = 0; v < NUM_VERTS * 3; v++) {
-      vertices[v] += exprParams[j] * cache.exprdirs[j * NUM_VERTS * 3 + v];
+      vertices[v] += exprParams[j] * cache.exprdirs[v * cache.numExpr + j];
     }
   }
 

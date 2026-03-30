@@ -1,0 +1,25 @@
+{
+  "numLandmarks": 105,
+  "description": "105 MediaPipe landmarks mapped to FLAME surface via barycentric interpolation",
+  "files": {
+    "lmk_face_idx": {
+      "dtype": "uint32",
+      "shape": [
+        105
+      ]
+    },
+    "lmk_bary_coords": {
+      "dtype": "float32",
+      "shape": [
+        105,
+        3
+      ]
+    },
+    "landmark_indices": {
+      "dtype": "int32",
+      "shape": [
+        105
+      ]
+    }
+  }
+}

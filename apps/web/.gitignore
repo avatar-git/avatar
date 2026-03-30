@@ -1,0 +1,4 @@
+.vercel
+
+# Large FLAME texture PCA basis — use tex_tex_dir_128x128_50.bin instead
+public/models/flame/tex_tex_dir.bin

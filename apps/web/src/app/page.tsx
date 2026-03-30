@@ -292,23 +292,15 @@ function AvatarApp() {
       const photo = Array.isArray(data) ? data[0] : data;
 
       if (!photo || !(photo instanceof ImageData)) {
-        // If capture components pass something else, create a placeholder
-        console.warn("Capture did not return ImageData, using placeholder");
-        const placeholder = new ImageData(224, 224);
-        // Fill with skin tone
-        for (let i = 0; i < placeholder.data.length; i += 4) {
-          placeholder.data[i] = 210;
-          placeholder.data[i + 1] = 180;
-          placeholder.data[i + 2] = 160;
-          placeholder.data[i + 3] = 255;
-        }
-        // Map video/live modes to pipeline-compatible tier
-        const pipelineTier: CaptureMode = captureMode === "video" ? "standard" : captureMode === "live" ? "quick" : captureMode as CaptureMode;
-        await pipeline.processPhoto(placeholder, pipelineTier);
-      } else {
-        const pipelineTier: CaptureMode = captureMode === "video" ? "standard" : captureMode === "live" ? "quick" : captureMode as CaptureMode;
-        await pipeline.processPhoto(photo, pipelineTier);
+        // Capture components must return ImageData — anything else is a programming error,
+        // not a user-recoverable case. Do NOT run the pipeline on fake data.
+        console.error("Capture did not return ImageData; aborting pipeline to prevent fake avatar");
+        setAppState("capture");
+        return;
       }
+
+      const pipelineTier: CaptureMode = captureMode === "video" ? "standard" : captureMode === "live" ? "quick" : captureMode as CaptureMode;
+      await pipeline.processPhoto(photo, pipelineTier);
 
       setAppState("editor");
     },

@@ -1,0 +1,58 @@
+{
+  "eye_region": {
+    "file": "mask_eye_region.bin",
+    "count": 751
+  },
+  "neck": {
+    "file": "mask_neck.bin",
+    "count": 253
+  },
+  "left_eyeball": {
+    "file": "mask_left_eyeball.bin",
+    "count": 546
+  },
+  "right_eyeball": {
+    "file": "mask_right_eyeball.bin",
+    "count": 546
+  },
+  "right_ear": {
+    "file": "mask_right_ear.bin",
+    "count": 588
+  },
+  "right_eye_region": {
+    "file": "mask_right_eye_region.bin",
+    "count": 287
+  },
+  "forehead": {
+    "file": "mask_forehead.bin",
+    "count": 133
+  },
+  "lips": {
+    "file": "mask_lips.bin",
+    "count": 254
+  },
+  "nose": {
+    "file": "mask_nose.bin",
+    "count": 379
+  },
+  "scalp": {
+    "file": "mask_scalp.bin",
+    "count": 489
+  },
+  "boundary": {
+    "file": "mask_boundary.bin",
+    "count": 114
+  },
+  "face": {
+    "file": "mask_face.bin",
+    "count": 1787
+  },
+  "left_ear": {
+    "file": "mask_left_ear.bin",
+    "count": 588
+  },
+  "left_eye_region": {
+    "file": "mask_left_eye_region.bin",
+    "count": 287
+  }
+}

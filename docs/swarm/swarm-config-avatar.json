@@ -1,14 +1,14 @@
 {
   "projectSlug": "avatar",
   "createdAt": "2026-03-30T04:00:00Z",
-  "lastUpdated": "2026-03-30T05:27:00Z",
+  "lastUpdated": "2026-03-30T11:25:00Z",
 
   "loop": {
     "iteration": 0,
     "maxIterations": 3,
     "auditMode": "FULL",
     "status": "executing",
-    "phase": "phase-1-reconciliation",
+    "phase": "wave-0-execution-resumed",
     "closureGate": {
       "noCriticals": false,
       "noProductTruthViolations": false,
@@ -69,7 +69,11 @@
     }
   },
 
-  "agents": [],
+  "agents": [
+    { "name": "exec-typecheck", "status": "running", "worktree": true, "tasks": ["REM-FE-001", "REM-BUILD-001"] },
+    { "name": "exec-capture", "status": "running", "worktree": true, "tasks": ["REM-ML-001", "REM-UX-002"] },
+    { "name": "exec-pipeline", "status": "running", "worktree": true, "tasks": ["REM-ML-002", "REM-UX-001"] }
+  ],
 
   "tasks": [
     {
@@ -79,8 +83,8 @@
       "sourceChecklist": ["CHK-ML-002"],
       "severity": "CRITICAL",
       "wave": 0,
-      "status": "pending",
-      "assignedTo": null,
+      "status": "in_progress",
+      "assignedTo": "exec-capture",
       "dependencies": [],
       "requiredSkills": ["SKL-ML-002", "SKL-FE-005"],
       "healthGateResult": null,
@@ -94,8 +98,8 @@
       "sourceChecklist": ["CHK-UX-0022"],
       "severity": "CRITICAL",
       "wave": 0,
-      "status": "pending",
-      "assignedTo": null,
+      "status": "in_progress",
+      "assignedTo": "exec-pipeline",
       "dependencies": ["REM-ML-001"],
       "requiredSkills": ["SKL-UX-001", "SKL-UX-007"],
       "healthGateResult": null,
@@ -109,8 +113,8 @@
       "sourceChecklist": ["CHK-ML-001"],
       "severity": "CRITICAL",
       "wave": 0,
-      "status": "pending",
-      "assignedTo": null,
+      "status": "in_progress",
+      "assignedTo": "exec-pipeline",
       "dependencies": ["REM-ML-001"],
       "requiredSkills": ["SKL-ML-001", "SKL-ML-003", "SKL-3D-005", "SKL-3D-006"],
       "healthGateResult": null,
@@ -124,23 +128,24 @@
       "sourceChecklist": ["CHK-FE-001"],
       "severity": "HIGH",
       "wave": 0,
-      "status": "pending",
-      "assignedTo": null,
+      "status": "completed",
+      "assignedTo": "master",
       "dependencies": [],
       "requiredSkills": ["SKL-FE-003"],
-      "healthGateResult": null,
-      "startedAt": null,
-      "completedAt": null
+      "healthGateResult": "pass",
+      "startedAt": "2026-03-30T11:20:00Z",
+      "completedAt": "2026-03-30T11:22:00Z",
+      "resolution": "Workspace symlinks restored via pnpm install, ml-core typecheck now clean"
     },
     {
       "id": "REM-UX-002",
-      "title": "Fix blendshape badge text to match reality (test expects '52 Blendshapes')",
+      "title": "Remove Gaussian Splatting ghost feature toggle from editor UI",
       "type": "remediation",
       "sourceChecklist": ["CHK-UX-0023"],
       "severity": "HIGH",
       "wave": 0,
-      "status": "pending",
-      "assignedTo": null,
+      "status": "in_progress",
+      "assignedTo": "exec-capture",
       "dependencies": [],
       "requiredSkills": ["SKL-FE-001", "SKL-BIZ-001"],
       "healthGateResult": null,
@@ -149,13 +154,13 @@
     },
     {
       "id": "REM-BUILD-001",
-      "title": "Fix avatar-server build failure (cascading from ml-core type errors)",
+      "title": "Fix test infrastructure failures (missing uuid dep, env var setup)",
       "type": "remediation",
       "sourceChecklist": ["CHK-FE-002"],
       "severity": "HIGH",
       "wave": 0,
-      "status": "pending",
-      "assignedTo": null,
+      "status": "in_progress",
+      "assignedTo": "exec-typecheck",
       "dependencies": ["REM-FE-001"],
       "requiredSkills": ["SKL-FE-003", "SKL-BE-001"],
       "healthGateResult": null,

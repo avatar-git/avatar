@@ -16,7 +16,7 @@
  * WebGPU renderer with automatic WebGL 2.0 fallback.
  */
 
-import { useRef, useMemo, useEffect } from "react";
+import { useRef, useMemo, useEffect, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Environment } from "@react-three/drei";
 import * as THREE from "three";
@@ -110,6 +110,10 @@ function FLAMEMesh({
       THREE.RGBAFormat,
       THREE.UnsignedByteType
     );
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 16;
     tex.needsUpdate = true;
     tex.flipY = true;
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -135,6 +139,10 @@ function FLAMEMesh({
       THREE.RGBAFormat,
       THREE.UnsignedByteType
     );
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 16;
     tex.needsUpdate = true;
     tex.flipY = true;
     // Normal maps should be in linear color space (not sRGB)
@@ -161,6 +169,10 @@ function FLAMEMesh({
       THREE.RGBAFormat,
       THREE.UnsignedByteType
     );
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 16;
     tex.needsUpdate = true;
     tex.flipY = true;
     tex.colorSpace = THREE.LinearSRGBColorSpace;
@@ -207,21 +219,29 @@ function FLAMEMesh({
       <meshPhysicalMaterial
         color={texMap ? "#ffffff" : "#e8c4a0"}
         map={texMap}
-        /* Task 1: Normal map from FLAME geometry for wrinkle-level surface detail */
+        /* Normal map from FLAME geometry for wrinkle-level surface detail */
         normalMap={normalMapTex}
-        normalScale={normalMapTex ? new THREE.Vector2(0.5, 0.5) : undefined}
-        /* Task 2: Baked ambient occlusion for cavity darkening (eye sockets, nostrils, chin) */
+        normalScale={normalMapTex ? new THREE.Vector2(1.0, 1.0) : undefined}
+        /* Baked ambient occlusion for cavity darkening (eye sockets, nostrils, chin) */
         aoMap={aoMapTex}
         aoMapIntensity={aoMapTex ? 1.2 : undefined}
-        /* Task 3: Improved environment lighting — increase envMapIntensity from 0.6 to 1.0 */
-        envMapIntensity={1.0}
-        /* Task 4: Enhanced skin material properties */
-        roughness={0.75}
+        /* Environment lighting — boosted for eye region specular and skin reflections */
+        envMapIntensity={1.2}
+        /* --- SSS approximation via transmission (Team B: Material HD) --- */
+        /* Subtle light transmission through thin skin areas (ears, nostrils, lips) */
+        transmission={0.1}
+        thickness={0.5}
+        attenuationColor={new THREE.Color("#ff9977")}
+        attenuationDistance={0.3}
+        ior={1.4}
+        /* --- Specular/roughness for realistic skin (Team B) --- */
+        /* Slightly lower roughness for more specular response; real skin is ~0.5-0.7 */
+        roughness={0.65}
         metalness={0.02}
-        /* Subtle skin sheen — oily skin reflection layer */
-        clearcoat={0.1}
-        clearcoatRoughness={0.4}
-        /* Velvet-like skin appearance (subsurface scattering approximation) */
+        /* Skin oil layer — clearcoat simulates the thin sebum film on skin */
+        clearcoat={0.15}
+        clearcoatRoughness={0.3}
+        /* Velvet-like skin sheen (subsurface scattering visual approximation) */
         sheen={0.3}
         sheenRoughness={0.5}
         sheenColor={new THREE.Color("#ffccaa")}
@@ -231,14 +251,33 @@ function FLAMEMesh({
   );
 }
 
+/** Hook to pause rendering when the browser tab is hidden (Page Visibility API). */
+function usePageVisibility() {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      setVisible(!document.hidden);
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, []);
+
+  return visible;
+}
+
 export default function AvatarViewport(props: AvatarViewportProps) {
+  const pageVisible = usePageVisibility();
+
   return (
     <div style={{ width: "100%", height: "100%", borderRadius: "12px", overflow: "hidden" }}>
       <Canvas
+        dpr={[1, 2]}
+        frameloop={pageVisible ? "always" : "never"}
         shadows
         camera={{ position: [0, 0.05, 0.6], fov: 35, near: 0.01, far: 10 }}
         style={{ background: "linear-gradient(180deg, #0b1325 0%, #060e20 100%)" }}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.2 }}
+        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.1 }}
       >
         {/* Studio lighting setup (photo studio IBL approximation) */}
         <ambientLight intensity={0.4} color="#b1c4de" />

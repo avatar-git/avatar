@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>STUDIO_CATALOG | Asset Vault</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200;300;400;500;600;700;800&amp;family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "on-surface-variant": "#cbc3d7",
+              "primary-container": "#a078ff",
+              "background": "#0b1325",
+              "surface-container-high": "#222a3d",
+              "outline-variant": "#494454",
+              "on-surface": "#dae2fc",
+              "on-secondary-fixed-variant": "#004e5c",
+              "tertiary-container": "#ca8100",
+              "on-secondary-container": "#00424e",
+              "primary": "#d0bcff",
+              "surface-bright": "#31394d",
+              "secondary-fixed": "#acedff",
+              "error": "#ffb4ab",
+              "tertiary-fixed": "#ffddb8",
+              "on-tertiary-fixed": "#2a1700",
+              "surface-container-highest": "#2d3448",
+              "secondary-container": "#03b5d3",
+              "on-primary-fixed-variant": "#5516be",
+              "surface-container": "#171f32",
+              "outline": "#958ea0",
+              "tertiary-fixed-dim": "#ffb95f",
+              "on-primary-fixed": "#23005c",
+              "inverse-primary": "#6d3bd7",
+              "surface-container-lowest": "#060e20",
+              "surface-tint": "#d0bcff",
+              "surface": "#0b1325",
+              "primary-fixed-dim": "#d0bcff",
+              "on-primary-container": "#340080",
+              "inverse-surface": "#dae2fc",
+              "error-container": "#93000a",
+              "surface-variant": "#2d3448",
+              "inverse-on-surface": "#283044",
+              "tertiary": "#ffb95f",
+              "on-error": "#690005",
+              "on-tertiary-fixed-variant": "#653e00",
+              "primary-fixed": "#e9ddff",
+              "on-tertiary": "#472a00",
+              "on-secondary": "#003640",
+              "on-background": "#dae2fc",
+              "secondary": "#4cd7f6",
+              "surface-container-low": "#131b2e",
+              "on-primary": "#3c0091",
+              "on-tertiary-container": "#3e2400",
+              "surface-dim": "#0b1325",
+              "secondary-fixed-dim": "#4cd7f6",
+              "on-error-container": "#ffdad6",
+              "on-secondary-fixed": "#001f26"
+            },
+            fontFamily: {
+              "headline": ["Manrope"],
+              "body": ["Manrope"],
+              "label": ["Space Grotesk"]
+            },
+            borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+          },
+        },
+      }
+    </script>
+<style>
+      .material-symbols-outlined {
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      }
+      .glow-cyan:hover {
+        box-shadow: 0 0 15px rgba(76, 215, 246, 0.4);
+      }
+      .custom-scrollbar::-webkit-scrollbar {
+        width: 4px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-track {
+        background: #060e20;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #31394d;
+        border-radius: 10px;
+      }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body selection:bg-primary/30 min-h-screen custom-scrollbar">
+<!-- TopNavBar Shell -->
+<nav class="fixed top-0 w-full z-50 flex justify-between items-center px-6 h-16 bg-slate-950/40 backdrop-blur-xl border-b border-white/10 shadow-[0_0_15px_rgba(208,188,255,0.1)]">
+<div class="flex items-center gap-12">
+<span class="text-xl font-black tracking-tighter text-purple-300 font-headline">STUDIO_CATALOG</span>
+<div class="hidden md:flex gap-8 items-center">
+<a class="font-manrope tracking-tight font-bold uppercase text-slate-400 hover:text-slate-200 transition-colors" href="#">All</a>
+<a class="font-manrope tracking-tight font-bold uppercase text-purple-300 border-b-2 border-purple-400 pb-1" href="#">Outfits</a>
+<a class="font-manrope tracking-tight font-bold uppercase text-slate-400 hover:text-slate-200 transition-colors" href="#">Hair</a>
+<a class="font-manrope tracking-tight font-bold uppercase text-slate-400 hover:text-slate-200 transition-colors" href="#">Accessories</a>
+<a class="font-manrope tracking-tight font-bold uppercase text-slate-400 hover:text-slate-200 transition-colors" href="#">Skins</a>
+</div>
+</div>
+<div class="flex items-center gap-6">
+<div class="relative group">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm">search</span>
+<input class="bg-surface-container-lowest/50 border-none text-xs font-label tracking-widest pl-10 pr-4 py-2 w-64 focus:ring-1 focus:ring-primary/50 transition-all" placeholder="SEARCH ASSETS..." type="text"/>
+</div>
+<div class="flex items-center gap-4 border-l border-white/10 pl-6">
+<button class="hover:bg-white/5 transition-all duration-300 p-2 scale-95 active:scale-90 flex items-center justify-center">
+<span class="material-symbols-outlined text-purple-300" data-icon="transgender">transgender</span>
+</button>
+<button class="hover:bg-white/5 transition-all duration-300 p-2 scale-95 active:scale-90 flex items-center justify-center">
+<span class="material-symbols-outlined text-purple-300" data-icon="settings">settings</span>
+</button>
+</div>
+</div>
+</nav>
+<!-- Main Content Canvas -->
+<main class="pt-24 pb-32 px-8 max-w-[1600px] mx-auto">
+<!-- Header & Contextual UI -->
+<div class="flex justify-between items-end mb-10">
+<div>
+<h1 class="text-4xl font-extrabold font-headline tracking-tighter text-on-surface mb-2">WARDROBE_MODULE</h1>
+<p class="text-xs font-label tracking-[0.2em] text-secondary uppercase">Active Session: Alpha_Protocols</p>
+</div>
+<!-- 3-State Gender Toggle -->
+<div class="flex bg-surface-container-low p-1 rounded-sm border border-outline-variant/20">
+<button class="px-6 py-1.5 text-[10px] font-label font-bold tracking-widest text-slate-500 hover:text-on-surface transition-colors">MALE</button>
+<button class="px-6 py-1.5 text-[10px] font-label font-bold tracking-widest text-slate-500 hover:text-on-surface transition-colors">FEMALE</button>
+<button class="px-6 py-1.5 text-[10px] font-label font-bold tracking-widest bg-surface-bright text-primary border border-primary/20">ALL_GENRE</button>
+</div>
+</div>
+<!-- Asset Grid -->
+<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+<!-- Card 1: Selected State -->
+<div class="group relative aspect-square bg-surface-container-low border border-secondary/40 shadow-[0_0_20px_rgba(76,215,246,0.15)] overflow-hidden transition-all duration-500">
+<img class="w-full h-full object-cover opacity-80 group-hover:scale-110 transition-transform duration-700" data-alt="high-fashion streetwear outfit on a mannequin with neon purple accent lighting in a dark futuristic studio" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDlZqiwrpEfwkTEezDNMpkkKJE3w5JoARxGeb8Ka9d436TQkssyJdqeJlUhS0dwd5YBzdIFSxMAr15rWjDH96JQFj8pumKoEGw5I903RUfCiY6OGQXXmnXTU4P4pZ02M47QIySq8172T4QJnm4_fIiMMCrBUP9bC5fX2gn2QA1hFePIzVvC6Z8ad3yIzliPZ9tCeptJN3DboSxC-bk3VJxR9qrTEy7fC1qRyv10WEbbLRXiPaFz1_zwHLDyeXaMnFv4mvnxWhC3BYk"/>
+<!-- Badges -->
+<div class="absolute top-3 left-3 flex flex-col gap-2">
+<span class="bg-tertiary text-on-tertiary px-2 py-0.5 text-[9px] font-label font-black tracking-tighter">NEW</span>
+</div>
+<div class="absolute top-3 right-3">
+<span class="bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 text-[9px] font-label font-bold text-secondary border border-secondary/20 uppercase">U</span>
+</div>
+<!-- Selection Indicator -->
+<div class="absolute inset-0 border-2 border-secondary pointer-events-none">
+<div class="absolute top-0 right-0 bg-secondary text-on-secondary p-1">
+<span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+</div>
+<!-- Metadata Overlay -->
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-secondary mb-1">STREET_PROTOCOL</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Cyber-Vibe Jumper</h3>
+</div>
+</div>
+<!-- Card 2: Hover State Example -->
+<div class="group relative aspect-square bg-surface-container-low hover:shadow-[0_0_30px_rgba(208,188,255,0.2)] hover:border-primary/50 transition-all duration-500 overflow-hidden cursor-pointer">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 group-hover:scale-105 transition-all duration-700" data-alt="cinematic shot of high-end tactical cyberpunk techwear outfit with multiple straps and pockets, moody blue lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB_lxRLxnuDpDKCBeDNz_bjGe9QPa2CMl06nTgAGl1dpT9kX0dlnPqlWvHSBXhUAWefbO7gWGVNvneFCyQFYR2Gs2N2z8KE3jS1bdFK_irTme2UcPB7JmHX4YG3eQBRZWvIpc1uoaw3lIC60G_33Ln5XXP7pp64PSCDQpiVgvjR3tDkE0R8cZpsjmu7zO7QN1140iSlbZFF4Ke_n-03BSjwEeD0198HcDJCXEDXyJQ17V8CWYyP47bcwew2ZSXgBVP1EkH75JeLZ6o"/>
+<div class="absolute top-3 right-3">
+<span class="bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 text-[9px] font-label font-bold text-on-surface-variant uppercase">M</span>
+</div>
+<!-- Equip Button (Visible on Hover) -->
+<div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-surface-container-lowest/40 backdrop-blur-[2px]">
+<button class="bg-primary text-on-primary-container px-6 py-2 text-xs font-label font-bold tracking-widest rounded-sm transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300">EQUIP_ASSET</button>
+</div>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">TACTICAL_GEAR</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Oni Infiltration Suit</h3>
+</div>
+</div>
+<!-- Card 3: Regular State -->
+<div class="group relative aspect-square bg-surface-container-low border border-transparent hover:border-primary/30 transition-all duration-500 overflow-hidden">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="luxury digital fashion dress with flowing iridescent fabric in a void background, glowing particles and elegant lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAJcPJsH3sZeq6IjWsOCuKGN43fbvEBcumPNnR8mzlGIcm_kmJjdwDrc1OD1nuxSScP5Gn0d9dgiY3WPuYVRWqC1SWFJTmuzOieLRm5tquR0_h3SACY6w_5bhrHAb_qFBvdo7OajsgF6Va66ViyPw9SbYWBFVIEGyCF-E38gAEFSXLefyFCFa3tvTJPsvq5icTQizlWnm5VnaK3-X4pFFQXXC87zmuY1sTLprfHz5yHKitRApsv4uu6ObkXlytMShB3VBPSHpzJqxs"/>
+<div class="absolute top-3 right-3">
+<span class="bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 text-[9px] font-label font-bold text-on-surface-variant uppercase">F</span>
+</div>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">COUTURE_CORE</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Nebula Gown v2</h3>
+</div>
+</div>
+<!-- Card 4: Fantasy Armor -->
+<div class="group relative aspect-square bg-surface-container-low border border-transparent hover:border-primary/30 transition-all duration-500 overflow-hidden">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="ornate fantasy knight armor with glowing cyan runes and gold filigree on dark steel plates, cinematic lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC9U9PswofHVgIwR59EYZEZ8iDkIP0iACs6BQiLjmUD9RNbQMYTyKVxQn93Sxq78ybeVy05f2so4kQYfFaVzIfZeB5zSL4iBNLGNXre7G4EsjAc7BAcyt4Pa5KxiNpG1phEPiyy-lXnpG8tW7xipstFAIkGB6_WDbAhTTdwmEbtKx3zyeufkkfnhMoQKsDcZdDdOn81-pEvVaNax4Qo__apoaA0D2KDbpGGwt-Ei9Rn_4-xCZA4Bp-4y0fvHZRY-jXNuuqFGDJhetM"/>
+<div class="absolute top-3 left-3">
+<span class="bg-tertiary text-on-tertiary px-2 py-0.5 text-[9px] font-label font-black tracking-tighter">NEW</span>
+</div>
+<div class="absolute top-3 right-3">
+<span class="bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 text-[9px] font-label font-bold text-on-surface-variant uppercase">M</span>
+</div>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">LEGACY_PLATE</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Ether-Guard Platemail</h3>
+</div>
+</div>
+<!-- Card 5: Casual -->
+<div class="group relative aspect-square bg-surface-container-low border border-transparent hover:border-primary/30 transition-all duration-500 overflow-hidden">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="modern minimalist white t-shirt and indigo jeans on a hanger, extremely clean lighting in a high-tech showroom" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBDwQRpVmxuNPkd_NbIK7bg4aZzZB1Jtn7l6yLc9G8O883nlbrqJYcisIM6FbCumm9c39dP9Qj7bgqPuxoaJHXwJotdMyIs2o7WxJ1pH9WQlRtAbk5kieQ3SaZD5tA4NNRo4izUlIhRWATSPEbHJ4Dv0Y1IMwFnf8z4iJl5eYrj9rFToMNuFPN-MCNfvwNsk9Cl7svcQy7YNMhsJLmby-EDcYj-UPcnwkL4n0yvQUzrmHI1GFXZDRDARA8jkPyQBqmu4MSJ8Upq9ok"/>
+<div class="absolute top-3 right-3">
+<span class="bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 text-[9px] font-label font-bold text-on-surface-variant uppercase">U</span>
+</div>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">BASIC_DATA</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Starter Lounge Set</h3>
+</div>
+</div>
+<!-- Duplicate items for visual density -->
+<!-- Item 6 -->
+<div class="group relative aspect-square bg-surface-container-low border border-transparent hover:border-primary/30 transition-all duration-500 overflow-hidden">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="black leather jacket and ripped black skinny jeans with silver hardware, industrial setting with harsh neon red light" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC5rKTmSpOkQukgTUutoI5OK2o-SHnlUB0LGm3SZXoEG77cF-mVLIusmqLGUHkFQcEs5er-e1AhKv90UcxyrLGVJ5CKfN9I0t1EZwlCPmQ2yiXoqWv0oAvZLKiXDLPBssYXgXohmqAREBJNv1xE2X-m4TwsZ-gNkvpwqwUQiAEFpShe_7-lOR2zdZM4X_-TdvrYMYQ2IvlwoluxowHvkKZp4IbbUmm2uAz9qSsbsUz3WfC7sbmX6KVpaQakNAIbbhUNiKRJWiE7KSI"/>
+<div class="absolute top-3 right-3">
+<span class="bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 text-[9px] font-label font-bold text-on-surface-variant uppercase">M</span>
+</div>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">PUNK_ARCHIVE</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Riot-Rider Ensemble</h3>
+</div>
+</div>
+<!-- Item 7 -->
+<div class="group relative aspect-square bg-surface-container-low border border-transparent hover:border-primary/30 transition-all duration-500 overflow-hidden">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="white linen resort wear outfit on a bright sunny background, clean and breathable fashion editorial style" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA-40L_2evZ9MLm4Q-fjQdw9R3oogY_yrFR1dDGkm-I-8IgzaClQB9xg8Vhv1wOUmOGSaa2DJKQekBw-vG_oCLVNopCqi9-2_hJAGqBcL96Q0oLkk3a54plLDyxsiqL_pAtwU8v8_aD0X2qIR-BfCmls506ogzwwQ18iHLrp0O2l9z3br_RJW0SG9MPI7nTm8i3Vf6LOMUZ39OdglmPNwvG69RzuZMbuw9R9V8Ufh0vVDu2NIYKNbgT86BJQ2VBcIj_6IzGu-sAgC8"/>
+<div class="absolute top-3 right-3">
+<span class="bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 text-[9px] font-label font-bold text-on-surface-variant uppercase">F</span>
+</div>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">SOLAR_TIER</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Zenith Linen Suit</h3>
+</div>
+</div>
+<!-- Item 8 -->
+<div class="group relative aspect-square bg-surface-container-low border border-transparent hover:border-primary/30 transition-all duration-500 overflow-hidden">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="neon yellow sports performance outfit with reflective materials, athletic aesthetic in a high-tech gym setting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBlm4g8QkeugwkLLnJf3kY7isq9TSrqdgCC0ViNBCDJ5Yb9_2kOQ5D2KPyCVM6FPPMyARZyIp0p_O8T8guaN7t3sJKF0GE9V6tLwGc1IRRMHpo-HmPF9e-zwyObyayOOIjYjcB4EMTd3T2jZZdD6Y17mT1mNk4O9mtOKbXipIWdB7f_NCxs9krMMimLQqFfxROk-F6AyAC6t29a3-IKgKKTXWcfV98I_jGPAQ4dQyiPT-X7aFyujNX2qKe3XegRYfWWtmV8jYtXzeE"/>
+<div class="absolute top-3 right-3">
+<span class="bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 text-[9px] font-label font-bold text-on-surface-variant uppercase">U</span>
+</div>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">KINETIC_FLOW</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Volt Runner Skins</h3>
+</div>
+</div>
+<!-- Item 9 -->
+<div class="group relative aspect-square bg-surface-container-low border border-transparent hover:border-primary/30 transition-all duration-500 overflow-hidden">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="luxury dark silk robes with subtle floral patterns, cinematic moody shadows and soft texture detail" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCngIgLKNuIv7hEAH1zaxiMNCwu2VhJeukmIuumpSI5AOXQ-CxisqrFii3qh23LDNBt4TGQulqhGpYMpxSnapOhKt9PeFioQxZKEQaxwmc226eovRTdueBMxJb_B6Fg9Kna8y-p372O-luRX9n-VELxa2p2yDA35282UqjayZlTiK6lZepKN6YLC5GL6Fry7HQVd5bBX9HjnD4k-rzni3SIRAvXvWJ7n1AcrGCYtDK47QUntpQCH-nVB3vzpvPT_wZs2T6c-CBtNzw"/>
+<div class="absolute top-3 right-3">
+<span class="bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 text-[9px] font-label font-bold text-on-surface-variant uppercase">F</span>
+</div>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">MIST_CLAN</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Shadow-Silk Kimono</h3>
+</div>
+</div>
+<!-- Item 10 -->
+<div class="group relative aspect-square bg-surface-container-low border border-transparent hover:border-primary/30 transition-all duration-500 overflow-hidden">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="heavy winter arctic survival suit with fur trim and glowing distress beacons, blizzard atmospheric lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDMhXEnGY9KThZsQkou6sMZSuQgj9Mee7T-2QPK5BT3nclVCMv3oI_FobrmUbJarxfo77FA1TGldtL7A0Gmec8jwgooU-eBVjvq5a4qefU0OH0qF8AMPASlmgaf_eMmGCgSWCvMapgYs4mVUMLYVQj4oo7BuEdgommSRGdX8GGFlxrfmSF-MEXJLj7srqRYro8M3WBpZM_ZQl8nhVXvSEfulXNX9eehBXV7liuocoO17pGVXCl5Viw73NZFq03Uoctt2zuWrkeG_MM"/>
+<div class="absolute top-3 right-3">
+<span class="bg-surface-container-highest/80 backdrop-blur-md px-2 py-0.5 text-[9px] font-label font-bold text-on-surface-variant uppercase">M</span>
+</div>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">ZERO_LIMIT</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Arctic-Edge Parka</h3>
+</div>
+</div>
+<!-- Additional items to reach the requested 15-20 count -->
+<div class="group relative aspect-square bg-surface-container-low border border-transparent hover:border-primary/30 transition-all duration-500 overflow-hidden">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="cyberpunk neon pink motorcycle jacket and boots, vibrant synthwave lighting with rain wet textures" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAQyUd1uk8_PnjKDIn5aUB5C68TFN0TSvw7pM640cEGYrtxKegV8M-MSe72FdGMFoGoFqs0LdibzCwmnQuoAbzHKL2wl8Hug7npmBcSTql9USFqi11ziTIbwmsVmD8ukyng8fznErmMrfh3yeRoL5xv0SNFN3GarjuSiTkVTy8nI622llxpEJgJTK7PNsmOyvLxb6zt5DTIU_I42U0kVNrGDeJYGLbNxB6q573a27dk_LImLAO0HKqeiLMZt8P_ShBduuFRIg4hxl8"/>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">RADIAL_STORM</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Neon Pulse Leathers</h3>
+</div>
+</div>
+<div class="group relative aspect-square bg-surface-container-low border border-transparent hover:border-primary/30 transition-all duration-500 overflow-hidden">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="sharp formal business suit in charcoal grey, high-end office lighting with dramatic rim light" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCUuSbj_1Ykxj4ro8HeMjXBhMghUzM_T1aQDw_lhkOHyyv0d7h-NLea-pIiabRg4IEqEfU84BMaxVHRdfUzyCgGSoh_QOL3Z2Dx-NbIxyIG88DnsAoODEEMpZL83Rku8RoYvwHCLB3i-uCcPuZHIIhXIbeYhAPejgh-l4JL5AUrpWzb6Bshuzf6Jch-ZDSrpQlNZ4M46yhhIbeNfNge7yg78QCw_zi7AZM3joPYTzoSTqZf2k8yOCf7NvXye610_os8ifC95zLOrcY"/>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">ELITE_CORP</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Boardroom Executive</h3>
+</div>
+</div>
+<div class="group relative aspect-square bg-surface-container-low border border-transparent hover:border-primary/30 transition-all duration-500 overflow-hidden">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="vibrant colorful graphic hoodie and baggy jeans, urban graffiti background with dynamic composition" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD43ovZlcL9bH8wZM_yg4dMrllYkKXzErixh3A3TvbzVfuHyW6XLBQX51AXqaQQ7r-HOp8Q_LhtgOuGe0kX3vGJa6bvhFjBcKti6q_bZs-oCn5zCqCV8xaMnsefuU3GQxcCHjfnVNSe-lna_NcRZQriNWlwGy8AUL96iskE9Vhmh0mE-K478HyHiUtt5Gq4roMustsc7xuvDCu_JrV4V-p3K7k1TVDy_nJCvoqzjVnDjJqcqVBudezc_xM7qqibZcoowre39iZLuac"/>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">VANDAL_TAG</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Graphic Overload Set</h3>
+</div>
+</div>
+<div class="group relative aspect-square bg-surface-container-low border border-transparent hover:border-primary/30 transition-all duration-500 overflow-hidden">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="futuristic white spacesuit with gold visor and complex surface detailing, moon landing studio set lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC9EJl0eaStNBD3KaUARLzmLt-Jin5juCxOQteFwibJug5J6DXjIBeAjokq_XFulZaBtIeUFi16I-MRIQcWv_E1aRdKpkPFhQCVoyhiYn3Jq1qxT14C00fzULYTiBa8Rgzfj-bnAV1Nlmo9ypKAObY2UwFUcP1b0J-S-fJj7Zu2TdMCnPP1kZJgqw9veTZIfvM6lcKe9pvVjGtS4ILwektjVU0XHxYxXm9J9nJ71wJdl_o1vGq0BhgWTiBBuwj71O4GvjPOfzfSQxQ"/>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">VOID_WALKER</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Lunar EVA Chassis</h3>
+</div>
+</div>
+<div class="group relative aspect-square bg-surface-container-low border border-transparent hover:border-primary/30 transition-all duration-500 overflow-hidden">
+<img class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="worn leather adventurer gear with canvas bag and brass buckles, warm campfire atmospheric lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDCt4mnatrsoYoLS-dAk_Q6QxZKSVsQHKlw6e7w8c4xf-zov8uqgiHhnKNhXAOHGNedQ2tr8lyREaZ4olkyc7mnHYZUl6KRIatgP1YhpBUZzPa0AMx3mkF4s20ZtSk06-VImHWaf3Xx-7qIkY0pvxi2F6Wig58F_Ke3ZESs3CVYSeTnawKc2FkDUv-lT3zqHZcZ17yjgYlD1cooJG7AF99mess8splNLHAAqQpyaXjH5ltsjI75HU6ZOA_ThTtL3zECqYj3po5YkD8"/>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-surface-container-lowest to-transparent">
+<p class="text-[10px] font-label tracking-widest text-on-surface-variant mb-1">WASTE_LANDER</p>
+<h3 class="font-headline font-bold text-sm tracking-tight">Desert Nomad Gear</h3>
+</div>
+</div>
+</div>
+</main>
+<!-- Footer Shell -->
+<footer class="fixed bottom-0 left-0 w-full z-50 flex justify-between items-center px-8 py-4 bg-slate-900/60 backdrop-blur-2xl border-t border-white/5 shadow-[0_-4px_20px_rgba(0,0,0,0.5)]">
+<div class="flex items-center gap-6">
+<span class="font-space-grotesk uppercase tracking-widest text-xs text-on-surface-variant">42 ITEMS FOUND</span>
+<div class="h-4 w-px bg-white/10"></div>
+<span class="font-space-grotesk uppercase tracking-widest text-xs text-secondary">248 ITEMS SELECTED</span>
+</div>
+<div class="flex items-center gap-4">
+<button class="font-space-grotesk uppercase tracking-widest text-xs text-cyan-400 border border-cyan-500/30 px-6 py-2 rounded-sm hover:glow-cyan duration-500 hover:scale-[1.02] active:scale-100 transition-all">
+                Customize Color
+            </button>
+<button class="bg-gradient-to-r from-purple-400 to-purple-600 text-slate-950 px-8 py-2 rounded-sm font-bold font-space-grotesk uppercase tracking-widest text-xs hover:shadow-[0_0_20px_rgba(160,120,255,0.4)] hover:scale-[1.02] active:scale-100 transition-all">
+                Apply &amp; Close
+            </button>
+</div>
+</footer>
+<!-- Overlay HUD Element: Technical Specs (Decorative) -->
+<div class="fixed right-6 top-1/4 w-48 hidden xl:block pointer-events-none opacity-40">
+<div class="bg-surface-bright/20 backdrop-blur-xl border-l border-primary/30 p-4">
+<h4 class="font-label text-[9px] tracking-[0.3em] text-primary mb-3">HARDWARE_INFO</h4>
+<div class="space-y-3">
+<div class="flex justify-between items-center">
+<span class="font-label text-[8px] text-on-surface-variant">VRAM_LOAD</span>
+<span class="font-label text-[8px] text-on-surface">1.2 GB</span>
+</div>
+<div class="w-full bg-surface-container-highest h-[1px]">
+<div class="bg-primary h-full w-[40%]"></div>
+</div>
+<div class="flex justify-between items-center">
+<span class="font-label text-[8px] text-on-surface-variant">DRAW_CALLS</span>
+<span class="font-label text-[8px] text-on-surface">124</span>
+</div>
+<div class="flex justify-between items-center">
+<span class="font-label text-[8px] text-on-surface-variant">LOD_STATE</span>
+<span class="font-label text-[8px] text-secondary">OPTIMIZED</span>
+</div>
+</div>
+</div>
+</div>
+</body></html>

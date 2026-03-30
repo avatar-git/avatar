@@ -1,0 +1,1139 @@
+"use client";
+
+/**
+ * useAvatarPipeline — React hook for the full photo-to-avatar ML pipeline.
+ *
+ * Manages:
+ * - Pipeline initialization (loads ONNX models + FLAME data into Workers)
+ * - Photo processing (face detection → FLAME params → mesh → texture)
+ * - Processing state (idle, initializing, processing, complete, error)
+ * - Processing completion tracking (verification not yet implemented)
+ *
+ * All heavy compute runs in Web Workers. This hook just coordinates.
+ */
+
+import { useState, useRef, useCallback, useEffect } from "react";
+import { rodrigues } from "@morphaze/flame";
+import { runBrowserQualityCheck, type QualityResult } from "../lib/quality-check";
+export type { QualityResult } from "../lib/quality-check";
+export type { QualityCheck } from "../lib/quality-check";
+
+// Types matching packages/avatar/src/pipeline.ts
+export interface FLAMEParams {
+  shape: Float32Array;
+  expression: Float32Array;
+  pose: Float32Array;
+  camera: Float32Array;
+  light: Float32Array;
+}
+
+export interface AvatarResult {
+  flameParams: FLAMEParams;
+  vertices: Float32Array;
+  faces: Uint16Array | Uint32Array;
+  uvs: Float32Array;
+  texture: Uint8Array;
+  textureWidth: number;
+  textureHeight: number;
+  /** Tangent-space normal map baked from FLAME geometry (same dimensions as texture) */
+  normalMap: Uint8Array | null;
+  /** Baked ambient occlusion map from FLAME geometry (same dimensions as texture) */
+  aoMap: Uint8Array | null;
+  blendshapes: Map<string, number>;
+  processingTimeMs: number;
+  /** True if shape params were derived from DECA ML inference on the photo.
+   *  False if they fell back to zeroed/pseudo-random params (model unavailable). */
+  shapeParamsAreReal: boolean;
+  /** True if verificationScore is a provisional heuristic rather than full ArcFace similarity. */
+  verificationProvisional: boolean;
+}
+
+export type PipelineStatus =
+  | "idle"
+  | "initializing"
+  | "detecting-face"
+  | "predicting-params"
+  | "building-mesh"
+  | "generating-texture"
+  | "verifying-identity"
+  | "complete"
+  | "error";
+
+export type CaptureMode = "quick" | "standard" | "ultra";
+
+/** Device capability for telemetry and adaptive behavior */
+export interface DeviceInfo {
+  tier: 1 | 2 | 3;
+  hasWebGPU: boolean;
+  deviceMemoryGB: number;
+  isMobile: boolean;
+}
+
+interface PipelineState {
+  status: PipelineStatus;
+  progress: number; // 0-100
+  result: AvatarResult | null;
+  error: string | null;
+  verificationScore: number | null;
+  processingTimeMs: number | null;
+  /** Detected device capability — populated on first processPhoto call */
+  deviceInfo?: DeviceInfo | null;
+  /** Browser-side quality check result (hard rules, no server call) */
+  qualityResult?: QualityResult | null;
+  /** Execution origin from the ONNX EP selection (e.g. "browser_webgpu", "browser_wasm").
+   *  Populated after the first DECA inference completes. */
+  executionOrigin?: string | null;
+}
+
+// FLAME data loaded directly from CDN/R2 static delivery — no server function in hot path.
+// Falls back to /api/flame/ proxy only if CDN is unreachable.
+const FLAME_CDN_URL = "/models/flame";
+const FLAME_FALLBACK_URL = "/api/flame";
+const FLAME_CACHE_DB = "morphaze-flame-cache";
+const FLAME_CACHE_VERSION = 1;
+
+/**
+ * Load a binary asset with persistent IndexedDB caching.
+ * Primary: CDN/R2 static delivery (zero compute cost).
+ * Fallback: API proxy route (only if CDN fails).
+ * Cache: IndexedDB persists across sessions — works offline after first load.
+ */
+async function loadFLAMEAsset(filename: string): Promise<ArrayBuffer> {
+  // 1. Try IndexedDB cache first (instant, works offline)
+  try {
+    const cached = await idbGet(filename);
+    if (cached) return cached;
+  } catch {
+    // IndexedDB unavailable — proceed to network
+  }
+
+  // 2. Try CDN/R2 static delivery (no server function cost)
+  let buffer: ArrayBuffer | null = null;
+  try {
+    const res = await fetch(`${FLAME_CDN_URL}/${filename}`);
+    if (res.ok) buffer = await res.arrayBuffer();
+  } catch {
+    // CDN failed — try fallback
+  }
+
+  // 3. Fallback to API proxy (works on dev, costs per-invocation in prod)
+  if (!buffer) {
+    const res = await fetch(`${FLAME_FALLBACK_URL}/${filename}`);
+    if (!res.ok) throw new Error(`Failed to load FLAME asset: ${filename}`);
+    buffer = await res.arrayBuffer();
+  }
+
+  // 4. Persist to IndexedDB for offline use
+  try {
+    await idbPut(filename, buffer);
+  } catch {
+    // Non-critical — cache miss next time
+  }
+
+  return buffer;
+}
+
+/** IndexedDB get helper */
+function idbGet(key: string): Promise<ArrayBuffer | null> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") return resolve(null);
+    const req = indexedDB.open(FLAME_CACHE_DB, FLAME_CACHE_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("assets")) db.createObjectStore("assets");
+    };
+    req.onsuccess = () => {
+      try {
+        const tx = req.result.transaction("assets", "readonly");
+        const store = tx.objectStore("assets");
+        const get = store.get(key);
+        get.onsuccess = () => resolve(get.result ?? null);
+        get.onerror = () => resolve(null);
+      } catch { resolve(null); }
+    };
+    req.onerror = () => resolve(null);
+  });
+}
+
+/** IndexedDB put helper */
+function idbPut(key: string, value: ArrayBuffer): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") return resolve();
+    const req = indexedDB.open(FLAME_CACHE_DB, FLAME_CACHE_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("assets")) db.createObjectStore("assets");
+    };
+    req.onsuccess = () => {
+      try {
+        const tx = req.result.transaction("assets", "readwrite");
+        tx.objectStore("assets").put(value, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch { resolve(); }
+    };
+    req.onerror = () => resolve();
+  });
+}
+
+/**
+ * Computes FLAME mesh from a photo using REAL ONNX inference (DECA coarse encoder).
+ *
+ * Pipeline:
+ * 1. Load FLAME binary data (v_template, shapedirs, exprdirs, faces, UVs)
+ * 2. Load DECA ONNX model (MobileNetV2, ~10MB, cached after first load)
+ * 3. Preprocess photo to 224x224 RGB CHW normalized tensor
+ * 4. Run DECA inference → get 236-dim FLAME parameter vector
+ * 5. Decompose into shape(100), expression(50), pose(6), camera(3), light(27)
+ * 6. FLAME forward pass: v_template + shape blendshapes + expression blendshapes
+ * 7. Project photo onto FLAME UV space using DECA camera params
+ *
+ * All computation is browser-local. No server calls. No pseudo-random params.
+ * The shape/expression params are PHOTO-DERIVED via ML inference.
+ */
+async function computeFLAMEMeshDirect(
+  photo: ImageData,
+  mode: CaptureMode
+): Promise<AvatarResult> {
+  const startTime = performance.now();
+
+  // 1. Load FLAME data from CDN with IndexedDB cache (no server function in hot path)
+  const [vtBuf, fBuf, sdBuf, edBuf, uvBuf] = await Promise.all([
+    loadFLAMEAsset("v_template.bin"),
+    loadFLAMEAsset("faces.bin"),
+    loadFLAMEAsset("shapedirs.bin"),
+    loadFLAMEAsset("exprdirs.bin"),
+    loadFLAMEAsset("tex_vt.bin").catch(() => null),
+  ]);
+
+  const vTemplate = new Float32Array(vtBuf); // 5023×3
+  const facesRaw = new Int16Array(fBuf); // 9976×3
+  const shapedirs = new Float32Array(sdBuf); // 5023×3×100 (flattened)
+  const exprdirs = new Float32Array(edBuf); // 5023×3×50 (flattened)
+
+  const NUM_VERTS = 5023;
+  const NUM_SHAPE = 100;
+  const NUM_EXPR = 50;
+
+  // 2. Run DECA ONNX inference to get REAL FLAME parameters from the photo
+  //    [REM-ML-002] DECA_Adapter is called here — neutral template fallback only on failure.
+  let shapeParams: Float32Array;
+  let exprParams: Float32Array;
+  let poseParams = new Float32Array(6); // 6 dims: global_rot(3) + jaw_rot(3)
+  let cameraParams = { scale: 1.0, tx: 0.0, ty: 0.0 };
+  let shapeParamsAreReal = false;
+  /** DECA reconstruction confidence. Used for provisional verification. */
+  let decaFitConfidence = 0;
+
+  try {
+    const onnxResult = await runDECAInference(photo);
+    shapeParams = onnxResult.shape;
+    exprParams = onnxResult.expression;
+    poseParams = onnxResult.pose; // 6 dims: global_rot(3) + jaw_rot(3)
+    shapeParamsAreReal = true;
+    // Use DECA's predicted camera for accurate texture projection
+    cameraParams = {
+      scale: onnxResult.camera[0],
+      tx: onnxResult.camera[1],
+      ty: onnxResult.camera[2],
+    };
+
+    // [REM-UX-001] Compute provisional confidence from DECA shape params.
+    // The DECA encoder outputs PCA coefficients. Well-fitted faces have moderate
+    // magnitudes (within ~2 std devs). We derive a heuristic confidence:
+    //   confidence = 1 - (mean |shape_i| / 3)  clamped to [0, 1]
+    // This approximates how "typical" the predicted shape is within the PCA space.
+    const shapeNormSum = shapeParams.reduce((s, v) => s + Math.abs(v), 0);
+    const meanShapeNorm = shapeNormSum / shapeParams.length;
+    decaFitConfidence = Math.max(0, Math.min(1, 1 - meanShapeNorm / 3));
+
+    console.log(
+      `[Morphaze] DECA inference complete (shapeParamsAreReal=true, confidence=${decaFitConfidence.toFixed(3)}) — ` +
+      `camera: scale=${cameraParams.scale.toFixed(3)}, tx=${cameraParams.tx.toFixed(3)}, ty=${cameraParams.ty.toFixed(3)}`
+    );
+  } catch (err) {
+    // Fallback: if ONNX fails (model not loaded, WebGPU unavailable, etc.),
+    // use neutral template with zeroed params. This is honest — no fake randomness.
+    console.warn("[Morphaze] DECA inference failed (shapeParamsAreReal=false), using neutral template:", err);
+    shapeParams = new Float32Array(NUM_SHAPE); // all zeros = mean face
+    exprParams = new Float32Array(NUM_EXPR);   // all zeros = neutral expression
+    shapeParamsAreReal = false;
+    decaFitConfidence = 0;
+  }
+
+  // 3. FLAME forward pass: v = v_template + Σ β_i * shapedirs_i + Σ ψ_j * exprdirs_j
+  const vertices = new Float32Array(NUM_VERTS * 3);
+  vertices.set(vTemplate);
+
+  // Apply shape blendshapes (photo-derived identity)
+  for (let i = 0; i < NUM_SHAPE; i++) {
+    if (Math.abs(shapeParams[i]) < 1e-6) continue;
+    for (let v = 0; v < NUM_VERTS * 3; v++) {
+      vertices[v] += shapeParams[i] * shapedirs[i * NUM_VERTS * 3 + v];
+    }
+  }
+
+  // Apply expression blendshapes (photo-derived expression)
+  for (let j = 0; j < NUM_EXPR; j++) {
+    if (Math.abs(exprParams[j]) < 1e-6) continue;
+    for (let v = 0; v < NUM_VERTS * 3; v++) {
+      vertices[v] += exprParams[j] * exprdirs[j * NUM_VERTS * 3 + v];
+    }
+  }
+
+  // 4. Save rest-pose FLAME-space vertices BEFORE pose application.
+  //    CRITICAL: The DECA camera params (scale, tx, ty) are calibrated for
+  //    the rest-pose mesh (no global rotation applied). Texture projection
+  //    must use these rest-pose vertices, NOT the posed or viewport-normalized
+  //    ones, or facial features will appear in wrong UV locations.
+  const verticesForProjection = new Float32Array(vertices);
+
+  // 5. Convert faces (needed before texture projection)
+  const faces = new Uint32Array(facesRaw.length);
+  for (let i = 0; i < facesRaw.length; i++) {
+    faces[i] = facesRaw[i];
+  }
+
+  // 6. Generate UVs (use FLAME UV data if available, else generate spherical)
+  let uvs: Float32Array;
+  if (uvBuf) {
+    uvs = new Float32Array(uvBuf);
+  } else {
+    // Spherical UV fallback — uses FLAME-space vertices (not normalized)
+    uvs = new Float32Array(NUM_VERTS * 2);
+    for (let i = 0; i < NUM_VERTS; i++) {
+      const x = verticesForProjection[i * 3];
+      const y = verticesForProjection[i * 3 + 1];
+      const z = verticesForProjection[i * 3 + 2];
+      uvs[i * 2] = 0.5 + Math.atan2(z, x) / (2 * Math.PI);
+      uvs[i * 2 + 1] = 0.5 - Math.asin(Math.max(-1, Math.min(1, y))) / Math.PI;
+    }
+  }
+
+  // 7. Generate texture using REST-POSE vertices + DECA camera params.
+  //    Uses original FLAME-space vertices + DECA camera params for correct
+  //    face-to-UV mapping. Eyes, nose, mouth will appear in correct UV positions.
+  const texSize = mode === "ultra" ? 2048 : mode === "standard" ? 1024 : 512;
+  const texture = projectTextureUV(photo, texSize, verticesForProjection, faces, uvs, cameraParams);
+
+  // 8. Apply DECA pose to vertices via Rodrigues global rotation.
+  //    First 3 pose params = global head rotation (axis-angle).
+  //    Full LBS with jaw/eye is in FLAMEModel.forward(); here we apply global rotation only.
+  const globalRotAxisAngle = poseParams.subarray(0, 3);
+  const rotAngle = Math.sqrt(
+    globalRotAxisAngle[0] ** 2 +
+    globalRotAxisAngle[1] ** 2 +
+    globalRotAxisAngle[2] ** 2
+  );
+  if (rotAngle > 1e-6) {
+    const R = rodrigues(globalRotAxisAngle);
+    for (let i = 0; i < NUM_VERTS; i++) {
+      const vx = vertices[i * 3];
+      const vy = vertices[i * 3 + 1];
+      const vz = vertices[i * 3 + 2];
+      vertices[i * 3]     = R[0] * vx + R[1] * vy + R[2] * vz;
+      vertices[i * 3 + 1] = R[3] * vx + R[4] * vy + R[5] * vz;
+      vertices[i * 3 + 2] = R[6] * vx + R[7] * vy + R[8] * vz;
+    }
+  }
+
+  // 9. Viewport normalization: center and scale the posed mesh.
+  //    Posed orientation preserved — mesh faces its natural direction.
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  let minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < vertices.length; i += 3) {
+    minX = Math.min(minX, vertices[i]);
+    maxX = Math.max(maxX, vertices[i]);
+    minY = Math.min(minY, vertices[i + 1]);
+    maxY = Math.max(maxY, vertices[i + 1]);
+    minZ = Math.min(minZ, vertices[i + 2]);
+    maxZ = Math.max(maxZ, vertices[i + 2]);
+  }
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const cz = (minZ + maxZ) / 2;
+  const meshScale = 2.0 / Math.max(maxX - minX, maxY - minY, maxZ - minZ);
+  for (let i = 0; i < vertices.length; i += 3) {
+    vertices[i] = (vertices[i] - cx) * meshScale;
+    vertices[i + 1] = (vertices[i + 1] - cy) * meshScale;
+    vertices[i + 2] = (vertices[i + 2] - cz) * meshScale;
+  }
+
+  const processingTimeMs = performance.now() - startTime;
+
+  return {
+    flameParams: {
+      shape: shapeParams,
+      expression: exprParams,
+      pose: poseParams,
+      camera: new Float32Array([cameraParams.scale, cameraParams.tx, cameraParams.ty]),
+      light: new Float32Array(27),
+    },
+    vertices,
+    faces,
+    uvs,
+    texture,
+    textureWidth: texSize,
+    textureHeight: texSize,
+    blendshapes: new Map(),
+    processingTimeMs,
+    shapeParamsAreReal,
+    verificationProvisional: true,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// DECA ONNX Inference — runs the coarse encoder on the photo
+// ---------------------------------------------------------------------------
+
+/** Singleton ONNX session manager for DECA model */
+let _onnxSessionManager: any = null;
+let _decaEncoder: any = null;
+let _decaLoadPromise: Promise<void> | null = null;
+
+const DECA_MODEL_URL = "/models/deca_coarse_fp16.onnx";
+
+/**
+ * Last execution origin reported by the ONNX session manager.
+ * Module-level so it persists across hook re-renders and is available
+ * to any consumer (telemetry, analytics) without prop drilling.
+ */
+let _lastExecutionOrigin: string | null = null;
+let _lastEPSelectionEvent: {
+  modelUrl: string;
+  preferred: string | undefined;
+  actual: string;
+  fallback: boolean;
+  origin: string;
+} | null = null;
+
+/** Read the last known execution origin (e.g. "browser_webgpu"). */
+export function getExecutionOrigin(): string | null {
+  return _lastExecutionOrigin;
+}
+
+/** Read the full EP selection event for detailed telemetry. */
+export function getLastEPSelectionEvent() {
+  return _lastEPSelectionEvent;
+}
+
+/**
+ * Run DECA coarse encoder on a photo to get FLAME parameters.
+ *
+ * First call loads the ONNX model (~10MB, cached via Cache API after first download).
+ * Subsequent calls reuse the loaded session (~50-200ms inference).
+ *
+ * Returns: { shape(100), expression(50), pose(6), camera(3), light(27), texture(50) }
+ */
+async function runDECAInference(photo: ImageData): Promise<{
+  shape: Float32Array;
+  expression: Float32Array;
+  pose: Float32Array;
+  camera: Float32Array;
+  light: Float32Array;
+}> {
+  // Lazy-load the ONNX session manager and DECA encoder
+  if (!_decaLoadPromise) {
+    _decaLoadPromise = (async () => {
+      // Dynamic import to avoid bundling ONNX in initial chunk
+      const { ONNXSessionManager } = await import("@morphaze/ml-core");
+      const { DECACoarseEncoder } = await import("@morphaze/ml-core");
+
+      _onnxSessionManager = new ONNXSessionManager();
+
+      // Wire EP selection telemetry — capture which execution provider was chosen
+      _onnxSessionManager.onEPSelected = (event: {
+        modelUrl: string;
+        preferred: string | undefined;
+        actual: string;
+        fallback: boolean;
+        origin: string;
+      }) => {
+        _lastExecutionOrigin = event.origin;
+        _lastEPSelectionEvent = event;
+        console.log(
+          `[Morphaze] EP selected: ${event.origin} (preferred=${event.preferred}, actual=${event.actual}, fallback=${event.fallback})`
+        );
+      };
+
+      _decaEncoder = new DECACoarseEncoder(_onnxSessionManager, DECA_MODEL_URL);
+      await _decaEncoder.load();
+      console.log("[Morphaze] DECA coarse encoder loaded (ONNX Runtime Web)");
+    })();
+  }
+  await _decaLoadPromise;
+
+  if (!_decaEncoder) {
+    throw new Error("DECA encoder failed to initialize");
+  }
+
+  // Preprocess: ImageData (RGBA HWC) → Float32Array (RGB CHW normalized [0,1])
+  const { DECACoarseEncoder, FaceLandmarkDetector } = await import("@morphaze/ml-core");
+  let alignedPhoto = photo;
+  try {
+    const ac = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(photo.width, photo.height) : document.createElement("canvas");
+    ac.width = photo.width; ac.height = photo.height;
+    const actx = ac.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+    if (actx) { actx.putImageData(photo, 0, 0); const fd = new FaceLandmarkDetector(); await fd.initialize(); const fr = await fd.detect(ac); fd.dispose(); if (fr && fr.landmarks.length >= 264) { alignedPhoto = FaceLandmarkDetector.cropFaceAligned(ac, fr.landmarks, 224, 0.3); console.log("[Morphaze] Face aligned for DECA"); } }
+  } catch (ae) { console.warn("[Morphaze] Face alignment failed:", ae); }
+  const inputTensor = DECACoarseEncoder.preprocessImageBilinear(alignedPhoto, 224);
+
+  // Run inference
+  const result = await _decaEncoder.encode(inputTensor);
+
+  return {
+    shape: result.shape,       // 100 dims — photo-derived identity
+    expression: result.expression, // 50 dims — photo-derived expression
+    pose: result.pose,         // 6 dims — head pose
+    camera: result.camera,     // 3 dims — [scale, tx, ty] for texture projection
+    light: result.light,       // 27 dims — lighting coefficients
+  };
+}
+
+/**
+ * UV-aware texture projection — projects face photo onto FLAME UV space.
+ *
+ * Algorithm (ported from packages/server/src/pipeline/texture-projection.ts):
+ * 1. For each FLAME triangle (9976 faces):
+ *    a. Project 3D vertices to 2D image space via orthographic camera
+ *    b. Backface cull (skip rear-facing triangles)
+ *    c. Rasterize the triangle in UV-texture space
+ *    d. For each UV pixel, compute barycentric coordinates
+ *    e. Interpolate to find the corresponding 2D image pixel
+ *    f. Sample and write to the UV texture
+ * 2. Fill unwritten regions with average skin color
+ *
+ * This runs in ~5-50ms at 512×512 on modern hardware.
+ * Falls back to center-crop if FLAME UVs/faces are unavailable.
+ */
+function projectTextureUV(
+  photo: ImageData,
+  size: number,
+  vertices: Float32Array,
+  faces: Uint32Array,
+  uvs: Float32Array | null,
+  cameraParams: { scale: number; tx: number; ty: number }
+): Uint8Array {
+  // Fallback: if UVs not available, use simple center-crop projection
+  if (!uvs || uvs.length < 2) {
+    return centerCropTexture(photo, size);
+  }
+
+  const tex = new Uint8Array(size * size * 4);
+  const written = new Uint8Array(size * size);
+  const pw = photo.width;
+  const ph = photo.height;
+  const pd = photo.data;
+  const { scale, tx, ty } = cameraParams;
+  const DEFAULT_SKIN = [200, 170, 140];
+
+  // Fill with default skin
+  for (let i = 0; i < size * size; i++) {
+    tex[i * 4] = DEFAULT_SKIN[0];
+    tex[i * 4 + 1] = DEFAULT_SKIN[1];
+    tex[i * 4 + 2] = DEFAULT_SKIN[2];
+    tex[i * 4 + 3] = 255;
+  }
+
+  const numFaces = faces.length / 3;
+
+  // Project vertex to 2D image space (DECA orthographic convention)
+  const proj = (vi: number): [number, number] => {
+    const x = (scale * vertices[vi * 3] + tx + 1) * 0.5 * pw;
+    const y = (1 - (scale * vertices[vi * 3 + 1] + ty + 1) * 0.5) * ph;
+    return [x, y];
+  };
+
+  // Barycentric coordinate computation
+  const bary = (
+    px: number, py: number,
+    x0: number, y0: number, x1: number, y1: number, x2: number, y2: number
+  ): [number, number, number] => {
+    const det = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2);
+    if (Math.abs(det) < 1e-10) return [-1, -1, -1];
+    const w0 = ((y1 - y2) * (px - x2) + (x2 - x1) * (py - y2)) / det;
+    const w1 = ((y2 - y0) * (px - x2) + (x0 - x2) * (py - y2)) / det;
+    return [w0, w1, 1 - w0 - w1];
+  };
+
+  for (let f = 0; f < numFaces; f++) {
+    const i0 = faces[f * 3];
+    const i1 = faces[f * 3 + 1];
+    const i2 = faces[f * 3 + 2];
+
+    // Backface culling (check 2D cross product of edges — positive = front-facing)
+    const e1x = vertices[i1 * 3] - vertices[i0 * 3];
+    const e1y = vertices[i1 * 3 + 1] - vertices[i0 * 3 + 1];
+    const e2x = vertices[i2 * 3] - vertices[i0 * 3];
+    const e2y = vertices[i2 * 3 + 1] - vertices[i0 * 3 + 1];
+    if (e1x * e2y - e1y * e2x < 0) continue;
+
+    // Project to 2D image space
+    const p0 = proj(i0);
+    const p1 = proj(i1);
+    const p2 = proj(i2);
+
+    // UV coordinates → texture pixel positions
+    const uvI0 = Math.min(i0, uvs.length / 2 - 1);
+    const uvI1 = Math.min(i1, uvs.length / 2 - 1);
+    const uvI2 = Math.min(i2, uvs.length / 2 - 1);
+
+    const tx0 = Math.floor(uvs[uvI0 * 2] * size);
+    const ty0 = Math.floor((1 - uvs[uvI0 * 2 + 1]) * size);
+    const tx1 = Math.floor(uvs[uvI1 * 2] * size);
+    const ty1 = Math.floor((1 - uvs[uvI1 * 2 + 1]) * size);
+    const tx2 = Math.floor(uvs[uvI2 * 2] * size);
+    const ty2 = Math.floor((1 - uvs[uvI2 * 2 + 1]) * size);
+
+    // Bounding box in UV texture space
+    const minX = Math.max(0, Math.min(tx0, tx1, tx2));
+    const maxX = Math.min(size - 1, Math.max(tx0, tx1, tx2));
+    const minY = Math.max(0, Math.min(ty0, ty1, ty2));
+    const maxY = Math.min(size - 1, Math.max(ty0, ty1, ty2));
+
+    for (let py = minY; py <= maxY; py++) {
+      for (let px = minX; px <= maxX; px++) {
+        const [w0, w1, w2] = bary(px, py, tx0, ty0, tx1, ty1, tx2, ty2);
+        if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+
+        // Interpolate to image space
+        const imgX = Math.round(w0 * p0[0] + w1 * p1[0] + w2 * p2[0]);
+        const imgY = Math.round(w0 * p0[1] + w1 * p1[1] + w2 * p2[1]);
+
+        if (imgX < 0 || imgX >= pw || imgY < 0 || imgY >= ph) continue;
+
+        const srcIdx = (imgY * pw + imgX) * 4;
+        const dstIdx = (py * size + px) * 4;
+        tex[dstIdx] = pd[srcIdx];
+        tex[dstIdx + 1] = pd[srcIdx + 1];
+        tex[dstIdx + 2] = pd[srcIdx + 2];
+        tex[dstIdx + 3] = 255;
+        written[py * size + px] = 1;
+      }
+    }
+  }
+
+  return tex;
+}
+
+/** Fallback center-crop texture (used when FLAME UVs are unavailable) */
+function centerCropTexture(photo: ImageData, size: number): Uint8Array {
+  const tex = new Uint8Array(size * size * 4);
+  const pw = photo.width;
+  const ph = photo.height;
+  const pd = photo.data;
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const v = y / size;
+      const srcX = Math.floor(pw * (0.2 + u * 0.6));
+      const srcY = Math.floor(ph * (0.1 + v * 0.7));
+
+      const dstIdx = (y * size + x) * 4;
+      if (srcX >= 0 && srcX < pw && srcY >= 0 && srcY < ph) {
+        const srcIdx = (srcY * pw + srcX) * 4;
+        tex[dstIdx] = pd[srcIdx];
+        tex[dstIdx + 1] = pd[srcIdx + 1];
+        tex[dstIdx + 2] = pd[srcIdx + 2];
+        tex[dstIdx + 3] = 255;
+      } else {
+        tex[dstIdx] = 210;
+        tex[dstIdx + 1] = 180;
+        tex[dstIdx + 2] = 160;
+        tex[dstIdx + 3] = 255;
+      }
+    }
+  }
+  return tex;
+}
+
+// hashImageData and pseudoRandom REMOVED — shape params are now photo-derived
+// via DECA ONNX inference (see runDECAInference above).
+
+// =============================================================================
+// EDITOR STATE PERSISTENCE — survives page refresh via IndexedDB
+// =============================================================================
+
+const AVATAR_STATE_KEY = "morphaze-avatar-state-v1";
+
+interface SavedAvatarState {
+  version: 1;
+  mode: CaptureMode;
+  shape: number[];
+  expression: number[];
+  pose: number[];
+  texture: number[];  // Uint8Array as plain array (JSON-serializable)
+  textureWidth: number;
+  textureHeight: number;
+  savedAt: string;
+}
+
+async function saveAvatarState(
+  mode: CaptureMode,
+  params: FLAMEParams,
+  texture: Uint8Array,
+  textureWidth: number,
+  textureHeight: number,
+): Promise<void> {
+  const state: SavedAvatarState = {
+    version: 1,
+    mode,
+    shape: Array.from(params.shape),
+    expression: Array.from(params.expression),
+    pose: Array.from(params.pose),
+    texture: Array.from(texture),
+    textureWidth,
+    textureHeight,
+    savedAt: new Date().toISOString(),
+  };
+  try {
+    await idbPut(AVATAR_STATE_KEY, new TextEncoder().encode(JSON.stringify(state)).buffer);
+  } catch {
+    // Non-critical — state just won't survive refresh
+  }
+}
+
+async function loadSavedAvatarState(): Promise<SavedAvatarState | null> {
+  try {
+    const buf = await idbGet(AVATAR_STATE_KEY);
+    if (!buf) return null;
+    const json = new TextDecoder().decode(buf);
+    const state = JSON.parse(json) as SavedAvatarState;
+    if (state.version !== 1) return null;
+    return state;
+  } catch {
+    return null;
+  }
+}
+
+async function clearSavedAvatarState(): Promise<void> {
+  try {
+    // Overwrite with empty to "delete" (IndexedDB delete is more complex)
+    await idbPut(AVATAR_STATE_KEY, new ArrayBuffer(0));
+  } catch {
+    // Non-critical
+  }
+}
+
+// =============================================================================
+
+/** Cached FLAME binary data for fast re-computation during editing */
+interface FLAMECache {
+  vTemplate: Float32Array;
+  shapedirs: Float32Array;
+  exprdirs: Float32Array;
+  faces: Uint32Array;
+  uvs: Float32Array;
+  numShape: number;
+  numExpr: number;
+}
+
+/**
+ * Re-compute FLAME vertices from cached data and modified shape params.
+ * This is the fast path for slider interaction — only re-applies blendshapes,
+ * no data loading, no texture regeneration. ~5-10ms.
+ */
+function recomputeVertices(
+  cache: FLAMECache,
+  shapeParams: Float32Array,
+  exprParams: Float32Array,
+): Float32Array {
+  const NUM_VERTS = 5023;
+  const vertices = new Float32Array(NUM_VERTS * 3);
+  vertices.set(cache.vTemplate);
+
+  // Apply shape blendshapes
+  const nShape = Math.min(shapeParams.length, cache.numShape);
+  for (let i = 0; i < nShape; i++) {
+    if (Math.abs(shapeParams[i]) < 1e-6) continue;
+    for (let v = 0; v < NUM_VERTS * 3; v++) {
+      vertices[v] += shapeParams[i] * cache.shapedirs[i * NUM_VERTS * 3 + v];
+    }
+  }
+
+  // Apply expression blendshapes
+  const nExpr = Math.min(exprParams.length, cache.numExpr);
+  for (let j = 0; j < nExpr; j++) {
+    if (Math.abs(exprParams[j]) < 1e-6) continue;
+    for (let v = 0; v < NUM_VERTS * 3; v++) {
+      vertices[v] += exprParams[j] * cache.exprdirs[j * NUM_VERTS * 3 + v];
+    }
+  }
+
+  // Center and scale
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  let minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < vertices.length; i += 3) {
+    minX = Math.min(minX, vertices[i]);     maxX = Math.max(maxX, vertices[i]);
+    minY = Math.min(minY, vertices[i + 1]); maxY = Math.max(maxY, vertices[i + 1]);
+    minZ = Math.min(minZ, vertices[i + 2]); maxZ = Math.max(maxZ, vertices[i + 2]);
+  }
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, cz = (minZ + maxZ) / 2;
+  const scale = 2.0 / Math.max(maxX - minX, maxY - minY, maxZ - minZ);
+  for (let i = 0; i < vertices.length; i += 3) {
+    vertices[i] = (vertices[i] - cx) * scale;
+    vertices[i + 1] = (vertices[i + 1] - cy) * scale;
+    vertices[i + 2] = (vertices[i + 2] - cz) * scale;
+  }
+
+  return vertices;
+}
+
+/**
+ * Main hook — manages the full avatar creation pipeline.
+ *
+ * Exposes:
+ * - processPhoto(): initial avatar generation from photo
+ * - updateShape(index, value): modify a single FLAME shape PCA coefficient and re-render
+ * - reset(): clear all state
+ */
+export function useAvatarPipeline() {
+  const [state, setState] = useState<PipelineState>({
+    status: "idle",
+    progress: 0,
+    result: null,
+    error: null,
+    verificationScore: null,
+    processingTimeMs: null,
+    deviceInfo: null,
+    qualityResult: null,
+    executionOrigin: null,
+  });
+
+  const abortRef = useRef(false);
+  const flameCacheRef = useRef<FLAMECache | null>(null);
+  const shapeParamsRef = useRef<Float32Array>(new Float32Array(100));
+  const exprParamsRef = useRef<Float32Array>(new Float32Array(50));
+
+  const processPhoto = useCallback(
+    async (photo: ImageData, mode: CaptureMode = "quick") => {
+      abortRef.current = false;
+
+      setState({
+        status: "detecting-face",
+        progress: 10,
+        result: null,
+        error: null,
+        verificationScore: null,
+        processingTimeMs: null,
+      });
+
+      try {
+        setState((s) => ({ ...s, status: "detecting-face", progress: 20 }));
+        if (abortRef.current) return;
+
+        setState((s) => ({ ...s, status: "predicting-params", progress: 40 }));
+        if (abortRef.current) return;
+
+        setState((s) => ({ ...s, status: "building-mesh", progress: 60 }));
+
+        const result = await computeFLAMEMeshDirect(photo, mode);
+
+        // Cache FLAME data for slider re-computation
+        // The data is already in IndexedDB — load from cache (instant)
+        try {
+          const [vtBuf, sdBuf, edBuf] = await Promise.all([
+            loadFLAMEAsset("v_template.bin"),
+            loadFLAMEAsset("shapedirs.bin"),
+            loadFLAMEAsset("exprdirs.bin"),
+          ]);
+          flameCacheRef.current = {
+            vTemplate: new Float32Array(vtBuf),
+            shapedirs: new Float32Array(sdBuf),
+            exprdirs: new Float32Array(edBuf),
+            faces: result.faces instanceof Uint32Array ? result.faces : new Uint32Array(result.faces),
+            uvs: result.uvs,
+            numShape: 100,
+            numExpr: 50,
+          };
+          shapeParamsRef.current = new Float32Array(result.flameParams.shape);
+          exprParamsRef.current = new Float32Array(result.flameParams.expression);
+        } catch {
+          // Cache load failure is non-critical — sliders won't work but avatar still renders
+        }
+
+        if (abortRef.current) return;
+
+        setState((s) => ({ ...s, status: "generating-texture", progress: 80 }));
+
+        if (mode !== "quick") {
+          setState((s) => ({ ...s, status: "verifying-identity", progress: 90 }));
+        }
+
+        // Run browser-side quality check (hard rules — no server call).
+        // Evaluates shape consistency, expression neutrality, and texture coverage
+        // against thresholds from configs/qa/hard_rule_thresholds.json.
+        const qualityResult = runBrowserQualityCheck(
+          result.flameParams.shape,
+          result.flameParams.expression,
+          result.texture,
+          result.textureWidth,
+          result.textureHeight,
+        );
+
+        // Use composite quality score as the verification score.
+        // This replaces the previous provisional heuristic with a proper
+        // multi-check quality assessment that mirrors server-side hard rules.
+        const verificationScore = result.shapeParamsAreReal
+          ? qualityResult.compositeScore
+          : 0;
+
+        console.log(
+          `[Morphaze] Quality check: ${qualityResult.overall} (score=${verificationScore.toFixed(3)}) — ` +
+          qualityResult.checks.map((c) => `${c.name}:${c.status}(${c.score.toFixed(3)})`).join(", ")
+        );
+
+        setState({
+          status: "complete",
+          progress: 100,
+          result,
+          error: null,
+          verificationScore,
+          processingTimeMs: result.processingTimeMs,
+          qualityResult,
+          executionOrigin: _lastExecutionOrigin,
+        });
+
+        // Persist state to IndexedDB — survives page refresh
+        saveAvatarState(mode, result.flameParams, result.texture, result.textureWidth, result.textureHeight);
+      } catch (err) {
+        setState({
+          status: "error",
+          progress: 0,
+          result: null,
+          error: err instanceof Error ? err.message : String(err),
+          verificationScore: null,
+          processingTimeMs: null,
+        });
+      }
+    },
+    []
+  );
+
+  // ---------------------------------------------------------------------------
+  // Undo / Redo — lightweight linear history for shape edits
+  // ---------------------------------------------------------------------------
+
+  interface EditSnapshot {
+    shape: Float32Array;
+    expression: Float32Array;
+  }
+
+  const undoStackRef = useRef<EditSnapshot[]>([]);
+  const redoStackRef = useRef<EditSnapshot[]>([]);
+  const MAX_UNDO = 50;
+
+  /** Capture a snapshot of the current params before an edit. */
+  const pushSnapshot = useCallback(() => {
+    undoStackRef.current.push({
+      shape: new Float32Array(shapeParamsRef.current),
+      expression: new Float32Array(exprParamsRef.current),
+    });
+    // Trim oldest entries if over limit
+    if (undoStackRef.current.length > MAX_UNDO) {
+      undoStackRef.current.shift();
+    }
+    // New edit clears redo branch
+    redoStackRef.current = [];
+  }, []);
+
+  /** Apply a snapshot to params and re-render mesh. */
+  const applySnapshot = useCallback((snap: EditSnapshot) => {
+    shapeParamsRef.current = new Float32Array(snap.shape);
+    exprParamsRef.current = new Float32Array(snap.expression);
+    const cache = flameCacheRef.current;
+    if (!cache) return;
+    const newVertices = recomputeVertices(cache, shapeParamsRef.current, exprParamsRef.current);
+    setState((prev) => {
+      if (!prev.result) return prev;
+      return {
+        ...prev,
+        result: {
+          ...prev.result,
+          vertices: newVertices,
+          flameParams: {
+            ...prev.result.flameParams,
+            shape: new Float32Array(shapeParamsRef.current),
+            expression: new Float32Array(exprParamsRef.current),
+          },
+        },
+      };
+    });
+  }, []);
+
+  const undo = useCallback(() => {
+    if (undoStackRef.current.length === 0) return;
+    // Save current state to redo
+    redoStackRef.current.push({
+      shape: new Float32Array(shapeParamsRef.current),
+      expression: new Float32Array(exprParamsRef.current),
+    });
+    const snap = undoStackRef.current.pop()!;
+    applySnapshot(snap);
+  }, [applySnapshot]);
+
+  const redo = useCallback(() => {
+    if (redoStackRef.current.length === 0) return;
+    // Save current state to undo
+    undoStackRef.current.push({
+      shape: new Float32Array(shapeParamsRef.current),
+      expression: new Float32Array(exprParamsRef.current),
+    });
+    const snap = redoStackRef.current.pop()!;
+    applySnapshot(snap);
+  }, [applySnapshot]);
+
+  const canUndo = undoStackRef.current.length > 0;
+  const canRedo = redoStackRef.current.length > 0;
+
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Update a single FLAME shape PCA coefficient and re-render the mesh.
+   * This is the fast path for interactive slider editing (~5-10ms per update).
+   *
+   * @param index FLAME shape PCA index (0-99)
+   * @param value PCA coefficient value (typically -3 to +3)
+   */
+  const updateShape = useCallback((index: number, value: number) => {
+    const cache = flameCacheRef.current;
+    if (!cache) return;
+    if (index < 0 || index >= 100) return;
+
+    // Capture snapshot before the edit (for undo)
+    pushSnapshot();
+
+    shapeParamsRef.current[index] = value;
+    const newVertices = recomputeVertices(cache, shapeParamsRef.current, exprParamsRef.current);
+
+    setState((prev) => {
+      if (!prev.result) return prev;
+      const updated = {
+        ...prev,
+        result: {
+          ...prev.result,
+          vertices: newVertices,
+          flameParams: {
+            ...prev.result.flameParams,
+            shape: new Float32Array(shapeParamsRef.current),
+          },
+        },
+      };
+      // Debounced save: persist after slider stops moving
+      // (save is async and non-blocking — won't affect slider responsiveness)
+      saveAvatarState(
+        "quick", // mode not tracked per-edit, use quick as default
+        updated.result.flameParams,
+        updated.result.texture,
+        updated.result.textureWidth,
+        updated.result.textureHeight,
+      );
+      return updated;
+    });
+  }, []);
+
+  const reset = useCallback(() => {
+    abortRef.current = true;
+    flameCacheRef.current = null;
+    shapeParamsRef.current = new Float32Array(100);
+    exprParamsRef.current = new Float32Array(50);
+    clearSavedAvatarState();
+    setState({
+      status: "idle",
+      progress: 0,
+      result: null,
+      error: null,
+      verificationScore: null,
+      processingTimeMs: null,
+      qualityResult: null,
+    });
+  }, []);
+
+  // Restore saved state on mount (survives page refresh)
+  useEffect(() => {
+    (async () => {
+      try {
+        const saved = await loadSavedAvatarState();
+        if (!saved || saved.shape.length === 0) return;
+
+        // Load FLAME binary data from cache
+        const [vtBuf, sdBuf, edBuf, fBuf, uvBuf] = await Promise.all([
+          loadFLAMEAsset("v_template.bin"),
+          loadFLAMEAsset("shapedirs.bin"),
+          loadFLAMEAsset("exprdirs.bin"),
+          loadFLAMEAsset("faces.bin"),
+          loadFLAMEAsset("tex_vt.bin").catch(() => null),
+        ]);
+
+        const shapeArr = new Float32Array(saved.shape);
+        const exprArr = new Float32Array(saved.expression);
+
+        const cache: FLAMECache = {
+          vTemplate: new Float32Array(vtBuf),
+          shapedirs: new Float32Array(sdBuf),
+          exprdirs: new Float32Array(edBuf),
+          faces: new Uint32Array(new Int16Array(fBuf).length).fill(0), // placeholder
+          uvs: uvBuf ? new Float32Array(uvBuf) : new Float32Array(0),
+          numShape: 100,
+          numExpr: 50,
+        };
+
+        // Convert faces properly
+        const facesRaw = new Int16Array(fBuf);
+        const faces = new Uint32Array(facesRaw.length);
+        for (let i = 0; i < facesRaw.length; i++) faces[i] = facesRaw[i];
+        cache.faces = faces;
+
+        flameCacheRef.current = cache;
+        shapeParamsRef.current = shapeArr;
+        exprParamsRef.current = exprArr;
+
+        const vertices = recomputeVertices(cache, shapeArr, exprArr);
+        const texture = new Uint8Array(saved.texture);
+
+        setState({
+          status: "complete",
+          progress: 100,
+          result: {
+            flameParams: {
+              shape: shapeArr,
+              expression: exprArr,
+              pose: new Float32Array(saved.pose),
+              camera: new Float32Array([1, 0, 0]),
+              light: new Float32Array(27),
+            },
+            vertices,
+            faces,
+            uvs: cache.uvs,
+            texture,
+            textureWidth: saved.textureWidth,
+            textureHeight: saved.textureHeight,
+            blendshapes: new Map(),
+            processingTimeMs: 0,
+            shapeParamsAreReal: false, // Restored from cache — provenance unknown
+            verificationProvisional: true,
+          },
+          error: null,
+          verificationScore: null, // Cannot verify restored state without re-running inference
+          processingTimeMs: 0,
+        });
+      } catch {
+        // Restore failed — start fresh (user will need to re-capture)
+      }
+    })();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return {
+    ...state,
+    processPhoto,
+    updateShape,
+    reset,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+  };
+}

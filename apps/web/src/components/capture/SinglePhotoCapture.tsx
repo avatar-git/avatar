@@ -95,18 +95,21 @@ export default function SinglePhotoCapture({ onCapture }: Props) {
                 setDetectionResult(result);
               } else {
                 setFaceDetected(false);
-                setDetectionError("No face detected. Please use a clear photo with your face visible.");
+                // TODO: i18n — t("capture.noFaceDetected")
+                setDetectionError(t("capture.noFaceDetected") || "No face detected. Please use a clear photo with your face visible.");
                 setDetectionResult(null);
               }
             } catch (err) {
               console.warn("[Morphaze] Face detection failed:", err);
               setFaceDetected(false);
-              setDetectionError("Face detection encountered an error. Please try another photo.");
+              // TODO: i18n — t("capture.detectionError")
+              setDetectionError(t("capture.detectionError") || "Face detection encountered an error. Please try another photo.");
             }
           } else {
             // Detector not available — do not claim detection succeeded
             setFaceDetected(false);
-            setDetectionError("Face detector is not ready. Please wait and try again.");
+            // TODO: i18n — t("capture.detectorNotReady")
+            setDetectionError(t("capture.detectorNotReady") || "Face detector is not ready. Please wait and try again.");
           }
         };
         img.src = e.target?.result as string;
@@ -233,6 +236,7 @@ export default function SinglePhotoCapture({ onCapture }: Props) {
             {/* Loading indicator while detector initializes */}
             {!faceDetected && !detectionError && !detectorReady && (
               <div className="absolute top-3 end-3 px-3 py-1 rounded-full bg-slate-500/20 border border-slate-500/50 text-slate-400 text-xs font-medium">
+                {/* TODO: i18n — t("capture.initializingDetection") */}
                 Initializing face detection...
               </div>
             )}
@@ -273,6 +277,7 @@ export default function SinglePhotoCapture({ onCapture }: Props) {
                        bg-white/5 hover:bg-white/10 border border-white/10
                        transition-all duration-200"
           >
+            {/* TODO: i18n — t("capture.retake") */}
             Retake
           </button>
           <button
@@ -283,6 +288,7 @@ export default function SinglePhotoCapture({ onCapture }: Props) {
                        disabled:cursor-not-allowed transition-all duration-200
                        shadow-lg shadow-indigo-500/25"
           >
+            {/* TODO: i18n — t("capture.createAvatar") */}
             Create Avatar →
           </button>
         </motion.div>

@@ -1,0 +1,157 @@
+name: Browser-First Boundary Guard
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/**'
+      - 'apps/**'
+      - 'configs/**'
+      - 'tests/**'
+      - 'scripts/check-browser-boundary.sh'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/**'
+      - 'apps/**'
+      - 'configs/**'
+      - 'tests/**'
+      - 'scripts/check-browser-boundary.sh'
+  workflow_dispatch:
+
+jobs:
+  boundary-check:
+    name: Browser/Server Import Boundary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check browser-first import boundaries
+        run: ./scripts/check-browser-boundary.sh
+
+  config-validation:
+    name: Browser-First Config Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate browser_native tier is default and server-free
+        run: |
+          node -e "
+            const tiers = require('./configs/platform/output_tiers.json');
+            const modes = require('./configs/system/deployment_modes.json');
+
+            // browser_native must not require server GPU or Unreal
+            const bn = tiers.tiers.browser_native;
+            if (!bn) { console.error('FAIL: browser_native tier missing'); process.exit(1); }
+            if (bn.requiresServerGPU) { console.error('FAIL: browser_native requires server GPU'); process.exit(1); }
+            if (bn.requiresUnreal) { console.error('FAIL: browser_native requires Unreal'); process.exit(1); }
+            if (bn.runtimeOrigin !== 'browser') { console.error('FAIL: browser_native runtimeOrigin != browser'); process.exit(1); }
+
+            // production_backend must default to browser_native, Unreal off
+            const prod = modes.modes.production_backend;
+            if (!prod) { console.error('FAIL: production_backend mode missing'); process.exit(1); }
+            if (prod.unreal_worker) { console.error('FAIL: production_backend has unreal_worker=true'); process.exit(1); }
+            if (prod.default_tier !== 'browser_native') { console.error('FAIL: production_backend default_tier != browser_native'); process.exit(1); }
+
+            console.log('PASS: Browser-first configuration validated');
+          "
+
+      - name: Validate runtime guards exist in browser ML package
+        run: |
+          grep -q 'assertBrowserSafe' packages/ml-browser/src/index.ts || \
+            { echo "FAIL: assertBrowserSafe guard missing from ml-browser"; exit 1; }
+          grep -q 'assertCommercialSafe' packages/ml-browser/src/index.ts || \
+            { echo "FAIL: assertCommercialSafe guard missing from ml-browser"; exit 1; }
+          grep -q 'FORBIDDEN_IN_BROWSER' packages/ml-browser/src/index.ts || \
+            { echo "FAIL: FORBIDDEN_IN_BROWSER set missing from ml-browser"; exit 1; }
+          echo "PASS: Runtime guards verified"
+
+  typecheck:
+    name: TypeScript Type Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install pnpm
+        run: corepack enable && corepack prepare pnpm@9.15.0 --activate
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run typecheck
+        run: pnpm typecheck
+
+  # lint:
+  #   Placeholder — lint job pending eslint config.
+  #   Uncomment and replace the echo step with `pnpm lint` once ESLint is configured.
+  lint:
+    name: Lint (pending config)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lint placeholder
+        run: echo "lint job pending eslint config"
+
+  smoke-tests:
+    name: Browser-First Smoke Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run ALL smoke tests
+        run: npx vitest run tests/smoke/ --reporter=verbose
+
+  bundle-check:
+    name: Client Bundle Purity
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify onnxruntime-node not in client bundle
+        run: |
+          echo "Checking that onnxruntime-node is not referenced in browser packages..."
+
+          # Static check: no browser package.json should depend on onnxruntime-node
+          FOUND=0
+          for pkg in packages/*/package.json; do
+            # Skip known server packages
+            if grep -q '"onnxruntime-node"' "$pkg" 2>/dev/null; then
+              PKG_NAME=$(basename "$(dirname "$pkg")")
+              if [ "$PKG_NAME" = "server" ] || [ "$PKG_NAME" = "ml-server" ]; then
+                echo "  [OK] $pkg — server package, onnxruntime-node expected"
+              else
+                echo "  FAIL: $pkg has onnxruntime-node but is not a server package"
+                FOUND=1
+              fi
+            fi
+          done
+
+          # Check apps/web specifically
+          if grep -q '"onnxruntime-node"' apps/web/package.json 2>/dev/null; then
+            echo "  FAIL: apps/web/package.json has onnxruntime-node"
+            FOUND=1
+          else
+            echo "  [OK] apps/web/package.json — no onnxruntime-node"
+          fi
+
+          if [ "$FOUND" -eq 1 ]; then
+            echo "FAIL: onnxruntime-node found in non-server packages"
+            exit 1
+          fi
+          echo "PASS: Client bundle purity verified"

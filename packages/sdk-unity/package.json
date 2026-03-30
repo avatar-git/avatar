@@ -1,0 +1,28 @@
+{
+  "name": "com.morphaze.avatar-sdk",
+  "version": "0.1.0",
+  "displayName": "Morphaze Avatar SDK",
+  "description": "Photo-to-3D avatar creation SDK. Embed the avatar editor in Unity via WebView, receive GLB models with MetaHuman-compatible rigs.",
+  "unity": "2021.3",
+  "dependencies": {
+    "com.unity.cloud.gltfast": "0.0.1-security",
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
+  },
+  "keywords": ["avatar", "3d", "face", "metahuman", "glb", "gltf"],
+  "author": {
+    "name": "Morphaze",
+    "url": "https://morphaze.com"
+  },
+  "samples": [
+    {
+      "displayName": "WebGL Example",
+      "description": "WebGL iframe integration sample scene",
+      "path": "Samples~/WebGL"
+    },
+    {
+      "displayName": "Mobile Example",
+      "description": "Mobile WebView integration sample scene",
+      "path": "Samples~/Mobile"
+    }
+  ]
+}

@@ -1,8 +1,53 @@
+# Dependencies
 node_modules/
+.pnpm-store/
+
+# Build outputs
 dist/
+.next/
+.turbo/
+out/
+
+# Environment
 .env
+.env.*
 .env.local
-*.log
+.env.r2
+.env.production
+.env*.local
+.env.*.local
+*.env
+
+# ML models (hosted on R2, not in git)
+models/*.onnx
+models/flame/*.bin
+models/mapping.json
+
+# Vendor repos (cloned separately, not committed)
+vendor/
+
+# MetaHuman templates (too large for git, hosted on R2)
+metahuman-templates/
+*.glb
+!packages/**/*.ts
+
+# IDE
+.vscode/
+.idea/
+
+# OS
 .DS_Store
+*.log
+Thumbs.db
+
+# Vite
 .vite/
+
+# Storybook
 storybook-static/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.vercel

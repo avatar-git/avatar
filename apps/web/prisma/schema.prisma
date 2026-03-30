@@ -1,0 +1,1116 @@
+// =============================================================================
+// AVATAR PIPELINE — DATABASE SCHEMA
+// =============================================================================
+//
+// Supabase Postgres via Prisma ORM
+// Designed to support:
+//   - Multi-tier avatar creation (Quick/Standard/Ultra)
+//   - MetaHuman template system (one-time, reused by all users)
+//   - Tiered identity verification (75%→85%→98.5%→99.9%)
+//   - SDK consumers (third-party developers)
+//   - GLB/VRM export jobs
+//   - FLAME parameter persistence
+//   - Asset catalog (garments, hair, shoes)
+//   - Speech animation sessions
+//   - Gaussian Splatting data
+//
+// Deploy: npx prisma migrate dev
+// Generate: npx prisma generate
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// =============================================================================
+// USER & AUTH
+// =============================================================================
+
+model User {
+  id            String    @id @default(cuid())
+  email         String?   @unique
+  name          String?
+  avatarUrl     String?   // Profile picture (not 3D avatar)
+
+  // Supabase Auth integration
+  supabaseId    String?   @unique // maps to auth.users.id
+
+  // SDK developer credentials (legacy — use Organization + Project for new integrations)
+  isDeveloper   Boolean   @default(false)
+  apiKey        String?   @unique // For SDK consumers (legacy, prefer Project.accessToken)
+  projectName   String?   // e.g., "my-game"
+  projectDomain String?   // e.g., "my-game.avatar.dev"
+
+  // Plan (legacy enum — new system uses Organization.planId → BillingPlan)
+  plan          Plan      @default(FREE)
+
+  // Organization membership (new multi-tenant model)
+  orgId         String?
+  orgRole       String?   // "owner", "admin", "member"
+
+  // Relations
+  avatars       Avatar[]
+  exportJobs    AvatarExportJob[]
+  sessions      AvatarSession[]
+  memberships   Membership[] // Multi-org membership (new — replaces legacy orgId/orgRole)
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([supabaseId])
+  @@index([apiKey])
+}
+
+enum Plan {
+  FREE      // Watermark on exports, basic features
+  PRO       // No watermark, API access, custom assets
+  ENTERPRISE // Dedicated support, custom MetaHuman templates
+}
+
+// =============================================================================
+// AVATAR — Core Entity
+// =============================================================================
+
+model Avatar {
+  id                String    @id @default(cuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Multi-tenant isolation (required for org-level billing + admin queries)
+  orgId             String    // Organization that owns this avatar
+  org               Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  projectId         String?   // Project within the org
+
+  // Display
+  name              String    @default("My Avatar")
+  thumbnailUrl      String?   // R2 URL to preview image
+
+  // Quality tier used during creation
+  creationTier      AvatarTier @default(QUICK)
+
+  // Input mode used
+  inputMode         InputMode  @default(SINGLE_PHOTO)
+
+  // Runtime origin — tracks where this avatar was generated
+  runtimeOrigin     RuntimeOrigin @default(BROWSER)
+
+  // Identity verification
+  verificationScore Float?    // Final cosine similarity (0.0 - 1.0)
+  verificationTier  AvatarTier? // Tier that achieved the score
+  verificationLoops Int?      // Total loops across all tiers
+
+  // FLAME Parameters (the core face data)
+  // Stored as JSON arrays of floats for flexibility
+  flameShapeParams    Json?   // Float32[100] — identity shape PCA coefficients
+  flameExprParams     Json?   // Float32[50] — expression PCA coefficients
+  flamePoseParams     Json?   // Float32[6] — global_rot(3) + jaw(3)
+  flameCameraParams   Json?   // Float32[3] — scale, tx, ty
+  flameLightParams    Json?   // Float32[27] — 9×3 SH lighting
+
+  // Detail enhancement (DECA detail decoder output)
+  flameDetailCode     Json?   // Float32[128] — detail latent
+
+  // Identity embeddings (for verification + consistency)
+  identityEmbedding   Json?   // Float32[512] — ArcFace embedding
+  restyleLatent       Json?   // Float32[9216] — W+ latent (18×512)
+
+  // MetaHuman template used
+  metahumanTemplateId String?
+  metahumanTemplate   MetaHumanTemplate? @relation(fields: [metahumanTemplateId], references: [id])
+
+  // Customization state (hair, clothes, body, colors)
+  customization       Json?   // See AvatarCustomization type below
+
+  // Generated asset URLs (hosted on R2)
+  glbUrl              String? // Main GLB export URL
+  vrmUrl              String? // VRM export URL (for VTubing)
+  textureUrl          String? // Baked face texture URL
+  gaussianSplatUrl    String? // Gaussian splat data URL
+
+  // Status
+  status              AvatarStatus @default(CREATING)
+
+  // Version tracking (for iterative improvements)
+  version             Int     @default(1)
+
+  // Relations
+  exportJobs          AvatarExportJob[]
+  frames              CaptureFrame[]
+  reconstructionJobs  ReconstructionJob[]
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  // Relations — animation, personality, version history
+  animations        AnimationClip[]
+  personalities     PersonalityProfile[]
+  versions          AvatarVersion[]
+
+  @@index([userId])
+  @@index([orgId])
+  @@index([status])
+  @@index([metahumanTemplateId])
+  @@index([userId, status])
+}
+
+enum AvatarTier {
+  QUICK     // 1 photo, ≥75% target, 3 max loops
+  STANDARD  // 3 photos, ≥85% target, 4 max loops
+  ULTRA     // 24 frames, ≥98.5% target, 5 max loops
+  SERVER    // ReStyle enhanced, ≥99.9% target, 3 max loops
+}
+
+enum InputMode {
+  SINGLE_PHOTO    // 1 uploaded photo
+  THREE_PHOTOS    // 3 photos (front, left, right)
+  MULTI_FRAME     // 24 frames from guided 360° capture
+  WEBCAM_LIVE     // Real-time SPARK tracking
+}
+
+enum AvatarStatus {
+  CREATING            // Initial creation in progress
+  BROWSER_COMPLETE    // Generated in-browser, ready for local use/export
+  VERIFYING           // Identity verification loop running
+  READY               // Server-enhanced, fully created
+  ENHANCING           // Upgrading tier (e.g., Quick → Ultra)
+  EXPORTING           // Export job in progress
+  FAILED              // Creation failed
+}
+
+enum RuntimeOrigin {
+  BROWSER           // Generated entirely in-browser (no server GPU)
+  SERVER            // Server-enhanced with MICA/DECA ResNet50
+  UNREAL            // MetaHuman-conformed via Unreal worker
+}
+
+// =============================================================================
+// CAPTURE FRAMES — Multi-Frame Input Data
+// =============================================================================
+
+model CaptureFrame {
+  id          String  @id @default(cuid())
+  avatarId    String
+  avatar      Avatar  @relation(fields: [avatarId], references: [id], onDelete: Cascade)
+
+  frameIndex  Int     // 0-23 for 24-frame capture
+
+  // Camera pose estimated from MediaPipe landmarks
+  cameraIntrinsics  Json?  // Float32[9] — 3×3 intrinsic matrix
+  cameraExtrinsics  Json?  // Float32[12] — 3×4 [R|t] matrix
+  headPose          Json?  // Float32[3] — yaw, pitch, roll (degrees)
+
+  // MediaPipe landmarks for this frame
+  landmarks468      Json?  // Float32[468×3] — 3D landmarks
+
+  // Quality metrics
+  faceDetected      Boolean @default(false)
+  blurScore         Float?  // 0-1, higher = sharper
+  occlusionScore    Float?  // 0-1, higher = less occluded
+
+  // URL to the original frame image (R2)
+  imageUrl          String?
+
+  createdAt         DateTime @default(now())
+
+  @@unique([avatarId, frameIndex])
+  @@index([avatarId])
+}
+
+// =============================================================================
+// METAHUMAN TEMPLATES — One-Time Developer Assets
+// =============================================================================
+
+model MetaHumanTemplate {
+  id              String    @id @default(cuid())
+
+  // Identity description
+  name            String    // e.g., "Young Female Asian"
+  gender          Gender
+  ageRange        String    // e.g., "20-30", "40-50"
+  ethnicity       String?   // Broad category for template matching
+
+  // Asset URLs (all on R2)
+  glbUrl          String    // Full MetaHuman GLB (50-100MB)
+  thumbnailUrl    String?   // Preview image
+
+  // Rig specifications
+  jointCount      Int       @default(713)
+  blendshapeCount Int       @default(669)
+  lodLevels       Int       @default(8)
+  textureRes      Int       @default(8192) // 8K
+
+  // FLAME→MetaHuman mapping data URL
+  mappingUrl      String?   // mapping.json on R2 (~500KB)
+
+  // Shape-space centroid (for nearest-neighbor template selection)
+  // When user's FLAME shape params are predicted, we find the template
+  // whose centroid is closest in shape-space
+  shapeCentroid   Json?     // Float32[100] — average FLAME shape for this template
+
+  // Groom variants available for this template
+  groomVariants   Json?     // Array of { id, name, type, glbUrl }
+
+  // Clothing slots available
+  clothingSlots   Json?     // Array of { slot, defaultAssetId }
+
+  // DNA metadata (from UE5 export)
+  dnaVersion      String?   // e.g., "5.7.4"
+
+  // Relations
+  avatars         Avatar[]
+
+  // Status
+  isActive        Boolean   @default(true)
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  NEUTRAL
+}
+
+// =============================================================================
+// AVATAR EXPORT JOBS
+// =============================================================================
+
+model AvatarExportJob {
+  id              String    @id @default(cuid())
+  avatarId        String
+  avatar          Avatar    @relation(fields: [avatarId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Multi-tenant isolation
+  orgId           String
+  projectId       String?
+
+  // Export configuration
+  targetPlatform  ExportPlatform
+  format          ExportFormat
+
+  // Quality settings
+  maxTextureRes   Int       @default(2048) // 512, 1024, 2048, 4096
+  includeDraco    Boolean   @default(true)
+  includeAnimation Boolean  @default(true) // Include idle animation
+  includeMorphs   Boolean   @default(true) // Include blendshapes
+
+  // Output
+  outputUrl       String?   // R2 URL to exported file
+  fileSizeBytes   BigInt?   // Output file size
+
+  // Status
+  status          ExportStatus @default(PENDING)
+  errorMessage    String?
+
+  // Timing
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([avatarId])
+  @@index([userId])
+  @@index([status])
+}
+
+enum ExportPlatform {
+  WEB         // Three.js / browser
+  UNITY       // GLTFast loader
+  UNREAL      // Native GLB import
+  BLENDER     // Bone direction = "Blender"
+  VRM         // VTubing (VSeeFace, etc.)
+  GENERIC     // Standard GLB
+}
+
+enum ExportFormat {
+  GLB         // Binary glTF
+  VRM         // VRM 1.0
+  FBX         // For legacy engines (lossy)
+}
+
+enum ExportStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+  EXPIRED     // Download link expired
+}
+
+// =============================================================================
+// AVATAR SESSIONS — For SDK Consumers
+// =============================================================================
+
+model AvatarSession {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Multi-tenant isolation
+  orgId         String
+  projectId     String?
+
+  // Session type (matching Avaturn's pattern)
+  type          SessionType @default(CREATE_OR_EDIT)
+
+  // If editing existing avatar
+  avatarId      String?
+
+  // Session URL token (short-lived)
+  token         String    @unique @default(cuid())
+
+  // SDK configuration
+  config        Json?     // { disableUi, defaultAssets, theme, locale }
+
+  // Expiry
+  expiresAt     DateTime
+
+  createdAt     DateTime  @default(now())
+
+  @@index([token])
+  @@index([userId])
+}
+
+enum SessionType {
+  CREATE            // New avatar only
+  EDIT_EXISTING     // Edit specific avatar
+  CREATE_OR_EDIT    // Dashboard — create or edit
+}
+
+// =============================================================================
+// ASSET CATALOG — Garments, Hair, Accessories
+// =============================================================================
+
+model Asset {
+  id            String    @id @default(cuid())
+
+  // Identification
+  alias         String    // Human-readable name, e.g., "M_brown_leather"
+  type          AssetType
+  gender        Gender?   // null = unisex
+
+  // URLs (R2)
+  glbUrl        String    // 3D model
+  previewUrl    String?   // Thumbnail image
+  previewWebpUrl String?  // WebP thumbnail
+
+  // Settings (matching Avaturn's asset settings schema)
+  settings      Json?     // { haircap, materialPreset, useGlossShader, withShoes, etc. }
+
+  // Age filtering
+  ageGroups     String[]  // ["adult", "13-16", "7-12", "3-6"]
+
+  // Sort order
+  rank          Int       @default(0)
+
+  // Visibility
+  isActive      Boolean   @default(true)
+  isDefault     Boolean   @default(false) // Pre-equipped on new avatars
+
+  // Size (for loading budget)
+  fileSizeBytes BigInt?
+  triangleCount Int?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([type])
+  @@index([gender])
+  @@index([isActive])
+}
+
+enum AssetType {
+  LOOK        // Full outfit (clothing)
+  HEAD        // Hair / hats
+  EYES        // Glasses / eyewear
+  SHOES       // Footwear
+  ANIMATION   // Idle / pose animations
+  FACE_ANIMATION // Expression animations
+}
+
+// =============================================================================
+// ORGANIZATION — Multi-Tenant Platform
+// =============================================================================
+
+model Organization {
+  id            String    @id @default(cuid())
+  name          String
+  slug          String    @unique // URL-safe identifier
+
+  // Plan (admin-configurable, references BillingPlan.id)
+  planId        String    @default("free")
+  plan          BillingPlan? @relation(fields: [planId], references: [id])
+
+  // Per-tenant overrides (nullable = use plan defaults)
+  monthlyAvatarOverride   Int?    // Override plan's monthlyAvatars
+  assetRetentionOverride  Int?    // Override plan's assetRetentionDays
+  concurrentJobsOverride  Int?    // Override plan's concurrentJobs
+
+  // Webhook signing secret (unique per org)
+  webhookSecret String?
+
+  // Stripe integration
+  stripeCustomerId     String?  @unique
+  stripeSubscriptionId String?
+
+  // Analytics consent
+  analyticsConsent     Boolean  @default(false)
+  geoTrackingConsent   Boolean  @default(false)
+
+  // Relations
+  avatars       Avatar[]
+  reconstructionJobs ReconstructionJob[]
+  projects      Project[]
+  webhookEndpoints WebhookEndpoint[]
+  billingEvents BillingEvent[]
+  apiKeys       ApiKey[]
+  monthlyQuotas MonthlyQuota[]
+  memberships   Membership[]
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([planId])
+}
+
+/// Multi-org membership — a User can belong to multiple Organizations.
+/// Replaces the legacy User.orgId/orgRole inline fields.
+model Membership {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  role      String   @default("member") // "owner", "admin", "member", "viewer"
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, orgId]) // A user can only have one role per org
+  @@index([orgId])
+  @@index([userId])
+}
+
+model Project {
+  id            String    @id @default(cuid())
+  orgId         String
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  name          String
+  domain        String?   @unique  // e.g., "my-game.avatar.dev"
+
+  // API access token (unique per project)
+  accessToken   String    @unique @default(cuid())
+
+  // Project-level config
+  defaultOutputTier String @default("standard")
+  enabledFormats    String[] @default(["glb"])
+  brandingConfig    Json?   // { accentColor, logo, overlay, language, ... }
+
+  // Relations
+  apiKeys       ApiKey[]
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([orgId])
+  @@index([accessToken])
+}
+
+// =============================================================================
+// BILLING — Admin-Configurable Plans + Append-Only Usage Events
+// =============================================================================
+
+model BillingPlan {
+  id                  String    @id // e.g., "free", "pro", "enterprise" or custom
+  displayName         String
+  isActive            Boolean   @default(true)
+
+  // Quotas (all admin-configurable)
+  monthlyPriceCents   Int       @default(0)       // $0 = free
+  monthlyAvatars      Int       @default(50)      // -1 = unlimited
+  overagePerAvatarCents Int     @default(0)       // $0.00 = no overage
+  overageAllowed      Boolean   @default(false)
+  concurrentJobs      Int       @default(2)
+  assetRetentionDays  Int       @default(7)
+  maxConcurrentSessions Int     @default(5)
+
+  // Entitlements (admin-configurable feature gates)
+  entitlements        Json      @default("{}")     // Record<string, boolean>
+
+  // Relations
+  organizations       Organization[]
+
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
+
+model BillingEvent {
+  id            String    @id @default(cuid())
+  orgId         String
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  // Event classification
+  eventType     String    // "avatar.created" (billable) or operational event type
+  billable      Boolean   @default(false) // Only avatar.created is true
+
+  // Context
+  projectId     String?
+  userId        String?   // End-user (developer's user)
+  sessionId     String?
+  jobId         String?
+  tier          String?   // Output tier
+
+  // Metadata
+  metadata      Json?     // { inputImages, outputSizeMB, durationMs, ... }
+
+  // Append-only: no updatedAt, no soft delete
+  createdAt     DateTime  @default(now())
+
+  @@index([orgId, createdAt])
+  @@index([orgId, eventType, createdAt])
+  @@index([billable, createdAt])
+}
+
+// =============================================================================
+// WEBHOOK — Events + Delivery Tracking
+// =============================================================================
+
+model WebhookEndpoint {
+  id          String    @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  url         String    // HTTPS endpoint
+  secret      String    // Signing secret for HMAC-SHA256 verification
+  events      String[]  // ["job.complete", "asset.delivered", "job.failed", ...]
+  isActive    Boolean   @default(true)
+
+  // Relations
+  deliveries  WebhookDelivery[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([orgId])
+}
+
+model WebhookDelivery {
+  id              String    @id @default(cuid())
+  endpointId      String
+  endpoint        WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  // Event data
+  eventType       String    // e.g., "job.complete"
+  eventId         String    // Unique event ID for idempotency
+  payload         Json      // Full webhook payload
+
+  // Delivery status
+  status          WebhookDeliveryStatus @default(PENDING)
+  attemptCount    Int       @default(0)
+  lastAttemptAt   DateTime?
+  lastHttpStatus  Int?
+  lastError       String?
+
+  // Timing
+  nextRetryAt     DateTime?
+  deliveredAt     DateTime?
+
+  createdAt       DateTime  @default(now())
+
+  @@index([endpointId, status])
+  @@index([status, nextRetryAt])
+  @@index([eventId])
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  DELIVERED
+  RETRYING
+  FAILED      // All retries exhausted
+  DEAD_LETTER // In dead-letter queue for manual replay
+}
+
+// =============================================================================
+// RECONSTRUCTION JOBS — Server-Side Identity Pipeline
+// =============================================================================
+
+model ReconstructionJob {
+  id              String    @id @default(cuid())
+  avatarId        String
+  avatar          Avatar    @relation(fields: [avatarId], references: [id], onDelete: Cascade)
+  orgId           String
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  projectId       String?
+
+  // Pipeline config
+  outputTier      String    @default("standard") // preview, standard, metahuman_ready, etc.
+  pipelineConfig  Json?     // { coreModels, preprocessing, refinement, output }
+
+  // Status (matches AI_REVIEW_STATE_MACHINE states)
+  status          ReconstructionStatus @default(QUEUED)
+  progress        Int       @default(0) // 0-100
+
+  // Pipeline steps
+  steps           Json?     // Array of { name, model, status, durationMs }
+
+  // Mistral QA fields
+  qaPreConformStatus    String?   // PASSED, FAILED, REJECTED
+  qaPreConformReasonCode String?
+  qaPreConformSummary   String?
+  qaPostConformStatus   String?   // CONFIRMED, DRIFT_HIGH, MANUAL_REVIEW
+  qaPostConformReasonCode String?
+  qaPostConformSummary  String?
+  likenessScore         Float?
+  landmarkDriftScore    Float?
+
+  // Result (identity package reference)
+  packageUrl      String?   // R2 URL to metahuman_package/{id}/
+  confidence      Float?    // Overall confidence 0-1
+
+  // Error handling
+  errorCode       String?   // From reason_codes.json
+  errorMessage    String?
+  retryCount      Int       @default(0)
+
+  // Relations
+  auditEntries    MistralAuditEntry[]
+
+  // Timing
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([avatarId])
+  @@index([orgId])
+  @@index([status])
+  @@index([orgId, status, createdAt])
+}
+
+enum ReconstructionStatus {
+  QUEUED
+  PREPROCESSING
+  RECONSTRUCTING
+  REFINING
+  PACKAGING
+  QA_PRECHECK_RUNNING
+  QA_PRECHECK_PASSED
+  QA_PRECHECK_FAILED
+  CONFORM_SUBMITTED
+  CONFORM_IN_PROGRESS
+  CONFORM_COMPLETED
+  POST_CONFORM_REVIEW
+  LIKENESS_CONFIRMED
+  LIKENESS_DRIFT_HIGH
+  NEEDS_MANUAL_REVIEW
+  COMPLETE
+  FAILED
+  FAILED_RETRYABLE
+}
+
+// =============================================================================
+// MISTRAL AUDIT LOG — Every AI Decision Recorded
+// =============================================================================
+
+model MistralAuditEntry {
+  id              String    @id @default(cuid())
+  jobId           String
+  job             ReconstructionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  orgId           String
+
+  // State transition
+  previousState   String
+  newState        String
+
+  // Decision
+  decision        String    // approve, retry, reject, manual_review
+  reasonCodes     String[]
+  confidenceBand  String?   // high, medium, low
+  summary         String?   // Developer-facing explanation
+
+  // Mistral call details
+  mistralModel    String?   // e.g., "mistral-large-latest"
+  toolCalled      String?   // e.g., "approve_asset"
+  tokenUsage      Json?     // { prompt, completion }
+
+  // Input metrics (what Mistral saw)
+  inputMetrics    Json?     // Structured evidence bundle
+
+  // Append-only
+  createdAt       DateTime  @default(now())
+
+  @@index([jobId])
+  @@index([orgId, createdAt])
+}
+
+// =============================================================================
+// TYPE REFERENCE (not in DB — TypeScript types for Json fields)
+// =============================================================================
+//
+// AvatarCustomization (stored in Avatar.customization Json field):
+// {
+//   body: {
+//     type: "body_0" | "body_1" | "body_2" | "body_3" | "body_4",
+//     gender: "male" | "female" | "neutral",
+//     proportions: { head: number, chest: number, arms: number }, // -50 to 50
+//     skinToneCorrection: number, // -50 to 50
+//   },
+//   hair: {
+//     assetId: string,
+//     color: "#aabbcc",
+//   },
+//   clothing: {
+//     assetId: string,
+//     color?: "#aabbcc",
+//   },
+//   eyewear: {
+//     assetId: string,
+//     color?: "#aabbcc" | "transparent",
+//   },
+//   footwear: {
+//     assetId: string,
+//   },
+//   eyeColor: "brown" | "blue" | "green" | "amber" | "gray" | ...,
+// }
+//
+// MetaHumanTemplate.groomVariants:
+// [
+//   { id: "groom_1", name: "Short Hair", type: "hair", glbUrl: "...", haircap: "regular" },
+//   { id: "groom_2", name: "Long Hair", type: "hair", glbUrl: "...", haircap: "stripes" },
+//   { id: "groom_3", name: "Beard", type: "beard", glbUrl: "..." },
+// ]
+//
+// CaptureFrame.cameraIntrinsics (3×3 matrix):
+// [fx, 0, cx, 0, fy, cy, 0, 0, 1]
+//
+// CaptureFrame.cameraExtrinsics (3×4 [R|t] matrix):
+// [r00, r01, r02, tx, r10, r11, r12, ty, r20, r21, r22, tz]
+
+// =============================================================================
+// OBSERVABILITY, METERING & MARKETING INTELLIGENCE
+// =============================================================================
+
+model ApiKey {
+  id            String    @id @default(cuid())
+  orgId         String
+  projectId     String
+  keyHash       String    @unique  // SHA256 of the raw key (never store raw)
+  keyPrefix     String             // "ak_live_" or "ak_test_"
+  name          String             // Developer-friendly label
+  permissions   String[]           // ["reconstruct", "conform", "generate", "batch"]
+  rateLimitTier String    @default("standard")
+  lastUsedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  revokedAt     DateTime?
+  org           Organization @relation(fields: [orgId], references: [id])
+  project       Project      @relation(fields: [projectId], references: [id])
+  usageEvents   ApiUsageEvent[]
+
+  @@index([orgId])
+}
+
+// High-frequency append-only table — orgId/projectId are denormalized strings
+// (no FK) for write performance. Join via orgId for analytics queries.
+model ApiUsageEvent {
+  id              String    @id @default(cuid())
+  orgId           String    // Denormalized: no FK for write throughput
+  projectId       String    // Denormalized: no FK for write throughput
+  apiKeyId        String
+  eventType       String    // "api_call" | "avatar_created" | "conform_completed" | "export_downloaded"
+  endpoint        String    // "/v1/jobs/reconstruct"
+  method          String    // "POST"
+  statusCode      Int
+  durationMs      Int
+  requestSizeB    Int?
+  responseSizeB   Int?
+  captureMode     String?   // selfie_1 | selfie_3 | selfie_24 | chat_video
+  mode            String?   // quick | standard | ultra
+  tier            String?
+  sdkType         String?
+  sdkVersion      String?
+  correlationId   String?
+  jobId           String?   // Link to ReconstructionJob that generated this event
+  userId          String?   // End-user who triggered the action
+  geoCountry      String?   // ISO 3166-1 alpha-2 (denormalized for fast analytics)
+  errorCode       String?   // Error code if statusCode >= 400
+  isBillable      Boolean   @default(false)
+  tokensConsumed  Int       @default(1)
+  timestamp       DateTime  @default(now())
+  apiKey          ApiKey    @relation(fields: [apiKeyId], references: [id])
+
+  @@index([orgId, timestamp])
+  @@index([projectId, timestamp])
+  @@index([eventType, timestamp])
+}
+
+model GeoEvent {
+  id            String    @id @default(cuid())
+  orgId         String
+  country       String    // ISO 3166-1 alpha-2
+  region        String?
+  city          String?
+  timezone      String?
+  company       String?   // Reverse DNS company detection
+  sdkType       String
+  deviceType    String?   // mobile | desktop | tablet
+  browserTier   String?   // A | B | C (from ml-browser tier detection)
+  eventType     String    // "sdk_init" | "avatar_created" | "api_call"
+  consentGiven  Boolean   @default(false)
+  timestamp     DateTime  @default(now())
+
+  @@index([country, timestamp])
+  @@index([orgId, country])
+}
+
+model RateLimitBucket {
+  id          String    @id  // "{orgId}:{endpoint_group}"
+  orgId       String
+  tokens      Float     // Current token count
+  maxTokens   Float     // Bucket capacity
+  refillRate  Float     // Tokens per second
+  lastRefill  DateTime
+  updatedAt   DateTime  @updatedAt
+
+  @@index([orgId])
+}
+
+model MonthlyQuota {
+  id              String    @id @default(cuid())
+  orgId           String
+  projectId       String?
+  periodStart     DateTime  // First day of billing month
+  periodEnd       DateTime
+  avatarsCreated  Int       @default(0)
+  avatarsLimit    Int       // From BillingPlan
+  overageCount    Int       @default(0)
+  overageRate     Float     @default(0)  // $ per avatar for overage
+  totalCostCents  Int       @default(0)
+  updatedAt       DateTime  @updatedAt
+  org             Organization @relation(fields: [orgId], references: [id])
+
+  @@unique([orgId, periodStart])
+  @@index([orgId, periodStart])
+}
+
+model AnalyticsConsent {
+  id          String    @id @default(cuid())
+  orgId       String
+  userId      String?   // End-user who gave consent (optional)
+  consentType String    // "analytics" | "marketing" | "geo_tracking"
+  granted     Boolean
+  ipAddress   String?   // Audit trail
+  userAgent   String?
+  grantedAt   DateTime  @default(now())
+  revokedAt   DateTime?
+
+  @@index([orgId, consentType])
+}
+
+// =============================================================================
+// ANIMATION — Mixamo + Live Link + Personality
+// =============================================================================
+
+model AnimationClip {
+  id          String    @id @default(cuid())
+  avatarId    String
+  avatar      Avatar    @relation(fields: [avatarId], references: [id], onDelete: Cascade)
+
+  name        String    // "idle_dance", "wave_greeting"
+  source      String    // "mixamo" | "live_link" | "procedural" | "custom"
+  sourceId    String?   // Mixamo clip ID or Live Link session ref
+
+  // Animation data
+  clipType    String    // "body" | "face" | "full"
+  duration    Float?    // Seconds
+  fps         Int       @default(60)
+  loopable    Boolean   @default(true)
+
+  // Storage
+  glbUrl      String?   // R2 URL to animation-only GLB
+  csvUrl      String?   // R2 URL to Live Link Face CSV
+
+  createdAt   DateTime  @default(now())
+
+  @@index([avatarId])
+  @@index([source])
+}
+
+model LiveLinkSession {
+  id          String    @id @default(cuid())
+  avatarId    String?   // Optional: link to avatar being driven
+
+  // Session metadata
+  deviceType  String    // "iphone_truedepth" | "webcam_mediapipe" | "arcore"
+  fps         Int       @default(60)
+  duration    Float?    // Seconds
+
+  // ARKit 52 data
+  csvUrl      String?   // R2 URL to full CSV capture
+  frameCount  Int       @default(0)
+
+  // Quality
+  avgConfidence Float?  // Average face detection confidence
+  dropFrames    Int     @default(0) // Frames where face was lost
+
+  createdAt   DateTime  @default(now())
+
+  @@index([avatarId])
+}
+
+model PersonalityProfile {
+  id          String    @id @default(cuid())
+  avatarId    String
+  avatar      Avatar    @relation(fields: [avatarId], references: [id], onDelete: Cascade)
+
+  // Profile identity
+  name        String    // "confident", "anxious", "cyberbrat", "custom"
+  isActive    Boolean   @default(true)
+
+  // Behavioral parameters (matching personality-engine.ts)
+  breathRate      Float   @default(0.25)   // Hz
+  shoulderBias    Float   @default(0)      // Radians
+  headTilt        Float   @default(0)      // Radians
+  blinkFrequency  Float   @default(1.0)    // Multiplier
+  gazeInfluence   Float   @default(0.8)    // 0-1
+  swayAmplitude   Float   @default(1.0)    // Multiplier
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([avatarId])
+}
+
+// =============================================================================
+// CONTENT CACHE — SHA256-addressed result cache
+// =============================================================================
+
+model CacheEntry {
+  id            String    @id @default(cuid())
+  contentHash   String    @unique  // SHA256 of sorted input image hashes
+  orgId         String?
+
+  // Cached result
+  jobId         String    // Original job that produced this result
+  outputTier    String
+  assets        Json      // Record<string, string> — asset URLs
+  quality       Json      // { confidence, shapeConsistency, textureCoverage }
+
+  // TTL
+  createdAt     DateTime  @default(now())
+  expiresAt     DateTime  // 30 days from creation
+
+  @@index([contentHash])
+  @@index([expiresAt])
+}
+
+// =============================================================================
+// PIPELINE JOBS — Blender + Deep Stack tracking
+// =============================================================================
+
+model BlenderJob {
+  id          String    @id @default(cuid())
+  orgId       String?
+  avatarId    String?
+
+  // Job config
+  jobType     String    // "retarget" | "conform" | "export_glb" | "glitch_render"
+  platform    String    @default("UNIVERSAL") // WEB_MOBILE | PC_DESKTOP | UNIVERSAL
+  params      Json?     // Input parameters (userId, animId, etc.)
+
+  // Status
+  status      String    @default("queued") // queued | processing | completed | failed
+  progress    Float     @default(0) // 0-1
+  stage       String?   // Current pipeline stage name
+
+  // Worker tracking
+  workerId    Int?      // BlenderPool worker ID
+  workerPid   Int?      // OS process ID
+
+  // Output
+  outputPath  String?   // Path to exported file
+  outputUrl   String?   // R2 URL after upload
+  fileSizeMB  Float?
+
+  // Error
+  errorMessage String?
+  retryCount   Int      @default(0)
+
+  // Timing
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([status])
+  @@index([orgId])
+}
+
+model DeepStackJob {
+  id          String    @id @default(cuid())
+  orgId       String?
+  avatarId    String?
+
+  // Config
+  metahumanId   String?
+  bodyAnimation String?
+  faceAnimation String?
+  draco         Boolean   @default(true)
+  ktx2Quality   Int       @default(128)
+  targetPlatform String   @default("universal_sdk")
+
+  // Status
+  status        String    @default("queued") // queued | processing | completed | failed
+  progress      Float     @default(0) // 0-1
+  stage         String?   // retargeting_animation, baking_materials, etc.
+
+  // Delivery
+  glbUrl        String?   // Encrypted GLB on R2
+  encryption    Json?     // { method, xorKey, iv }
+  metadata      Json?     // polyCount, drawCalls, morphTargets, fileSizeMB, legal
+
+  // Error
+  errorMessage  String?
+  retryCount    Int       @default(0)
+
+  // Timing
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([status])
+  @@index([orgId])
+}
+
+// =============================================================================
+// AVATAR VERSION HISTORY — Track iterative edits
+// =============================================================================
+
+model AvatarVersion {
+  id          String    @id @default(cuid())
+  avatarId    String
+  avatar      Avatar    @relation(fields: [avatarId], references: [id], onDelete: Cascade)
+
+  version     Int       // Sequential version number
+  changeType  String    // "created" | "enhanced" | "customized" | "reconformed"
+
+  // Snapshot of key params at this version
+  flameShapeParams  Json?   // Float32[100]
+  flameExprParams   Json?   // Float32[50]
+  customization     Json?   // Full customization state
+  glbUrl            String? // GLB at this version
+  thumbnailUrl      String? // Preview at this version
+
+  // What changed
+  changelog     String?   // Human-readable description
+
+  createdAt     DateTime  @default(now())
+
+  @@unique([avatarId, version])
+  @@index([avatarId])
+}

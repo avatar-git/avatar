@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>The Digital Weaver | Avatar ID_082</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "surface-tint": "#d0bcff",
+              "on-tertiary-fixed-variant": "#653e00",
+              "on-primary-container": "#340080",
+              "inverse-primary": "#6d3bd7",
+              "on-primary-fixed": "#23005c",
+              "surface-variant": "#2d3448",
+              "on-secondary-fixed-variant": "#004e5c",
+              "surface-container-highest": "#2d3448",
+              "surface-container": "#171f32",
+              "on-surface": "#dae2fc",
+              "on-background": "#dae2fc",
+              "primary": "#d0bcff",
+              "secondary-container": "#03b5d3",
+              "primary-container": "#a078ff",
+              "inverse-on-surface": "#283044",
+              "tertiary-container": "#ca8100",
+              "surface-container-low": "#131b2e",
+              "surface-container-high": "#222a3d",
+              "surface-container-lowest": "#060e20",
+              "surface": "#0b1325",
+              "inverse-surface": "#dae2fc",
+              "surface-dim": "#0b1325",
+              "on-primary-fixed-variant": "#5516be",
+              "surface-bright": "#31394d",
+              "error": "#ffb4ab",
+              "secondary-fixed": "#acedff",
+              "on-secondary": "#003640",
+              "on-tertiary": "#472a00",
+              "on-primary": "#3c0091",
+              "on-surface-variant": "#cbc3d7",
+              "on-tertiary-container": "#3e2400",
+              "error-container": "#93000a",
+              "on-error-container": "#ffdad6",
+              "secondary-fixed-dim": "#4cd7f6",
+              "tertiary-fixed": "#ffddb8",
+              "on-secondary-container": "#00424e",
+              "outline": "#958ea0",
+              "tertiary": "#ffb95f",
+              "primary-fixed-dim": "#d0bcff",
+              "tertiary-fixed-dim": "#ffb95f",
+              "on-error": "#690005",
+              "background": "#0b1325",
+              "on-tertiary-fixed": "#2a1700",
+              "outline-variant": "#494454",
+              "secondary": "#4cd7f6",
+              "primary-fixed": "#e9ddff",
+              "on-secondary-fixed": "#001f26"
+            },
+            fontFamily: {
+              "headline": ["Manrope"],
+              "body": ["Inter"],
+              "label": ["Inter"]
+            },
+            borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+          },
+        },
+      }
+    </script>
+<style>
+      .material-symbols-outlined {
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      }
+      .glass-panel {
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+      }
+      .grid-pattern {
+        background-image: linear-gradient(to right, rgba(203, 195, 215, 0.05) 1px, transparent 1px),
+                          linear-gradient(to bottom, rgba(203, 195, 215, 0.05) 1px, transparent 1px);
+        background-size: 40px 40px;
+      }
+      .custom-scrollbar::-webkit-scrollbar {
+        width: 4px;
+      }
+      .custom-scrollbar::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #494454;
+        border-radius: 10px;
+      }
+    </style>
+</head>
+<body class="bg-surface-container-lowest font-body text-on-surface selection:bg-primary/30 overflow-hidden">
+<!-- Top Navigation Bar -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-8 py-4 bg-transparent backdrop-blur-xl">
+<div class="text-xl font-black text-transparent bg-clip-text bg-gradient-to-br from-violet-300 to-violet-600 tracking-[0.2em] uppercase font-headline">
+            The Digital Weaver
+        </div>
+<nav class="hidden md:flex gap-8">
+<a class="text-slate-400 font-medium hover:text-slate-200 transition-colors font-headline uppercase tracking-widest text-xs" href="#">Visualizer</a>
+<a class="text-violet-400 font-bold border-b-2 border-violet-500 pb-1 font-headline uppercase tracking-widest text-xs" href="#">Marketplace</a>
+<a class="text-slate-400 font-medium hover:text-slate-200 transition-colors font-headline uppercase tracking-widest text-xs" href="#">Gallery</a>
+</nav>
+<div class="flex items-center gap-6">
+<div class="flex gap-4">
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-colors" data-icon="settings">settings</button>
+<button class="material-symbols-outlined text-on-surface-variant hover:text-primary transition-colors" data-icon="help">help</button>
+</div>
+<button class="bg-gradient-to-br from-primary to-primary-container text-on-primary font-headline font-bold px-6 py-2 rounded-lg hover:scale-105 active:scale-95 transition-all">
+                Save Avatar
+            </button>
+</div>
+</header>
+<main class="relative h-screen flex">
+<!-- Left Sidebar: Categories -->
+<aside class="fixed left-0 top-0 h-full flex flex-col pt-24 pb-8 px-6 z-40 bg-slate-900/80 backdrop-blur-2xl w-[280px]">
+<div class="mb-8 px-3">
+<div class="flex items-center gap-4 mb-1">
+<img alt="Character Preview" class="w-12 h-12 rounded-full border border-primary/30" data-alt="portrait of a highly detailed futuristic 3D avatar face with cybernetic implants and soft cinematic lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAyroIj4Qa0xL_wepeygMlgHh2ZHjjrUmNu1JbH9CZZT8jG2ikCoO2ZucuJkr9HmNY8P8FCEYWBRr08fUhdDFZbJ3nSg4D4WyHsHzvWP_SP_Ng2KNuwf6705Na9vMypkfytKx38y6HR_jXXSEpxHx68ogU8IyexdxCKMZLjxIoznDCuaZmZ5CKP-XfON9Nc8Banjvx8VcyYTSh7TXw91ea36Gb5vNYu5d_uzz6lra7TDiado_Y9_BOi9s50BWx2SqJ29ATvEoyydes"/>
+<div>
+<h2 class="font-headline text-on-surface text-sm font-black tracking-tight">AVATAR_ID_082</h2>
+<p class="text-[10px] text-on-surface-variant uppercase tracking-widest">High-Poly Synthetic</p>
+</div>
+</div>
+</div>
+<nav class="flex-1 space-y-2 custom-scrollbar overflow-y-auto pr-2">
+<!-- Body (Active) -->
+<button class="w-full flex items-center gap-4 bg-slate-800 text-violet-400 rounded-lg p-3 border-l-4 border-violet-500 shadow-[0_0_15px_rgba(139,92,246,0.3)] transition-transform duration-200 translate-x-1">
+<span class="material-symbols-outlined" data-icon="accessibility_new">accessibility_new</span>
+<span class="font-headline uppercase tracking-widest text-xs font-bold">Body</span>
+</button>
+<!-- Hair -->
+<button class="w-full flex items-center gap-4 text-slate-500 p-3 hover:text-slate-300 hover:bg-slate-800/50 transition-all">
+<span class="material-symbols-outlined" data-icon="content_cut">content_cut</span>
+<span class="font-headline uppercase tracking-widest text-xs font-bold">Hair</span>
+</button>
+<!-- Face -->
+<button class="w-full flex items-center gap-4 text-slate-500 p-3 hover:text-slate-300 hover:bg-slate-800/50 transition-all">
+<span class="material-symbols-outlined" data-icon="face">face</span>
+<span class="font-headline uppercase tracking-widest text-xs font-bold">Face</span>
+</button>
+<!-- Outfit -->
+<button class="w-full flex items-center gap-4 text-slate-500 p-3 hover:text-slate-300 hover:bg-slate-800/50 transition-all">
+<span class="material-symbols-outlined" data-icon="checkroom">checkroom</span>
+<span class="font-headline uppercase tracking-widest text-xs font-bold">Outfit</span>
+</button>
+<!-- Eyes -->
+<button class="w-full flex items-center gap-4 text-slate-500 p-3 hover:text-slate-300 hover:bg-slate-800/50 transition-all">
+<span class="material-symbols-outlined" data-icon="visibility">visibility</span>
+<span class="font-headline uppercase tracking-widest text-xs font-bold">Eyes</span>
+</button>
+<!-- Shoes -->
+<button class="w-full flex items-center gap-4 text-slate-500 p-3 hover:text-slate-300 hover:bg-slate-800/50 transition-all">
+<span class="material-symbols-outlined" data-icon="ice_skating">ice_skating</span>
+<span class="font-headline uppercase tracking-widest text-xs font-bold">Shoes</span>
+</button>
+<!-- Animation -->
+<button class="w-full flex items-center gap-4 text-slate-500 p-3 hover:text-slate-300 hover:bg-slate-800/50 transition-all">
+<span class="material-symbols-outlined" data-icon="directions_run">directions_run</span>
+<span class="font-headline uppercase tracking-widest text-xs font-bold">Animation</span>
+</button>
+<!-- Export -->
+<button class="w-full flex items-center gap-4 text-slate-500 p-3 hover:text-slate-300 hover:bg-slate-800/50 transition-all">
+<span class="material-symbols-outlined" data-icon="ios_share">ios_share</span>
+<span class="font-headline uppercase tracking-widest text-xs font-bold">Export</span>
+</button>
+</nav>
+<div class="mt-auto pt-6 border-t border-outline-variant/10 space-y-2">
+<button class="w-full text-left flex items-center gap-4 text-tertiary p-3 hover:bg-white/5 transition-all text-xs font-bold uppercase tracking-widest">
+<span class="material-symbols-outlined text-sm" data-icon="casino">casino</span>
+                    Randomize
+                </button>
+<div class="flex gap-2">
+<button class="flex-1 flex items-center justify-center gap-2 text-slate-500 p-2 hover:text-slate-300 transition-all">
+<span class="material-symbols-outlined text-lg" data-icon="settings">settings</span>
+</button>
+<button class="flex-1 flex items-center justify-center gap-2 text-slate-500 p-2 hover:text-slate-300 transition-all">
+<span class="material-symbols-outlined text-lg" data-icon="contact_support">contact_support</span>
+</button>
+</div>
+</div>
+</aside>
+<!-- Center Viewport -->
+<section class="flex-1 relative flex items-center justify-center bg-surface overflow-hidden">
+<!-- Grid and Vignette Overlay -->
+<div class="absolute inset-0 grid-pattern opacity-20 pointer-events-none"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-transparent to-transparent opacity-80 pointer-events-none"></div>
+<!-- Character Rendering Canvas Mock -->
+<div class="relative w-full h-full flex items-center justify-center">
+<img alt="Primary Character Model" class="max-h-[921px] object-contain drop-shadow-[0_0_50px_rgba(139,92,246,0.15)]" data-alt="photorealistic cinematic MetaHuman avatar bust shot with soft violet and cyan rim lighting highly detailed skin texture dark studio background 8k resolution" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBBNQYkIHV4LLrUp11gm4qULKWi9Evjsdj1M-nAFOzgRrJQqXjOXWj3bhjY4CfO3Nw_JzqlPV9oNN0vuIGNbwsW0uSPnkGakd6jNZU3osDIiudw_hq-cvdqUfHu-HYLqoFZ2ZJ43qJQq68eB0uTe-mho1uL8dVpAHYN4c0M7C_YjI23zS8zSdEkm46dGAPOyBbWI_ZeQiXXNEBxqiSVpQcLDyQwW0LPAtOo3ohQ3Y7ueres6Cy7mYt__tRf011tyKwMSWYYBP7q_K8"/>
+</div>
+<!-- UI Overlays -->
+<div class="absolute top-28 left-80 flex gap-4">
+<div class="glass-panel bg-surface-container-low/40 border border-outline-variant/20 px-4 py-2 rounded-lg">
+<span class="text-[10px] font-headline uppercase tracking-widest text-primary font-bold">Ultra Mode — 98.5% Likeness</span>
+</div>
+</div>
+<div class="absolute top-28 right-[360px] flex items-center gap-3 glass-panel bg-surface-container-low/40 border border-outline-variant/20 px-4 py-2 rounded-lg">
+<span class="text-[10px] font-headline uppercase tracking-widest text-secondary font-bold">Gaussian Splatting ON</span>
+<div class="w-8 h-4 bg-secondary/20 rounded-full relative p-0.5">
+<div class="absolute right-0.5 top-0.5 w-3 h-3 bg-secondary rounded-full shadow-[0_0_8px_rgba(6,182,212,0.8)]"></div>
+</div>
+</div>
+<div class="absolute bottom-8 right-[360px] flex items-center gap-3 text-on-surface-variant/60">
+<span class="material-symbols-outlined text-lg" data-icon="drag_pan">drag_pan</span>
+<span class="text-[10px] font-headline uppercase tracking-widest">Orbit Controls Active</span>
+</div>
+</section>
+<!-- Right Panel: Properties -->
+<aside class="fixed right-0 top-0 h-full w-[320px] bg-surface-container-low/80 backdrop-blur-2xl z-40 p-8 pt-28 flex flex-col gap-8 custom-scrollbar overflow-y-auto">
+<!-- Body Type Section -->
+<section>
+<h3 class="font-headline text-xs font-black uppercase tracking-[0.2em] text-on-surface mb-6">Body Type</h3>
+<div class="flex justify-between gap-2">
+<!-- Thumbnails -->
+<button class="group flex-1 aspect-[2/3] bg-surface-container-high rounded-lg overflow-hidden border border-outline-variant/10 hover:border-primary/50 transition-all">
+<img alt="Slim Body" class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="3D avatar body silhouette slim type minimalist dark aesthetic" src="https://lh3.googleusercontent.com/aida-public/AB6AXuClEhj-fbqmS9FmM7fa0iFZImBAvuf-RQ-RkYck2n9IcwmfBn0wGWk3BMoOBCq3a_CN_6HPL2m2mYh_o0K-pjwn8vfXAXlk0AMj0pe3tRqxoZBTVPVkkjJCDbnUWPlGp9NqHLrwO7yLO0d-_ibRf6auMrPRz0GbwccTTCR024CNej-x599BDWbEoBVxV5apmt3iVeTzL7gu_n3ASgXurFiGvqlrygrpXVVP6HgqMe0XqQxWojd9iRXoZNW8-sU8svk4lyW2j9n7jqI"/>
+</button>
+<button class="group flex-1 aspect-[2/3] bg-surface-container-high rounded-lg overflow-hidden border-2 border-primary shadow-[0_0_15px_rgba(139,92,246,0.3)]">
+<img alt="Average Body" class="w-full h-full object-cover" data-alt="3D avatar body silhouette average type minimalist dark aesthetic" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAOUa632am_6Q96W3jOhR1ZTUmeU6A68n5PKKfQVOeVGP9VvHnk43mHPdZ-BuQ2loOCXc_nkneIbEj-52vM6flZvGcgY5jLTxsXKuRIFN254peXEWdNCsy4JhDs3z_CUHiCsLsJwZ8FqhZ5DpFAjcUpUwKurKFygHfw-_5uxmZKG9Eu1Xl65v82zeKc3n_z0O8muFccohGFF0WE-pYSPLN2xp4-EXfjrmZ0Vn3Yk3N5rnZm4vl-DlZP4QrnNdV9R4Y6VxhRg8XaEhE"/>
+</button>
+<button class="group flex-1 aspect-[2/3] bg-surface-container-high rounded-lg overflow-hidden border border-outline-variant/10 hover:border-primary/50 transition-all">
+<img alt="Athletic Body" class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="3D avatar body silhouette athletic type minimalist dark aesthetic" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD9sudSw8uI2epRbMlj1pLYb6rK29VnnDhb95har28DA5bF9ldQIXxbEgntQqAR3fFVDjkQrD-UOblnZSQ7mIM8dis2aiA9NLwu3WVSSGsICkitOX4Y9q82OwHRcc7IZ44604KlFXIFt7XdgKvyflaq4SZOza7tJbi5rTa76faFjzoul-LLFWsnuxdT0EIuQ5o3qAamsA49SjKIWwVrr8lRtHPqujMRRGH_NAkUxFRfYtQe6RQgUa96bhCLgbAZeCisqKyvlydps5g"/>
+</button>
+<button class="group flex-1 aspect-[2/3] bg-surface-container-high rounded-lg overflow-hidden border border-outline-variant/10 hover:border-primary/50 transition-all">
+<img alt="Muscular Body" class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="3D avatar body silhouette muscular type minimalist dark aesthetic" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDL43VMNFedUaw2f_RCvMhsFSj9OJ9xcxiyHbBsPDBWWmnbxUzgbQvyQkYbXnNB4a5dtXIY2XrP7E10IJ1zUO44Ry-P3YG0rF8kE8VovJDJbeehBK7icHaeVAx2FPpM0E1ylYd8axq_WDw4xw_0VzQp3rben3uLArU0-djvYnkRyGaDHmVKpDJzpur-Ucrdi-xg8fg9L3rPs9W_sEy5Qsau6gGwQ_WpXMoxRryCDG99UDO4VZan3_6CPtbIkZz2J_FW9ZS9oTtxFdI"/>
+</button>
+<button class="group flex-1 aspect-[2/3] bg-surface-container-high rounded-lg overflow-hidden border border-outline-variant/10 hover:border-primary/50 transition-all">
+<img alt="Heavy Body" class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" data-alt="3D avatar body silhouette heavy type minimalist dark aesthetic" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAP57gSVp2mGu6U_LxN0jDamkoc5VLc1uS5z5l6sACyH26ytfgK4zZuhEpk2Ol4nmfozyrMdoiyfQ8lFn4s_FDSCZe6bPzL00HsBid3lu0hoNimECeI353FdEXTLTdS_Nea2T82JBSw7JoTDa9kSZw4y05JiuDYebt2O8Ntez9mblo0Agq0vNPr8kqQf7OkJDo0iTU9_p-f6StK2q9sin2oP8WQw5wflv_FFBCwPuB-W3JY1BQ9RlpTQYt3KRYrnhinCNZj8d71QaU"/>
+</button>
+</div>
+</section>
+<!-- Skin Tone Slider -->
+<section>
+<div class="flex justify-between items-center mb-4">
+<h3 class="font-headline text-xs font-black uppercase tracking-[0.2em] text-on-surface">Skin Tone</h3>
+<span class="text-[10px] font-label text-secondary">WARM TONE</span>
+</div>
+<div class="relative h-2 w-full rounded-full bg-gradient-to-r from-[#FDE6D2] via-[#8D5524] to-[#2D1606]">
+<div class="absolute left-1/3 top-1/2 -translate-y-1/2 w-1.5 h-6 bg-white shadow-[0_0_10px_rgba(255,255,255,0.5)] rounded-full cursor-pointer"></div>
+</div>
+</section>
+<!-- Body Proportions Sliders -->
+<section class="space-y-6">
+<h3 class="font-headline text-xs font-black uppercase tracking-[0.2em] text-on-surface mb-6">Body Proportions</h3>
+<!-- Head Scale -->
+<div class="space-y-3">
+<div class="flex justify-between text-[10px] font-headline uppercase tracking-widest font-bold">
+<span class="text-on-surface-variant">Head Scale</span>
+<span class="text-secondary">+12.4</span>
+</div>
+<div class="relative h-[2px] w-full bg-surface-container-highest">
+<div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-1 h-2 bg-outline-variant/40"></div>
+<div class="absolute left-[62%] top-1/2 -translate-y-1/2 w-[3px] h-4 bg-gradient-to-b from-secondary to-secondary-container shadow-[0_0_8px_rgba(6,182,212,0.4)]"></div>
+</div>
+</div>
+<!-- Chest Width -->
+<div class="space-y-3">
+<div class="flex justify-between text-[10px] font-headline uppercase tracking-widest font-bold">
+<span class="text-on-surface-variant">Chest Width</span>
+<span class="text-secondary">-5.2</span>
+</div>
+<div class="relative h-[2px] w-full bg-surface-container-highest">
+<div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-1 h-2 bg-outline-variant/40"></div>
+<div class="absolute left-[47%] top-1/2 -translate-y-1/2 w-[3px] h-4 bg-gradient-to-b from-secondary to-secondary-container shadow-[0_0_8px_rgba(6,182,212,0.4)]"></div>
+</div>
+</div>
+<!-- Arm Length -->
+<div class="space-y-3">
+<div class="flex justify-between text-[10px] font-headline uppercase tracking-widest font-bold">
+<span class="text-on-surface-variant">Arm Length</span>
+<span class="text-secondary">0.0</span>
+</div>
+<div class="relative h-[2px] w-full bg-surface-container-highest">
+<div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-1 h-2 bg-outline-variant/40"></div>
+<div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[3px] h-4 bg-gradient-to-b from-secondary to-secondary-container shadow-[0_0_8px_rgba(6,182,212,0.4)]"></div>
+</div>
+</div>
+</section>
+<!-- Reset Button -->
+<div class="mt-auto">
+<button class="w-full py-4 border border-outline-variant/20 text-tertiary font-headline text-[10px] font-black uppercase tracking-[0.3em] hover:bg-white/5 transition-all">
+                    Reset All Attributes
+                </button>
+</div>
+</aside>
+</main>
+<!-- Background Decoration -->
+<div class="fixed top-0 left-0 w-full h-full pointer-events-none -z-10">
+<div class="absolute top-1/4 -left-20 w-[600px] h-[600px] bg-primary/5 blur-[120px] rounded-full"></div>
+<div class="absolute bottom-1/4 -right-20 w-[600px] h-[600px] bg-secondary/5 blur-[120px] rounded-full"></div>
+</div>
+</body></html>

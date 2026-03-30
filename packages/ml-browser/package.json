@@ -1,0 +1,13 @@
+{
+  "name": "@morphaze/ml-browser",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Browser-safe ML models only (<250MB ONNX). InsightFace, 3DDFA, DECA MBV2, BiSeNet, MediaPipe.",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "@morphaze/ml-shared-types": "workspace:*",
+    "onnxruntime-web": "^1.20.0"
+  }
+}

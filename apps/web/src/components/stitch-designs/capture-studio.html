@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700;800&amp;family=Inter:wght@400;500;600&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "on-primary": "#3c0091",
+            "secondary": "#4cd7f6",
+            "primary-fixed-dim": "#d0bcff",
+            "tertiary-container": "#ca8100",
+            "error-container": "#93000a",
+            "background": "#0b1325",
+            "primary": "#d0bcff",
+            "error": "#ffb4ab",
+            "on-secondary-fixed-variant": "#004e5c",
+            "on-secondary": "#003640",
+            "secondary-container": "#03b5d3",
+            "surface-dim": "#0b1325",
+            "inverse-primary": "#6d3bd7",
+            "secondary-fixed": "#acedff",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-container": "#3e2400",
+            "on-primary-fixed": "#23005c",
+            "on-primary-container": "#340080",
+            "tertiary-fixed": "#ffddb8",
+            "surface": "#0b1325",
+            "on-surface": "#dae2fc",
+            "on-error": "#690005",
+            "surface-container-highest": "#2d3448",
+            "primary-container": "#a078ff",
+            "outline-variant": "#494454",
+            "surface-bright": "#31394d",
+            "primary-fixed": "#e9ddff",
+            "surface-container": "#171f32",
+            "on-tertiary": "#472a00",
+            "tertiary": "#ffb95f",
+            "outline": "#958ea0",
+            "on-tertiary-fixed-variant": "#653e00",
+            "inverse-on-surface": "#283044",
+            "surface-variant": "#2d3448",
+            "on-secondary-container": "#00424e",
+            "on-tertiary-fixed": "#2a1700",
+            "surface-container-lowest": "#060e20",
+            "on-surface-variant": "#cbc3d7",
+            "surface-tint": "#d0bcff",
+            "secondary-fixed-dim": "#4cd7f6",
+            "on-secondary-fixed": "#001f26",
+            "surface-container-low": "#131b2e",
+            "inverse-surface": "#dae2fc",
+            "surface-container-high": "#222a3d",
+            "on-background": "#dae2fc",
+            "on-primary-fixed-variant": "#5516be",
+            "tertiary-fixed-dim": "#ffb95f"
+          },
+          fontFamily: {
+            "headline": ["Manrope"],
+            "body": ["Manrope"],
+            "label": ["Inter"]
+          },
+          borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      line-height: 1;
+    }
+    .glass-panel {
+      background: rgba(19, 27, 46, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(76, 215, 246, 0.1);
+    }
+    .scanner-gradient {
+      background: linear-gradient(180deg, rgba(76, 215, 246, 0.15) 0%, transparent 100%);
+    }
+    .perspective-view {
+      perspective: 1000px;
+    }
+    .rotate-y-12 {
+      transform: rotateY(12deg);
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface font-body selection:bg-secondary/30 min-h-screen overflow-hidden flex flex-col">
+<!-- TopAppBar: Predicted Component -->
+<header class="fixed top-0 w-full z-50 bg-[#060e20]/80 backdrop-blur-xl border-b border-[#4cd7f6]/10 shadow-[0_0_20px_rgba(208,188,255,0.12)] flex justify-between items-center px-8 h-16">
+<div class="text-xl font-black text-[#4cd7f6] tracking-[0.2em] font-headline uppercase">BIOMETRIC STUDIO</div>
+<nav class="hidden md:flex items-center gap-8">
+<a class="font-headline tracking-tight font-bold uppercase text-sm text-[#d0bcff]/60 hover:text-[#d0bcff] hover:bg-[#4cd7f6]/5 transition-all duration-300" href="#">QUICK</a>
+<a class="font-headline tracking-tight font-bold uppercase text-sm text-[#d0bcff]/60 hover:text-[#d0bcff] hover:bg-[#4cd7f6]/5 transition-all duration-300" href="#">STANDARD</a>
+<a class="font-headline tracking-tight font-bold uppercase text-sm text-[#4cd7f6] border-b-2 border-[#4cd7f6] pb-1 hover:bg-[#4cd7f6]/5 transition-all duration-300" href="#">ULTRA</a>
+</nav>
+<div class="flex items-center gap-4">
+<button class="p-2 text-[#d0bcff] hover:bg-[#4cd7f6]/5 transition-all duration-300 scale-95 active:scale-90">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<button class="p-2 text-[#d0bcff] hover:bg-[#4cd7f6]/5 transition-all duration-300 scale-95 active:scale-90">
+<span class="material-symbols-outlined">emergency_home</span>
+</button>
+</div>
+</header>
+<!-- Main Canvas -->
+<main class="flex-grow flex flex-col items-center justify-center relative p-6 mt-16 mb-20">
+<!-- Background Texture -->
+<div class="absolute inset-0 pointer-events-none opacity-20 scanner-gradient"></div>
+<!-- Central Viewfinder Area -->
+<div class="relative w-full max-w-2xl aspect-square flex items-center justify-center">
+<!-- Progress Ring (Outer) -->
+<div class="absolute inset-0 rounded-full border-[6px] border-surface-container-high shadow-[0_0_40px_rgba(76,215,246,0.1)]"></div>
+<div class="absolute inset-0 rounded-full border-[6px] border-transparent border-t-secondary border-r-primary border-b-primary-container border-l-secondary-container opacity-90 shadow-[0_0_20px_rgba(76,215,246,0.4)]"></div>
+<!-- Rotating Indicators -->
+<div class="absolute inset-[-20px] pointer-events-none">
+<div class="absolute top-1/2 -right-4 -translate-y-1/2 text-tertiary">
+<span class="material-symbols-outlined text-4xl" style="font-variation-settings: 'FILL' 1;">arrow_right</span>
+</div>
+<div class="absolute top-1/2 -left-4 -translate-y-1/2 text-tertiary">
+<span class="material-symbols-outlined text-4xl" style="font-variation-settings: 'FILL' 1;">arrow_left</span>
+</div>
+</div>
+<!-- Circular Viewfinder (Camera Feed) -->
+<div class="relative w-[85%] aspect-square rounded-full overflow-hidden bg-surface-container border-2 border-outline-variant/30 flex items-center justify-center group">
+<img alt="Cinematic close-up portrait of a man in dark studio lighting with a faint cyan geometric mesh overlaid on his face" class="w-full h-full object-cover grayscale brightness-75 contrast-125" data-alt="Cinematic close-up portrait of a man in dark studio lighting with a faint cyan geometric mesh overlaid on his face" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDzN08W1qG-XDkfbXiP6fqHr77yXLri0QdsD8ouOWxH49gY4FdaJlnnIbzLmQnBteqUiKuHI9xhxxyBTGlrHZthlBQUWLV9I_aXiD7ZA-dBMLRo6vlcggvBZRaO1pI2Kdb8DNYly48biF-fNHyqdf7pbC1YQ9r1JNRld7YxclGkFwG4pv5YwvznkvY1S1tzCT3PSZYWJKaSMyXPqm8Zfy0YATH5pIPva4xzD1t-K29v-YaKw3VhPGwaPr612USXmzvr5OhxS31uIIw"/>
+<!-- HUD Overlay Elements -->
+<div class="absolute inset-0 bg-secondary/5 pointer-events-none"></div>
+<!-- Animated Dotted Guide -->
+<div class="absolute inset-8 rounded-full border-2 border-dashed border-secondary/40 animate-[spin_20s_linear_infinite]"></div>
+<!-- Corner Technical Anchors -->
+<div class="absolute top-8 left-8 font-label text-[10px] text-secondary tracking-widest uppercase">Cam_ID: BM-468</div>
+<div class="absolute top-8 right-8 font-label text-[10px] text-tertiary tracking-widest uppercase">Rec: Neural_Link</div>
+<div class="absolute bottom-8 left-8 font-label text-[10px] text-on-surface-variant tracking-widest">ISO 800 | 24FPS</div>
+<div class="absolute bottom-8 right-8 font-label text-[10px] text-on-surface-variant tracking-widest">Z-AXIS: 1.44m</div>
+<!-- Face Mesh Simulation Overlay -->
+<div class="absolute inset-0 flex items-center justify-center opacity-60">
+<svg class="w-2/3 h-2/3 text-secondary" fill="none" stroke="currentColor" stroke-width="0.5" viewbox="0 0 100 100">
+<!-- Simple Geometric Mesh Representation -->
+<circle cx="50" cy="50" fill="currentColor" r="0.5"></circle>
+<path d="M50 20 L30 40 L50 80 L70 40 Z"></path>
+<path d="M30 40 L20 60 L50 80 L80 60 L70 40"></path>
+<circle cx="30" cy="40" fill="currentColor" r="0.8"></circle>
+<circle cx="70" cy="40" fill="currentColor" r="0.8"></circle>
+<circle cx="50" cy="80" fill="currentColor" r="0.8"></circle>
+<circle cx="20" cy="60" fill="currentColor" r="0.8"></circle>
+<circle cx="80" cy="60" fill="currentColor" r="0.8"></circle>
+</svg>
+</div>
+</div>
+</div>
+<!-- HUD Overlay Panels (Bottom row) -->
+<div class="w-full max-w-6xl mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+<!-- Frame Counter (Left) -->
+<div class="glass-panel p-5 rounded-lg border-l-2 border-l-secondary">
+<div class="font-label text-[10px] text-on-surface-variant tracking-widest uppercase mb-3">Neural Frame Capture</div>
+<div class="flex items-end justify-between">
+<div class="font-headline text-3xl font-extrabold text-on-surface tracking-tighter">17<span class="text-secondary/40 mx-1">/</span>24</div>
+<div class="flex gap-2">
+<div class="w-6 h-6 rounded-sm bg-secondary-container/20 flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-sm">check</span>
+</div>
+<div class="w-6 h-6 rounded-sm bg-error-container/20 flex items-center justify-center text-error">
+<span class="material-symbols-outlined text-sm">close</span>
+</div>
+</div>
+</div>
+<div class="mt-4 w-full h-1 bg-surface-container-highest overflow-hidden">
+<div class="w-[70%] h-full bg-secondary shadow-[0_0_8px_rgba(76,215,246,0.6)]"></div>
+</div>
+</div>
+<!-- Action Button (Center) -->
+<div class="flex flex-col items-center gap-4">
+<button class="group relative w-full h-14 bg-primary-container text-on-primary-container font-headline font-black uppercase tracking-widest shadow-[0_0_20px_rgba(160,120,255,0.4)] active:scale-95 transition-transform">
+<div class="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+<span class="relative z-10 flex items-center justify-center gap-3">
+            Processing...
+            <span class="material-symbols-outlined animate-spin text-xl">sync</span>
+</span>
+</button>
+<div class="font-label text-[11px] text-on-surface-variant/60 italic tracking-wide">Awaiting final vertex alignment</div>
+</div>
+<!-- Identity Badge (Right) -->
+<div class="glass-panel p-5 rounded-lg border-r-2 border-r-tertiary">
+<div class="flex items-start gap-4">
+<div class="w-12 h-12 bg-surface-container-highest rounded-sm border border-outline-variant p-0.5 overflow-hidden">
+<img alt="Close-up biometric crop of a male face for identification profile" class="w-full h-full object-cover grayscale opacity-80" data-alt="Close-up biometric crop of a male face for identification profile" src="https://lh3.googleusercontent.com/aida-public/AB6AXuARBSqC9pdvtsEteCUpE2fEcWH8UHdgucjt0-fLeU8grOxJzCwIePUMyQ5hN9489JRIopAs32DDIDYNjYiiza5TTGK1XDmdq4YZzjr8HM2G3mNKjxcwEtXkOsXTsaASM6NwRXqiquygZ3zk_9CSVBXclGxDuTeTZuBTtwm82d2q7GfV9IgfLUvskhzNoFWjErmeYNnIz-5tWDq7dimeL4zMNApsKdtyDV4P-4x9SHdQH_wa1OVEJZa95dSF3QMGwMixjRcIYw2XDhg"/>
+</div>
+<div class="flex-grow">
+<div class="font-label text-[10px] text-tertiary tracking-widest uppercase mb-1">Likeness Score</div>
+<div class="font-headline text-xl font-bold text-on-surface">87.42<span class="text-sm text-on-surface-variant ml-1">%</span></div>
+<div class="flex items-center gap-2 mt-1">
+<div class="w-2 h-2 rounded-full bg-tertiary animate-pulse shadow-[0_0_8px_rgba(255,185,95,0.8)]"></div>
+<span class="font-label text-[10px] text-on-surface-variant uppercase tracking-widest">Processing...</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- BottomNavBar: Predicted Component -->
+<footer class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-6 pb-4 bg-[#060e20]/90 backdrop-blur-2xl border-t border-[#4cd7f6]/15 shadow-[0_-10px_30px_rgba(6,14,32,0.8)]">
+<a class="flex flex-col items-center justify-center bg-[#4cd7f6]/10 text-[#4cd7f6] rounded-sm p-3 shadow-[inset_0_0_10px_rgba(76,215,246,0.2)] active:scale-95 duration-200 ease-out" href="#">
+<span class="material-symbols-outlined mb-1">shutter_speed</span>
+<span class="font-['Inter'] text-[10px] font-medium tracking-widest uppercase">SCANNER</span>
+</a>
+<a class="flex flex-col items-center justify-center text-[#d0bcff]/40 p-3 hover:text-[#4cd7f6] hover:bg-[#d0bcff]/5 active:scale-95 duration-200 ease-out" href="#">
+<span class="material-symbols-outlined mb-1">query_stats</span>
+<span class="font-['Inter'] text-[10px] font-medium tracking-widest uppercase">TELEMETRY</span>
+</a>
+<a class="flex flex-col items-center justify-center text-[#d0bcff]/40 p-3 hover:text-[#4cd7f6] hover:bg-[#d0bcff]/5 active:scale-95 duration-200 ease-out" href="#">
+<span class="material-symbols-outlined mb-1">fingerprint</span>
+<span class="font-['Inter'] text-[10px] font-medium tracking-widest uppercase">IDENTITY</span>
+</a>
+<a class="flex flex-col items-center justify-center text-[#d0bcff]/40 p-3 hover:text-[#4cd7f6] hover:bg-[#d0bcff]/5 active:scale-95 duration-200 ease-out" href="#">
+<span class="material-symbols-outlined mb-1">verified_user</span>
+<span class="font-['Inter'] text-[10px] font-medium tracking-widest uppercase">VERIFY</span>
+</a>
+</footer>
+</body></html>

@@ -1,0 +1,85 @@
+{
+  "slug": "morphaze",
+  "project": "Morphaze Avatar Studio",
+  "iteration": 2,
+  "mode": "CRITICAL-ONLY",
+  "created": "2026-03-30",
+  "loop": {
+    "status": "wave-0-complete",
+    "phase": "reconciliation",
+    "iteration": 2
+  },
+  "prior_iterations": [
+    {
+      "iteration": 0,
+      "mode": "FULL",
+      "teams": 20,
+      "findings": 42,
+      "code_changes": 28,
+      "fitness": 45
+    },
+    {
+      "iteration": 1,
+      "mode": "TARGETED",
+      "teams": 12,
+      "checklist_items": 320,
+      "pass_rate": 69.4,
+      "code_changes": 10,
+      "fitness": 69
+    }
+  ],
+  "current_iteration": {
+    "iteration": 2,
+    "mode": "CRITICAL-ONLY",
+    "execution_agents": 5,
+    "fixes_applied": 35,
+    "domains_fixed": ["LEGAL", "SCHEMA", "TESTING", "ML", "UX", "I18N", "AUTH", "DEPLOY"],
+    "files_modified": 25
+  },
+  "cumulative_changes": {
+    "total_code_changes": 73,
+    "total_docs_created": 11,
+    "total_files_modified": 50,
+    "iterations_completed": 3
+  },
+  "domain_scores_post_iter2": {
+    "EXPORT": "100%",
+    "ML": "100% (confidence fix applied)",
+    "RENDER": "96%",
+    "SDK": "96%",
+    "AUTH": "97% (postMessage fix applied)",
+    "LEGAL": "100% (LICENSE + 7 packages)",
+    "DEPLOY": "96% (version alignment + CI jobs)",
+    "SCHEMA": "85% (FKs + indexes added, migrations still needed)",
+    "TESTING": "75% (CI jobs + coverage config, still no unit tests)",
+    "UX": "65% (reduced-motion added, tokens/responsive still TODO)",
+    "I18N": "55% (locale persistence + honest labels, hardcoded strings remain)",
+    "TRUTH": "70% (i18n claims fixed, processing stages honest)"
+  },
+  "graduated_items": [
+    "CHK-EXPORT-*",
+    "CHK-RENDER-001 through CHK-RENDER-025",
+    "CHK-SDK-001 through CHK-SDK-025",
+    "CHK-AUTH-001 through CHK-AUTH-031",
+    "CHK-ML-001 through CHK-ML-035",
+    "CHK-LEGAL-009 through CHK-LEGAL-015",
+    "CHK-DEPLOY-001 through CHK-DEPLOY-003"
+  ],
+  "health_scores": {
+    "product_truth": 0.70,
+    "security": 0.97,
+    "rendering": 0.96,
+    "export": 1.00,
+    "ml_pipeline": 1.00,
+    "i18n": 0.55,
+    "testing": 0.75,
+    "deployment": 0.96,
+    "documentation": 0.80,
+    "design_system": 0.65,
+    "browser_first": 0.97,
+    "legal": 1.00,
+    "schema": 0.85,
+    "sdk": 0.96,
+    "overall_fitness": 0.86
+  }
+}

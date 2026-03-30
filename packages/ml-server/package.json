@@ -1,0 +1,12 @@
+{
+  "name": "@morphaze/ml-server",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Server-only ML models (MICA, DECA R50, Detail, GFPGAN, ESRGAN, SMIRK, EMOCA, SPECTRE). NEVER import from browser.",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "onnxruntime-node": "^1.20.0"
+  }
+}

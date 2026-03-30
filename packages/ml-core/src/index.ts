@@ -1,0 +1,28 @@
+export {
+  ONNXSessionManager,
+  type ONNXSessionConfig,
+  type EPSelectionEvent,
+  type EPSelectionCallback,
+  type ExecutionOrigin,
+} from "./runtime/onnx-loader";
+export {
+  MLError,
+  GPUAdapterError,
+  GPUOutOfMemoryError,
+  ModelLoadError,
+  ModelCorruptionError,
+  InferenceError,
+  ProviderFallbackError,
+  SessionInitError,
+} from "./errors";
+export { WebGPUSession } from "./runtime/webgpu-session";
+export {
+  FallbackStrategy,
+  type DeviceCapability,
+  type DeviceCapabilitySummary,
+  toCapabilitySummary,
+} from "./runtime/fallback-strategy";
+export { DECACoarseEncoder, type DECACoarseOutput } from "./deca/coarse-encoder";
+export { DECADetailDecoder } from "./deca/detail-decoder";
+export { decomposeParams, composeParams, type FLAMEParamsRaw } from "./deca/param-decomposer";
+export { FaceLandmarkDetector, type FaceDetectionResult, type FaceLandmark } from "./mediapipe/face-detector";

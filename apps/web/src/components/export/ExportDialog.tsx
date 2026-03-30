@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface ExportFormat {
@@ -81,7 +81,7 @@ export default function ExportDialog({
   fileSize = 'Calculated on export',
   blendshapes = 52,
   joints = 0,
-  polygons = '2.4M',
+  polygons = '~10K',
   formats = defaultFormats,
   qualities = defaultQualities,
   platforms = defaultPlatforms,
@@ -105,6 +105,8 @@ export default function ExportDialog({
     }
   }, [onClose]);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (isOpen) {
       document.addEventListener('keydown', handleEscapeKey);
@@ -112,10 +114,52 @@ export default function ExportDialog({
     }
   }, [isOpen, handleEscapeKey]);
 
+  // Focus trap: focus first focusable element on open, trap Tab within dialog
+  useEffect(() => {
+    if (!isOpen || !dialogRef.current) return;
+
+    const focusableSelector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+    const getFocusableElements = () =>
+      Array.from(dialogRef.current!.querySelectorAll<HTMLElement>(focusableSelector)).filter(
+        (el) => !el.hasAttribute('disabled') && el.offsetParent !== null,
+      );
+
+    // Focus first focusable element on mount
+    const timer = requestAnimationFrame(() => {
+      const elements = getFocusableElements();
+      if (elements.length > 0) {
+        elements[0].focus();
+      }
+    });
+
+    const handleTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const elements = getFocusableElements();
+      if (elements.length === 0) return;
+
+      const first = elements[0];
+      const last = elements[elements.length - 1];
+
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleTab);
+    return () => {
+      cancelAnimationFrame(timer);
+      document.removeEventListener('keydown', handleTab);
+    };
+  }, [isOpen]);
+
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="dialog" aria-modal="true" aria-labelledby="export-dialog-title" className="fixed inset-0 z-50 flex items-center justify-center">
+        <motion.div ref={dialogRef} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="dialog" aria-modal="true" aria-labelledby="export-dialog-title" className="fixed inset-0 z-50 flex items-center justify-center">
           {/* Backdrop */}
           <div className="absolute inset-0 bg-[#060e20]/80 backdrop-blur-sm" onClick={onClose} />
 

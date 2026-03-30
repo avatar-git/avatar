@@ -79,7 +79,7 @@ export default function ExportProgress({
     >
       {/* Header */}
       <div className="flex justify-between items-start mb-8">
-        <div>
+        <div aria-live="polite" role="status">
           <h2 className="font-[Manrope] text-lg font-extrabold tracking-tight text-[#dae2fc]">
             {stageLabels[state]}
           </h2>

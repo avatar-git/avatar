@@ -549,10 +549,32 @@ html {
     scroll-behavior: auto !important;
   }
 
-  .segment-capturing,
-  .gaussian-active,
   .animate-float,
-  .animate-shimmer {
+  .animate-shimmer,
+  .animate-fade-in-up,
+  .animate-scale-in,
+  .animate-reveal-up,
+  .animate-gradient {
+    animation: none !important;
+  }
+
+  .glass-card-hover:hover {
+    transform: none !important;
+  }
+
+  .btn-primary:hover {
+    transform: none !important;
+  }
+
+  .btn-secondary:hover {
+    transform: none !important;
+  }
+
+  .segment-capturing {
+    animation: none !important;
+  }
+
+  .gaussian-active {
     animation: none !important;
   }
 }

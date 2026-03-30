@@ -266,7 +266,7 @@ export default function ProcessingChoreography({
       </div>
 
       {/* Stage name and description */}
-      <div className="text-center space-y-2 relative z-10">
+      <div className="text-center space-y-2 relative z-10" aria-live="polite" role="status">
         <AnimatePresence mode="wait">
           <motion.div
             key={currentStage.key}

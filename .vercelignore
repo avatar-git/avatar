@@ -1,0 +1,39 @@
+# Large files that should NOT be deployed to Vercel
+# These are hosted on Cloudflare R2 instead
+
+# FLAME raw model files (614MB+)
+models/flame_raw/
+models/flame/tex_tex_dir.bin
+
+# Vendor repos (38 repos, ~3GB total)
+vendor/
+
+# Large zips and datasets
+*.zip
+*.7z
+d3dfacs_alignments/
+
+# Python virtual environments
+.venv/
+__pycache__/
+*.pyc
+
+# IDE
+.idea/
+.vscode/
+
+# Node modules are handled by Vercel's install step
+node_modules/
+
+# Large directories not needed for build
+models/
+datasets/
+notebooks/
+export_runs/
+reports/
+PROMPTS/
+docs/
+examples/
+
+# Git
+.git/

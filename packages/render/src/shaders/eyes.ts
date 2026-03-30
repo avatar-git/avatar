@@ -110,12 +110,12 @@ const valueNoise2D = /*#__PURE__*/ Fn(([p_immutable]: [any]) => {
 });
 
 /**
- * Fractal Brownian Motion — layered noise for natural patterns.
- * Octaves control detail; each octave doubles frequency, halves amplitude.
+ * 3-octave Fractal Brownian Motion — layered noise for natural patterns.
+ * Each octave doubles frequency and halves amplitude.
+ * Fixed at 3 octaves because TSL Fn nodes do not support dynamic loops.
  */
-const fbm2D = /*#__PURE__*/ Fn(([p_immutable, octaves_immutable]: [any, any]) => {
+const fbm2D = /*#__PURE__*/ Fn(([p_immutable]: [any]) => {
   const p = vec2(p_immutable).toVar();
-  const octaves = float(octaves_immutable);
   const value = float(0.0).toVar();
   const amplitude = float(0.5).toVar();
   const frequency = float(1.0).toVar();
@@ -320,7 +320,7 @@ export function createEyeMaterial(config?: EyeShaderConfig): MeshPhysicalNodeMat
     // -- Iris crypts --
     // Dark spots/furrows scattered through the iris stroma.
     // More prominent in the ciliary zone (outer half).
-    const cryptNoise = fbm2D(mul(pCentered, float(25.0)), float(3.0));
+    const cryptNoise = fbm2D(mul(pCentered, float(25.0)));
     const cryptMask = smoothstep(float(0.55), float(0.7), cryptNoise);
     // Crypts darken the iris — concentrated in the outer zone
     const cryptVisibility = smoothstep(float(0.35), float(0.7), irisNorm);
@@ -328,7 +328,7 @@ export function createEyeMaterial(config?: EyeShaderConfig): MeshPhysicalNodeMat
 
     // -- Color variation --
     // Subtle noise-based color shifts across the iris for organic look
-    const colorNoise = fbm2D(mul(pCentered, float(10.0)), float(2.0));
+    const colorNoise = fbm2D(mul(pCentered, float(10.0)));
     const colorVariation = mul(sub(colorNoise, float(0.5)), float(0.15));
 
     // Combine iris detail
@@ -361,8 +361,8 @@ export function createEyeMaterial(config?: EyeShaderConfig): MeshPhysicalNodeMat
 
     // Stretch the noise in the radial direction for vein-like elongation
     const veinUV = mul(centered, float(8.0));
-    const veinNoise1 = fbm2D(vec2(mul(veinUV.x, float(3.0)), veinUV.y), float(3.0));
-    const veinNoise2 = fbm2D(vec2(veinUV.x, mul(veinUV.y, float(3.0))), float(3.0));
+    const veinNoise1 = fbm2D(vec2(mul(veinUV.x, float(3.0)), veinUV.y));
+    const veinNoise2 = fbm2D(vec2(veinUV.x, mul(veinUV.y, float(3.0))));
     const veinPattern = max(veinNoise1, veinNoise2);
 
     // Veins are visible as thin high-contrast lines

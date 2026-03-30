@@ -1,6 +1,7 @@
 {
   "name": "@morphaze/ml-shared-types",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "Shared type definitions for ML models. No model code, no runtime dependencies.",
   "private": true,
   "type": "module",

@@ -1,6 +1,7 @@
 {
   "name": "@morphaze/dashboard",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "description": "Developer dashboard — project management, API keys, usage analytics, billing",
   "type": "module",

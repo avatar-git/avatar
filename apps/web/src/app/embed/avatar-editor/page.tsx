@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -30,6 +30,13 @@ export default function EmbedAvatarEditor() {
 
   const [state, setState] = useState<EditorState>("idle");
   const [errorMsg, setErrorMsg] = useState("");
+
+  // ── Compute parent origin once for inbound message validation ────
+  const parentOrigin = useMemo(() => {
+    try {
+      return document.referrer ? new URL(document.referrer).origin : null;
+    } catch { return null; }
+  }, []);
 
   // ── Notify parent ─────────────────────────────────────────────────
   const notifyParent = useCallback((eventName: string, data: unknown) => {
@@ -215,6 +222,9 @@ export default function EmbedAvatarEditor() {
   // ── PostMessage listener ──────────────────────────────────────────
   useEffect(() => {
     const handler = (event: MessageEvent) => {
+      // Validate origin: only accept messages from the parent that loaded this iframe
+      if (parentOrigin && event.origin !== parentOrigin) return;
+
       const data = event.data;
       if (data?.source !== "morphaze-avatar-sdk-parent") return;
 

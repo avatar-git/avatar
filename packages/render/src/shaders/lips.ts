@@ -103,8 +103,10 @@ export function createLipMaterial(config?: LipShaderConfig): MeshPhysicalMateria
     material.normalScale?.set(0.5, 0.5); // Subtle wrinkle depth
   }
 
-  // Override with dedicated normal map if provided separately
-  if (normalMap) {
+  // Override with dedicated normal map only if lipDetailMap was not already applied.
+  // lipDetailMap is the more specific lip texture (tiled vertical wrinkle detail),
+  // so it takes priority over the generic normalMap when both are provided.
+  else if (normalMap) {
     material.normalMap = normalMap;
   }
 

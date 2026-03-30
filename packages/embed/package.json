@@ -1,6 +1,7 @@
 {
   "name": "@morphaze/avatar-embed",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "description": "Embeddable avatar creation widget — drop-in iframe for any website",
   "type": "module",

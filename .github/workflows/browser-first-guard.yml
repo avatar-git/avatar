@@ -96,8 +96,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Lint placeholder
-        run: echo "lint job pending eslint config"
+      - name: Lint (basic checks)
+        run: |
+          echo "Running basic code quality checks..."
+          # Check for console.log in production code (excluding tests and configs)
+          ! grep -r "console\.log" packages/*/src/ apps/*/src/ --include="*.ts" --include="*.tsx" -l | grep -v ".test." | grep -v "logger" | grep -v "analytics" | head -5 || echo "Warning: console.log found in production code"
+          # Check for TODO/FIXME/HACK comments count
+          echo "TODO count: $(grep -r 'TODO\|FIXME\|HACK' packages/*/src/ apps/*/src/ --include='*.ts' --include='*.tsx' -c 2>/dev/null | tail -1)"
+          echo "Basic lint checks complete"
 
   smoke-tests:
     name: Browser-First Smoke Tests

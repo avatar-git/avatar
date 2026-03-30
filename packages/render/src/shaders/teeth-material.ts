@@ -10,6 +10,17 @@
  * leveraging clearcoat, transmission, and attenuation for SSS effects.
  *
  * Covers items: #251 (mouth interior), #283 (PBR materials)
+ *
+ * Teeth, gum, and tongue materials use standard MeshPhysicalMaterial
+ * (not TSL MeshPhysicalNodeMaterial) because:
+ * 1. Mouth interior geometry is mostly occluded by lips
+ * 2. PBR properties (IOR, clearcoat, SSS attenuation) work identically
+ *    on both WebGPU and WebGL backends via Three.js abstraction
+ * 3. TSL node graphs add complexity without visual benefit for
+ *    small, mostly-hidden geometry
+ *
+ * If advanced per-pixel effects (procedural saliva, blood flow) are
+ * needed in future, upgrade to MeshPhysicalNodeMaterial at that time.
  */
 
 import { MeshPhysicalMaterial, Color, type Texture } from "three";

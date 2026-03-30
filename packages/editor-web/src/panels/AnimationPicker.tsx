@@ -1,0 +1,101 @@
+/**
+ * Animation Picker — Browse and preview Mixamo animations.
+ *
+ * Animations are GLB files stored on R2 CDN, loaded on-demand.
+ * Uses AnimationController.playBody() for preview with crossfade.
+ *
+ * Categories: Idle, Walk, Dance, Gesture, Custom
+ */
+
+export interface AnimationClip {
+  id: string;
+  name: string;
+  category: 'idle' | 'walk' | 'dance' | 'gesture' | 'custom';
+  duration: number;      // seconds
+  loopable: boolean;
+  glbUrl: string;        // R2 CDN URL to animation GLB
+  thumbnail?: string;
+}
+
+export const DEFAULT_ANIMATIONS: AnimationClip[] = [
+  { id: 'idle_breathe', name: 'Breathing Idle', category: 'idle', duration: 4.0, loopable: true, glbUrl: '' },
+  { id: 'idle_look', name: 'Looking Around', category: 'idle', duration: 6.0, loopable: true, glbUrl: '' },
+  { id: 'idle_shift', name: 'Weight Shift', category: 'idle', duration: 3.5, loopable: true, glbUrl: '' },
+  { id: 'walk_casual', name: 'Casual Walk', category: 'walk', duration: 1.2, loopable: true, glbUrl: '' },
+  { id: 'walk_confident', name: 'Confident Walk', category: 'walk', duration: 1.0, loopable: true, glbUrl: '' },
+  { id: 'dance_hip_hop', name: 'Hip Hop', category: 'dance', duration: 4.0, loopable: true, glbUrl: '' },
+  { id: 'dance_salsa', name: 'Salsa', category: 'dance', duration: 5.0, loopable: true, glbUrl: '' },
+  { id: 'gesture_wave', name: 'Wave', category: 'gesture', duration: 2.0, loopable: false, glbUrl: '' },
+  { id: 'gesture_thumbsup', name: 'Thumbs Up', category: 'gesture', duration: 1.5, loopable: false, glbUrl: '' },
+  { id: 'gesture_talk', name: 'Talking', category: 'gesture', duration: 3.0, loopable: true, glbUrl: '' },
+];
+
+const CATEGORIES = ['idle', 'walk', 'dance', 'gesture', 'custom'] as const;
+
+interface AnimationPickerProps {
+  currentAnimId: string | null;
+  animations: AnimationClip[];
+  onSelectAnimation: (animId: string | null) => void;
+}
+
+export function AnimationPicker({ currentAnimId, animations, onSelectAnimation }: AnimationPickerProps) {
+  return (
+    <div style={styles.container}>
+      <h3 style={styles.sectionTitle}>Animations</h3>
+
+      {CATEGORIES.map((cat) => {
+        const clips = animations.filter((a) => a.category === cat);
+        if (clips.length === 0) return null;
+        return (
+          <div key={cat}>
+            <h4 style={styles.catTitle}>{cat.charAt(0).toUpperCase() + cat.slice(1)}</h4>
+            <div style={styles.list}>
+              {clips.map((clip) => (
+                <button
+                  key={clip.id}
+                  style={{
+                    ...styles.clipBtn,
+                    ...(currentAnimId === clip.id ? styles.clipActive : {}),
+                  }}
+                  onClick={() => onSelectAnimation(currentAnimId === clip.id ? null : clip.id)}
+                >
+                  <span style={styles.clipName}>{clip.name}</span>
+                  <span style={styles.clipDuration}>{clip.duration.toFixed(1)}s</span>
+                  {clip.loopable && <span style={styles.loopBadge}>↻</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+
+      <button
+        style={styles.stopBtn}
+        onClick={() => onSelectAnimation(null)}
+      >
+        ⏹ Stop Animation
+      </button>
+    </div>
+  );
+}
+
+const styles: Record<string, React.CSSProperties> = {
+  container: { padding: 12 },
+  sectionTitle: { fontSize: 13, fontWeight: 600, color: '#999', textTransform: 'uppercase' as const, letterSpacing: 1, marginBottom: 8 },
+  catTitle: { fontSize: 11, color: '#666', marginTop: 12, marginBottom: 4, textTransform: 'uppercase' as const },
+  list: { display: 'flex', flexDirection: 'column', gap: 4 },
+  clipBtn: {
+    display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px',
+    borderRadius: 6, border: '1px solid #222', background: '#111',
+    color: '#ccc', cursor: 'pointer', fontSize: 12, textAlign: 'left' as const,
+  },
+  clipActive: { borderColor: '#7c3aed', background: '#1a0f2e' },
+  clipName: { flex: 1 },
+  clipDuration: { color: '#555', fontSize: 10 },
+  loopBadge: { color: '#555', fontSize: 12 },
+  stopBtn: {
+    marginTop: 12, width: '100%', padding: '8px 0', borderRadius: 6,
+    border: '1px solid #333', background: 'transparent', color: '#888',
+    cursor: 'pointer', fontSize: 12,
+  },
+};

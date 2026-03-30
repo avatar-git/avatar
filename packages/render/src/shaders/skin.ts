@@ -306,6 +306,16 @@ export function createSkinMaterial(config: SkinShaderConfig): MeshPhysicalNodeMa
   // would be blended per-region. Here we support a single composite
   // wrinkle map for simplicity.
 
+  /**
+   * Wrinkle map channel layout (packed format):
+   * - R: wrinkle intensity mask (0 = no wrinkle, 1 = full wrinkle)
+   * - RG: wrinkle normal direction (decoded as (R*2-1, G*2-1))
+   * Note: R is used for both mask and normal X, creating correlated
+   * intensity-direction. This is acceptable for most wrinkle patterns
+   * where deeper wrinkles naturally align with stronger normal deviation.
+   * For independent mask control, use the alpha channel of wrinkleMap
+   * as an override mask (future enhancement).
+   */
   if (config.wrinkleMap) {
     const wrinkleSample = texture(config.wrinkleMap, baseUV);
     // Use red channel as wrinkle mask intensity

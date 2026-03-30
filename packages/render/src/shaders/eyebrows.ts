@@ -31,13 +31,15 @@ export interface EyebrowConfig {
   thickness?: number;
   /** Growth direction for anisotropic highlight orientation */
   growthDirection?: EyebrowGrowthDirection;
-  /** Eyebrow density multiplier (informational — affects card count at geometry stage) */
-  density?: number;
   /** Hair alpha texture (grayscale strand map with alpha channel) */
   strandMap?: Texture;
   /** Anisotropy map for per-texel direction control */
   anisotropyMap?: Texture;
 }
+
+// Note: `density` was removed from EyebrowConfig. Eyebrow density affects
+// card count at the geometry generation stage, not the material shader.
+// Pass density to the geometry builder instead.
 
 /**
  * Map growth direction to anisotropy rotation in radians.

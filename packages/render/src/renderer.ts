@@ -425,6 +425,16 @@ export class AvatarRenderer {
     return this.scene;
   }
 
+  /** Get the underlying WebGL renderer (for screenshot / video capture). */
+  getRenderer(): WebGLRenderer | null {
+    return this.renderer;
+  }
+
+  /** Get the active camera (for screenshot capture). */
+  getCamera(): PerspectiveCamera {
+    return this.camera;
+  }
+
   /**
    * Stop the render loop.
    */

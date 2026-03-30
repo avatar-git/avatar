@@ -53,6 +53,13 @@ export interface VignetteConfig {
   smoothness?: number;  // Falloff smoothness (default 0.9)
 }
 
+/**
+ * Note: bloom, filmGrain, and vignette default to ENABLED if their
+ * config object is provided without an explicit `enabled: false`.
+ * To disable, pass `{ enabled: false }` for each effect.
+ * To disable all post-processing, set `enablePostProcessing: false`
+ * on the AvatarRenderConfig instead.
+ */
 export interface PostProcessingConfig {
   bloom?: BloomConfig;
   dof?: DoFConfig;

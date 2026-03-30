@@ -1,6 +1,7 @@
 {
   "name": "@morphaze/avatar-editor-web",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "description": "In-browser 3D avatar customization editor with hair, clothing, body sliders, and face fine-tuning",
   "type": "module",
@@ -15,11 +16,13 @@
     "three": "^0.171.0",
     "@react-three/fiber": "^9.0.0",
     "@react-three/drei": "^9.0.0",
-    "@morphaze/avatar-sdk": "workspace:*"
+    "@morphaze/avatar-sdk": "workspace:*",
+    "@morphaze/render": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.171.0",
     "@vitejs/plugin-react": "^4.3.0",
     "typescript": "^5.7.0",
     "vite": "^6.0.0"

@@ -14,6 +14,7 @@
 
 import { createLipMaterial } from './shaders/lips';
 import { createEyebrowMaterial } from './shaders/eyebrows';
+import { createToothMaterial, createGumMaterial, createTongueMaterial } from './shaders/teeth-material.js';
 
 type MeshPhysicalMaterial = import('three').MeshPhysicalMaterial;
 type MeshStandardMaterial = import('three').MeshStandardMaterial;
@@ -137,48 +138,22 @@ export function applyMetaHumanMaterials(
 
     // ── TEETH Material (#251) — wet enamel with translucency ──
     if (identifier.includes('teeth')) {
-      child.material.roughness = 0.15;
-      child.material.metalness = 0.0;
-      child.material.clearcoat = 0.9;
-      child.material.clearcoatRoughness = 0.05;
-      child.material.transmission = 0.1;
-      child.material.thickness = 0.5;
-      child.material.ior = 1.63;
-      child.material.sheen = 0.1;
-      const { Color: C } = require('three');
-      child.material.sheenColor = new C(1.0, 0.98, 0.95);
-      child.material.attenuationColor = new C(0.9, 0.85, 0.7);
-      child.material.attenuationDistance = 3.0;
+      child.material = createToothMaterial();
+      child.castShadow = true;
       return;
     }
 
     // ── GUM Material (#251) — soft tissue with SSS ──
     if (identifier.includes('gum')) {
-      child.material.roughness = 0.7;
-      child.material.metalness = 0.0;
-      child.material.transmission = 0.05;
-      child.material.thickness = 2.0;
-      const { Color: C2 } = require('three');
-      child.material.attenuationColor = new C2(0.9, 0.2, 0.15);
-      child.material.attenuationDistance = 1.5;
-      child.material.sheen = 0.3;
-      child.material.sheenColor = new C2(0.8, 0.4, 0.4);
-      child.material.clearcoat = 0.15;
-      child.material.clearcoatRoughness = 0.3;
+      child.material = createGumMaterial();
+      child.castShadow = true;
       return;
     }
 
     // ── TONGUE Material (#251) — papillae surface with wet clearcoat ──
     if (identifier.includes('tongue')) {
-      child.material.roughness = 0.8;
-      child.material.metalness = 0.0;
-      child.material.clearcoat = 0.35;
-      child.material.clearcoatRoughness = 0.2;
-      child.material.transmission = 0.03;
-      child.material.thickness = 3.0;
-      const { Color: C3 } = require('three');
-      child.material.attenuationColor = new C3(0.85, 0.15, 0.1);
-      child.material.attenuationDistance = 2.0;
+      child.material = createTongueMaterial();
+      child.castShadow = true;
       return;
     }
 

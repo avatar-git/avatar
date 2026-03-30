@@ -11,6 +11,7 @@ import { AvatarScene } from './scenes/AvatarScene';
 import { FaceSliders } from './panels/FaceSliders';
 import { BodySliders, DEFAULT_BODY, type BodyParams } from './panels/BodySliders';
 import { HairSelector, DEFAULT_HAIRS, type HairAsset } from './panels/HairSelector';
+import { FacialHairSelector, FACIAL_HAIR_PRESETS, type FacialHairPreset } from './panels/FacialHairSelector';
 import { ClothingSelector, type ClothingAsset } from './panels/ClothingSelector';
 import { TextureLayers, type TextureLayer } from './panels/TextureLayers';
 import { SceneSelector, DEFAULT_SCENES } from './panels/SceneSelector';
@@ -22,12 +23,13 @@ import { ExportDialog } from './export/ExportDialog';
 import { MirrorMode } from './panels/MirrorMode';
 import { useFaceTracking } from './hooks/useFaceTracking';
 
-type Tab = 'face' | 'body' | 'hair' | 'clothing' | 'shoes' | 'glasses' | 'animation' | 'scene' | 'mirror';
+type Tab = 'face' | 'body' | 'hair' | 'beard' | 'clothing' | 'shoes' | 'glasses' | 'animation' | 'scene' | 'mirror';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'face', label: 'Face', icon: '👤' },
   { id: 'body', label: 'Body', icon: '🧍' },
   { id: 'hair', label: 'Hair', icon: '💇' },
+  { id: 'beard', label: 'Beard', icon: '🧔' },
   { id: 'clothing', label: 'Clothes', icon: '👕' },
   { id: 'shoes', label: 'Shoes', icon: '👟' },
   { id: 'glasses', label: 'Glasses', icon: '👓' },
@@ -56,6 +58,9 @@ export function App() {
   // Clothing
   const [equippedItems, setEquippedItems] = useState<Record<string, string>>({});
   const [availableClothing] = useState<ClothingAsset[]>([]);
+
+  // Facial hair
+  const [currentFacialHairId, setCurrentFacialHairId] = useState<string | null>(null);
 
   // Texture layers
   const [textureLayers, setTextureLayers] = useState<TextureLayer[]>([]);
@@ -192,6 +197,12 @@ export function App() {
                 currentHairId={currentHairId}
                 availableHairs={availableHairs}
                 onSelectHair={setCurrentHairId}
+              />
+            )}
+            {activeTab === 'beard' && (
+              <FacialHairSelector
+                currentPresetId={currentFacialHairId}
+                onSelectPreset={(preset) => setCurrentFacialHairId(preset.id)}
               />
             )}
             {activeTab === 'clothing' && (

@@ -1,8 +1,28 @@
 # Canary Report: Full-Body Avatar System Expansion
 
 **Date:** 2026-03-30
-**Author:** Product Canary (automated reconnaissance)
+**Author:** Product Canary (automated reconnaissance) + Design Agent (UI screens)
 **Scope:** Full-body avatar capture, Blender+Mixamo pipeline, scene system, infrastructure
+
+---
+
+## 0. Design Agent Deliverables (UI Screens)
+
+**Status:** COMPLETE -- 5 high-fidelity TSX screen components delivered.
+
+| # | Screen | File | Key Features |
+|---|--------|------|-------------|
+| 1 | Body Selection | `apps/web/src/components/body/BodySelectionScreen.tsx` | Two-path entry (Free presets / Premium capture), 20 preset grid with SVG silhouettes, BMI panel, camera capture with body-outline guide |
+| 2 | Body Customization | `apps/web/src/components/body/BodyCustomizationPanel.tsx` | 10 proportion sliders (matches FaceSliders pattern), 5 quick presets, height slider, weight/BMI estimation |
+| 3 | Scene Builder | `apps/web/src/components/scene/SceneBuilderScreen.tsx` | 3-tab (Environment/Props/Lighting), 14 HDRI environments, 12 draggable props, time-of-day slider, weather toggles, inline AI copilot |
+| 4 | Animation Library | `apps/web/src/components/animation/AnimationLibraryScreen.tsx` | 7 category tabs, 21 clips with hover preview, blend mode (upper/lower body), Enterprise capture button |
+| 5 | AI Scene Copilot | `apps/web/src/components/scene/AISceneCopilot.tsx` | Floating chat panel, scene preview cards with Apply button, generation progress bar, 6 suggested prompts |
+
+**Integration changes:**
+- `apps/web/src/components/editor/EditorLayout.tsx` -- imports and routes to BodyCustomizationPanel, SceneBuilderScreen, AnimationLibraryScreen
+- `apps/web/src/components/editor/CategoryNav.tsx` -- added "Scene" category with globe icon
+
+All components follow the existing design system: `#0A0E17` bg, `#6366F1` indigo, `#06B6D4` cyan, glassmorphic panels, Framer Motion spring physics, Manrope headings, Inter body text.
 
 ---
 

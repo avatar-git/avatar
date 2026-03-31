@@ -440,7 +440,7 @@ export const AvatarViewport: React.FC<AvatarViewportProps> = ({
         <CameraRig autoRotate={autoRotate} controlsRef={controlsRef} />
         <ScreenshotHelper screenshotRef={screenshotRef} />
 
-        <Environment preset="studio" background={false} />
+        <Environment files="/env/studio.hdr" background={false} />
 
         <Suspense fallback={<LoadingIndicator />}>
           {glbUrl ? <AvatarModel url={glbUrl} /> : <PlaceholderFigure />}

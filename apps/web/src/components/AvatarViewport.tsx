@@ -346,7 +346,7 @@ export default function AvatarViewport(props: AvatarViewportProps) {
         {/* Task 3: Rim light for specular highlights on skin edges (bloom approximation) */}
         <directionalLight position={[-1, 0.5, -2]} intensity={0.4} color="#ffeedd" />
         <hemisphereLight args={["#b8c9e8", "#2d1f14", 0.5]} />
-        <Environment preset="studio" />
+        <Environment files="/env/studio.hdr" />
         <PostProcessingController />
         <FLAMEMesh {...props} />
         <OrbitControls

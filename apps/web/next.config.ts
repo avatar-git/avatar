@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
     "@morphaze/flame",
     "@morphaze/avatar",
     "@morphaze/render",
+    "@morphaze/workers",
+    "@morphaze/avatar-editor-web",
   ],
   webpack: (config) => {
     // ONNX Runtime Web needs these fallbacks

@@ -1,0 +1,7 @@
+{
+  "numVerts": 38365,
+  "numFaces": 60533,
+  "numShapeParams": 40,
+  "numExprParams": 10,
+  "triDtype": "uint32"
+}

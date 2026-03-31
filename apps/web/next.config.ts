@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
       path: false,
       crypto: false,
     };
+    // Resolve .js → .ts for TypeScript ESM-style imports in local packages
+    config.resolve.extensionAlias = {
+      ".js": [".ts", ".tsx", ".js"],
+      ".jsx": [".tsx", ".jsx"],
+    };
     return config;
   },
   // Headers for SharedArrayBuffer (required for WASM threads) + security headers

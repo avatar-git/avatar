@@ -44,6 +44,7 @@ const FLAME_FILES = new Set([
 const ONNX_FILES = new Set([
   'tddfa_mb1.onnx', 'tddfa_mb1_int8.onnx',
   'deca_coarse.onnx', 'deca_coarse_fp16.onnx',
+  'arcface_r50_fp16.onnx',
   'face_seg.onnx', 'face_seg_int8.onnx',
   'gfpgan_1.4.onnx', 'audio2face.onnx',
 ]);

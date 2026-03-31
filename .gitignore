@@ -22,6 +22,12 @@ out/
 models/*.onnx
 models/flame/*.bin
 models/mapping.json
+apps/web/public/models/
+
+# Export runs + notebooks + reports (local artifacts, not in git)
+export_runs/
+notebooks/
+reports/
 
 # Vendor repos (cloned separately, not committed)
 vendor/

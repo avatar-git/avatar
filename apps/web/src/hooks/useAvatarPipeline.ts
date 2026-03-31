@@ -495,7 +495,21 @@ let _onnxSessionManager: ONNXSessionManager | null = null;
 let _decaEncoder: DECACoarseEncoder | null = null;
 let _decaLoadPromise: Promise<void> | null = null;
 
-const DECA_MODEL_URL = "/models/deca_coarse_fp16.onnx";
+const DECA_MODEL_CDN = "/models/deca_coarse_fp16.onnx";
+const DECA_MODEL_FALLBACK = "/api/flame/deca_coarse_fp16.onnx";
+
+/**
+ * Resolve an ONNX model URL: try CDN/static path first, fall back to API proxy.
+ * CDN path works locally (served from public/). On Vercel, models are excluded
+ * by .vercelignore so it 404s → falls back to /api/flame/ which proxies from R2.
+ */
+async function resolveONNXModelUrl(cdnUrl: string, fallbackUrl: string): Promise<string> {
+  try {
+    const res = await fetch(cdnUrl, { method: "HEAD" });
+    if (res.ok) return cdnUrl;
+  } catch { /* CDN unreachable */ }
+  return fallbackUrl;
+}
 
 /**
  * Last execution origin reported by the ONNX session manager.
@@ -570,7 +584,8 @@ async function runDECAInference(photo: ImageData): Promise<{
         );
       };
 
-      _decaEncoder = new DECACoarseEncoder(_onnxSessionManager, DECA_MODEL_URL);
+      const decaUrl = await resolveONNXModelUrl(DECA_MODEL_CDN, DECA_MODEL_FALLBACK);
+      _decaEncoder = new DECACoarseEncoder(_onnxSessionManager, decaUrl);
       // C-4 FIX: Pass pinned SHA256 hash for model integrity verification.
       // Prevents model supply chain attacks by rejecting tampered ONNX files.
       const decaHash = getModelHash('deca_coarse_fp16.onnx');
@@ -617,7 +632,8 @@ let _arcfaceLoadPromise: Promise<void> | null = null;
 /** The selfie embedding from the most recent processPhoto call */
 let _selfieEmbedding: Float32Array | null = null;
 
-const ARCFACE_MODEL_URL = "/models/arcface_r50_fp16.onnx";
+const ARCFACE_MODEL_CDN = "/models/arcface_r50_fp16.onnx";
+const ARCFACE_MODEL_FALLBACK = "/api/flame/arcface_r50_fp16.onnx";
 
 /**
  * Compute identity embedding from a face crop using ArcFace.
@@ -631,7 +647,8 @@ async function computeIdentityEmbedding(faceCrop: ImageData): Promise<Float32Arr
         const { IdentityEncoder, ONNXSessionManager } = await import("@morphaze/ml-core");
         // Reuse existing session manager if available, otherwise create new
         const sm = _onnxSessionManager ?? new ONNXSessionManager();
-        _arcfaceEncoder = new IdentityEncoder(sm, ARCFACE_MODEL_URL);
+        const arcfaceUrl = await resolveONNXModelUrl(ARCFACE_MODEL_CDN, ARCFACE_MODEL_FALLBACK);
+        _arcfaceEncoder = new IdentityEncoder(sm, arcfaceUrl);
         await _arcfaceEncoder.load();
         console.log("[Morphaze] ArcFace identity encoder loaded");
       })();

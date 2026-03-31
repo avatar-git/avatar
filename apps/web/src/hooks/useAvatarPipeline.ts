@@ -306,8 +306,17 @@ async function computeFLAMEMeshDirect(
   const startTime = performance.now();
 
   // 1. Load FLAME model via FLAMELoader (handles all binary data + caching)
+  // Probe CDN first; on Vercel the /models/flame/ path is not served (excluded from git),
+  // so fall back to /api/flame/ proxy which fetches from authenticated R2.
   const { FLAMELoader, FLAMEModel } = await import("@morphaze/flame");
-  const flameLoader = new FLAMELoader({ baseUrl: FLAME_CDN_URL, numShapeParams: 100, numExprParams: 50 });
+  let flameBaseUrl = FLAME_CDN_URL;
+  try {
+    const probe = await fetch(`${FLAME_CDN_URL}/v_template.bin`, { method: "HEAD" });
+    if (!probe.ok) flameBaseUrl = FLAME_FALLBACK_URL;
+  } catch {
+    flameBaseUrl = FLAME_FALLBACK_URL;
+  }
+  const flameLoader = new FLAMELoader({ baseUrl: flameBaseUrl, numShapeParams: 100, numExprParams: 50 });
   const flameData = await flameLoader.load();
   const flameModel = new FLAMEModel(flameData);
 

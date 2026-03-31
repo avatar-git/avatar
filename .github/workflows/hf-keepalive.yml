@@ -1,0 +1,23 @@
+name: HF Space Keep-Alive
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'  # every 10 minutes
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping HF Space
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            https://prodya-avatar-avatar-restyle.hf.space/ \
+            --max-time 10 || echo "000")
+          echo "Space status: $STATUS"
+          # 200 = warm, 503 = sleeping/waking (normal), anything else = problem
+          if [ "$STATUS" = "200" ] || [ "$STATUS" = "503" ]; then
+            echo "Space is reachable"
+          else
+            echo "WARNING: Space returned unexpected status $STATUS"
+          fi

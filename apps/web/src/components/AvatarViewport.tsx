@@ -221,7 +221,7 @@ function FLAMEMesh({
         map={texMap}
         /* Normal map from FLAME geometry for wrinkle-level surface detail */
         normalMap={normalMapTex}
-        normalScale={normalMapTex ? new THREE.Vector2(1.0, 1.0) : undefined}
+        normalScale={normalMapTex ? new THREE.Vector2(1.4, 1.4) : undefined}
         /* Baked ambient occlusion for cavity darkening (eye sockets, nostrils, chin) */
         aoMap={aoMapTex}
         aoMapIntensity={aoMapTex ? 1.2 : undefined}
@@ -236,14 +236,14 @@ function FLAMEMesh({
         ior={1.4}
         /* --- Specular/roughness for realistic skin (Team B) --- */
         /* Slightly lower roughness for more specular response; real skin is ~0.5-0.7 */
-        roughness={0.65}
-        metalness={0.02}
+        roughness={0.55}
+        metalness={0.01}
         /* Skin oil layer — clearcoat simulates the thin sebum film on skin */
-        clearcoat={0.15}
-        clearcoatRoughness={0.3}
+        clearcoat={0.2}
+        clearcoatRoughness={0.25}
         /* Velvet-like skin sheen (subsurface scattering visual approximation) */
-        sheen={0.3}
-        sheenRoughness={0.5}
+        sheen={0.35}
+        sheenRoughness={0.4}
         sheenColor={new THREE.Color("#ffccaa")}
         side={THREE.DoubleSide}
       />
@@ -320,7 +320,7 @@ export default function AvatarViewport(props: AvatarViewportProps) {
         dpr={[1, 2]}
         frameloop={pageVisible ? "always" : "never"}
         shadows
-        camera={{ position: [0, 0.05, 0.6], fov: 35, near: 0.01, far: 10 }}
+        camera={{ position: [0, 0.08, 0.45], fov: 40, near: 0.01, far: 10 }}
         style={{ background: "linear-gradient(180deg, #0b1325 0%, #060e20 100%)" }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.1 }}
       >
@@ -351,13 +351,16 @@ export default function AvatarViewport(props: AvatarViewportProps) {
         <FLAMEMesh {...props} />
         <OrbitControls
           enablePan={false}
-          minDistance={0.15}
-          maxDistance={1.0}
-          target={[0, 0, 0]}
+          minDistance={0.3}
+          maxDistance={2.5}
+          target={[0, 0.02, 0]}
           autoRotate
-          autoRotateSpeed={0.5}
+          autoRotateSpeed={0.8}
           enableDamping
-          dampingFactor={0.05}
+          dampingFactor={0.08}
+          zoomSpeed={0.6}
+          minPolarAngle={Math.PI * 0.15}
+          maxPolarAngle={Math.PI * 0.85}
         />
         {/* Ground contact shadow hint */}
         {/* TODO L-4: This mesh is not in FLAMEMesh disposal scope — may leak on error boundary unmount */}

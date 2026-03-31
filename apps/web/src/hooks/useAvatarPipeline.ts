@@ -427,7 +427,7 @@ async function computeFLAMEMeshDirect(
   // 7. Generate texture using REST-POSE vertices + DECA camera params.
   //    Uses original FLAME-space vertices + DECA camera params for correct
   //    face-to-UV mapping. Eyes, nose, mouth will appear in correct UV positions.
-  const texSize = mode === "ultra" ? 2048 : mode === "standard" ? 1024 : 1024;
+  const texSize = mode === "ultra" ? 2048 : mode === "standard" ? 2048 : 1024;
   const texture = projectTextureUV(photo, texSize, verticesForProjection, faces, uvs, cameraParams);
 
   // 8. Pose already applied by FLAMEModel.forward() — includes global rotation,
@@ -1476,7 +1476,7 @@ export function useAvatarPipeline() {
 
       setState({
         status: "detecting-face",
-        progress: 10,
+        progress: 5,
         result: null,
         error: null,
         verificationScore: null,
@@ -1484,13 +1484,19 @@ export function useAvatarPipeline() {
       });
 
       try {
-        setState((s) => ({ ...s, status: "detecting-face", progress: 20 }));
+        setState((s) => ({ ...s, status: "detecting-face", progress: 10 }));
         if (abortRef.current) return;
 
-        setState((s) => ({ ...s, status: "predicting-params", progress: 40 }));
+        // Allow UI to render the "detecting-face" state before heavy work
+        await new Promise((r) => setTimeout(r, 80));
+
+        setState((s) => ({ ...s, status: "predicting-params", progress: 25 }));
         if (abortRef.current) return;
 
-        setState((s) => ({ ...s, status: "building-mesh", progress: 60 }));
+        // Allow UI to render "predicting-params" before mesh build
+        await new Promise((r) => setTimeout(r, 80));
+
+        setState((s) => ({ ...s, status: "building-mesh", progress: 40 }));
 
         const result = await computeFLAMEMeshDirect(photo, mode);
 
@@ -1519,14 +1525,14 @@ export function useAvatarPipeline() {
 
         if (abortRef.current) return;
 
-        setState((s) => ({ ...s, status: "generating-texture", progress: 80 }));
+        setState((s) => ({ ...s, status: "generating-texture", progress: 65 }));
 
         // Mode-specific identity verification:
         // - Quick: basic quality check only (fast, ~0ms overhead)
         // - Standard: ArcFace identity encoding + quality check (~200ms)
         // - Ultra: ArcFace + higher quality thresholds + 2048px texture (~500ms)
         if (mode !== "quick") {
-          setState((s) => ({ ...s, status: "verifying-identity", progress: 90 }));
+          setState((s) => ({ ...s, status: "verifying-identity", progress: 80 }));
           // Pre-load ArcFace for standard/ultra — this kicks off the model download
           // in parallel with quality checks below, so it's ready when we need it
           computeIdentityEmbedding(photo).catch(() => {});

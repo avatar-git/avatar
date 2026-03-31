@@ -94,6 +94,22 @@ When adding new ONNX models:
 - `apps/web/public/models/` is gitignored — local models are for dev only, production reads from R2
 - `models/`, `export_runs/`, `notebooks/`, `reports/` are all gitignored
 
+### Pending platform actions (require human + Cloudflare/HF dashboard — NOT done yet)
+
+These are known gaps. Do NOT write code that assumes they are complete:
+
+#### 1. R2 public bucket access — NOT enabled yet
+
+The R2 bucket is currently private. Once enabled (via Cloudflare dashboard → R2 → Public Access), a `pub-*.r2.dev` or `cdn.morphaze.com` URL will be available and the `/api/flame/` proxy can be retired. Until then, all browser model access MUST go through the `/api/flame/` proxy. Do not add a `/models/*` Vercel rewrite pointing to the S3 endpoint — it requires auth and will 400.
+
+#### 2. HF Space org migration — NOT done yet
+
+The Space is currently at `prodya/Avatar-restyle` → `https://prodya-avatar-avatar-restyle.hf.space`. It has NOT been migrated to `morphaze/avatar-preprocess`. Always use the `prodya-avatar-avatar-restyle.hf.space` URL in env vars and code until migration is confirmed. Do not change Space URLs without verifying the new Space is live first.
+
+#### 3. HF Space keep-alive — NOT set up yet
+
+The free-tier Space sleeps after inactivity (cold start: 30–60s). No automated ping is configured. The `hf-space-client.ts` already handles retries on 503. Do not assume the Space is warm. If adding latency-sensitive features that depend on the Space, note the cold-start risk in code comments.
+
 ## Health Checks
 
 ```bash

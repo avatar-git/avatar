@@ -1,0 +1,1122 @@
+# Morphaze Architecture & Delivery Checklist
+
+> 1000 concrete, testable, architecture-relevant items across all system layers.
+> Legend: [E] = Exists, [P] = Partial, [M] = Missing, [S] = Simulated
+
+---
+
+## A. MONOREPO & WORKSPACE HEALTH (001–040)
+
+- [ ] 001. [E] pnpm-workspace.yaml lists all packages/* and apps/* directories
+- [ ] 002. [E] turbo.json defines build, dev, lint, typecheck tasks with correct dependency graph
+- [ ] 003. [M] Root .eslintrc.js or eslint.config.js shared across all packages
+- [ ] 004. [M] Root .prettierrc shared across all packages
+- [ ] 005. [M] Husky + lint-staged for pre-commit hooks (formatting + lint)
+- [ ] 006. [M] Changesets or conventional-commits for versioning
+- [ ] 007. [M] Each package has a README.md describing purpose and API
+- [ ] 008. [E] .nvmrc pins Node 20
+- [ ] 009. [E] Root package.json specifies pnpm ≥9.15.0
+- [ ] 010. [M] Root package.json specifies engines.node ≥20.0.0
+- [ ] 011. [M] `pnpm install --frozen-lockfile` succeeds in CI without network
+- [ ] 012. [E] .gitignore excludes node_modules, .next, dist, .turbo, vendor/, *.onnx
+- [ ] 013. [P] .vercelignore excludes large model files (models/flame_raw, vendor)
+- [ ] 014. [M] Stale files `=0.4.0` and `=1.14.0` in root should be removed (pip artifact)
+- [ ] 015. [M] Package versions should be ≥0.1.0 (currently all 0.0.0)
+- [ ] 016. [E] TypeScript strict mode enabled in all packages
+- [ ] 017. [M] `pnpm turbo build` succeeds cleanly for all packages from clean state
+- [ ] 018. [M] `pnpm turbo typecheck` passes for all packages
+- [ ] 019. [M] `pnpm turbo lint` passes for all packages
+- [ ] 020. [M] Circular dependency detection (madge or similar) in CI
+- [ ] 021. [M] Bundle size tracking per package (size-limit or bundlewatch)
+- [ ] 022. [E] Workspace protocol (`workspace:*`) used for internal deps
+- [ ] 023. [M] Dependency audit: `pnpm audit` has no high/critical vulnerabilities
+- [ ] 024. [M] License audit: all production dependencies are OSI-approved
+- [ ] 025. [M] Renovate or Dependabot configured for dependency updates
+- [ ] 026. [M] `.env.example` file documents all required environment variables
+- [ ] 027. [M] `.env.test` provides safe defaults for test execution
+- [ ] 028. [E] Turbo remote caching ready (no custom config needed)
+- [ ] 029. [M] Docker Compose for local full-stack development
+- [ ] 030. [M] Makefile or justfile for common dev commands
+- [ ] 031. [M] Contributing guide (CONTRIBUTING.md)
+- [ ] 032. [M] Architecture decision records (ADR) directory
+- [ ] 033. [M] Package dependency graph visualization generated in CI
+- [ ] 034. [M] Build time tracking (Turbo run summary analyzed)
+- [ ] 035. [M] Import path aliases consistent across packages (@morphaze/*)
+- [ ] 036. [E] Next.js transpilePackages configured for internal packages
+- [ ] 037. [M] Webpack/Vite aliases resolve @morphaze/* correctly in all apps
+- [ ] 038. [M] Test runner configured at monorepo level (vitest workspace)
+- [ ] 039. [M] Coverage thresholds enforced per package
+- [ ] 040. [M] Snapshot of workspace dependency graph committed
+
+---
+
+## B. BACKEND — API DESIGN (041–090)
+
+- [ ] 041. [E] Express server exports all routers from packages/server/src/index.ts
+- [ ] 042. [E] REST endpoints follow /v1/ prefix convention
+- [ ] 043. [E] POST /v1/sessions creates capture session
+- [ ] 044. [E] POST /v1/sessions/:id/frames/:idx uploads individual frame
+- [ ] 045. [E] POST /v1/jobs/reconstruct starts reconstruction job
+- [ ] 046. [E] GET /v1/jobs/:id returns job status
+- [ ] 047. [E] GET /v1/jobs/:id/stream opens SSE connection
+- [ ] 048. [E] POST /v1/avatar/generate triggers Deep Stack
+- [ ] 049. [E] GET /v1/avatar/status/:id returns Deep Stack progress
+- [ ] 050. [E] GET /v1/avatar/delivery/:id returns presigned URL + decrypt params
+- [ ] 051. [E] POST /v1/conform/submit starts MetaHuman conform
+- [ ] 052. [E] GET /v1/conform/:id returns conform status
+- [ ] 053. [E] POST /v1/conform/:id/retry retries with different template
+- [ ] 054. [M] POST /v1/chat/generate unified chat endpoint (P3-P6)
+- [ ] 055. [M] POST /v1/stream/start creates live camera session (P2)
+- [ ] 056. [M] POST /v1/chat/generate/:jobId/select Path B candidate selection
+- [ ] 057. [E] WS /v1/ws WebSocket endpoint for live tracking
+- [ ] 058. [E] GET /v1/config returns dynamic platform configuration
+- [ ] 059. [E] POST /v1/warmup preloads ONNX models
+- [ ] 060. [M] GET /health returns server + model readiness status
+- [ ] 061. [M] GET /ready returns true only when all critical models loaded
+- [ ] 062. [E] Upload URLs use pre-signed R2 URLs (not direct server upload)
+- [ ] 063. [E] SSE events include: connected, progress, preview, complete, error, heartbeat
+- [ ] 064. [E] SSE heartbeat every 15 seconds
+- [ ] 065. [M] SSE reconnection via Last-Event-ID
+- [ ] 066. [E] WebSocket handles binary SPARK frames (280 bytes/frame)
+- [ ] 067. [E] WebSocket handles livelink_face (ARKit 52 blendshapes)
+- [ ] 068. [M] OpenAPI/Swagger spec generated from route definitions
+- [ ] 069. [M] API versioning strategy documented (v1 → v2 migration plan)
+- [ ] 070. [M] Request validation middleware (zod or joi schemas)
+- [ ] 071. [M] Response envelope standardized: `{ data, error, meta }`
+- [ ] 072. [M] Pagination support on list endpoints (cursor-based)
+- [ ] 073. [E] Error responses include correlationId
+- [ ] 074. [M] Error responses include structured error codes (from reason_codes.json)
+- [ ] 075. [E] CORS middleware present
+- [ ] 076. [M] CORS origin whitelist enforced per project domain
+- [ ] 077. [E] Security headers middleware (CSP, HSTS, X-Frame-Options)
+- [ ] 078. [M] CSRF protection on state-changing endpoints
+- [ ] 079. [M] Request body size limits per endpoint
+- [ ] 080. [M] Graceful shutdown handler (SIGTERM → drain connections)
+- [ ] 081. [M] Request timeout enforcement (60s default, configurable)
+- [ ] 082. [M] Idempotency keys for POST endpoints
+- [ ] 083. [M] ETag/conditional GET for cacheable resources
+- [ ] 084. [E] Pre-signed URL generation for R2 uploads
+- [ ] 085. [E] Pre-signed URL generation for R2 downloads
+- [ ] 086. [M] Webhook delivery endpoint: POST /v1/webhooks with HMAC verification
+- [ ] 087. [M] Webhook retry with exponential backoff
+- [ ] 088. [M] Batch API: POST /v1/batch with up to 100 items
+- [ ] 089. [M] API rate limit headers: X-RateLimit-Limit, Remaining, Reset
+- [ ] 090. [M] Deprecation headers for future API version migration
+
+---
+
+## C. BACKEND — PERSISTENCE & STATE (091–130)
+
+- [ ] 091. [S] Job store uses `new Map()` — lost on restart
+- [ ] 092. [M] Job store migrated to Redis or PostgreSQL
+- [ ] 093. [M] BullMQ (or equivalent) queue for ML inference jobs
+- [ ] 094. [M] BullMQ queue for Deep Stack jobs
+- [ ] 095. [M] BullMQ queue for MetaHuman conform jobs
+- [ ] 096. [M] Job TTL with automatic cleanup (failed jobs expire after 24h)
+- [ ] 097. [M] Dead letter queue for permanently failed jobs
+- [ ] 098. [E] Prisma schema defines User, Avatar, CaptureFrame, AvatarExportJob
+- [ ] 099. [E] Prisma schema defines Organization, Project, BillingPlan, MonthlyQuota
+- [ ] 100. [E] Prisma schema defines WebhookEndpoint, WebhookDelivery
+- [ ] 101. [E] Prisma schema defines ApiKey, ApiUsageEvent, BillingEvent
+- [ ] 102. [M] Prisma migration files generated and committed
+- [ ] 103. [M] Prisma seed script with development data
+- [ ] 104. [M] Database indexes on: orgId, userId, status, createdAt
+- [ ] 105. [M] Composite indexes on: (orgId, status), (userId, createdAt)
+- [ ] 106. [M] Foreign key constraints enforced in schema
+- [ ] 107. [P] Avatar model stores FLAME params as JSON columns
+- [ ] 108. [M] Avatar model JSON columns have check constraints (array length validation)
+- [ ] 109. [M] Soft delete on Avatar (deletedAt timestamp, not hard delete)
+- [ ] 110. [M] Audit log table for admin operations
+- [ ] 111. [M] Database connection pooling configured (PgBouncer or Prisma pool)
+- [ ] 112. [M] Read replica configuration for analytics queries
+- [ ] 113. [M] Database backup schedule (daily, 30-day retention)
+- [ ] 114. [M] Point-in-time recovery enabled
+- [ ] 115. [M] Redis connection for rate limit buckets
+- [ ] 116. [M] Redis connection for session cache
+- [ ] 117. [M] Redis Sentinel or Cluster for HA
+- [ ] 118. [M] Cache invalidation strategy documented
+- [ ] 119. [M] R2 lifecycle rules for asset retention (7/30/365 days per plan)
+- [ ] 120. [M] R2 object versioning enabled for rollback
+- [ ] 121. [M] R2 bucket CORS configured for client-side downloads
+- [ ] 122. [M] R2 presigned URL expiry set to 1 hour
+- [ ] 123. [M] Transaction boundaries around billable operations (quota + job creation atomic)
+- [ ] 124. [M] Optimistic locking on Avatar updates (version column)
+- [ ] 125. [M] Event sourcing for avatar state changes (append-only events)
+- [ ] 126. [M] Data migration scripts for schema changes
+- [ ] 127. [M] Database schema documentation generated from Prisma
+- [ ] 128. [M] Connection string uses SSL in production
+- [ ] 129. [M] Sensitive columns encrypted at rest (identityEmbedding, restyleLatent)
+- [ ] 130. [M] Row-level security policies for multi-tenant isolation
+
+---
+
+## D. BACKEND — AUTH, BILLING, MULTI-TENANCY (131–180)
+
+- [ ] 131. [E] API key resolution: SHA-256 hash → lookup in Prisma
+- [ ] 132. [E] Project token format: `prj_xxxx` → project + org + plan
+- [ ] 133. [E] Legacy user key format: `ak_xxxx` → user + org + plan
+- [ ] 134. [E] TenantContext includes: orgId, projectId, planId, quotas, entitlements
+- [ ] 135. [E] Entitlement checks: hasEntitlement(tenant, feature) → boolean
+- [ ] 136. [E] requireEntitlement returns 403 if missing
+- [ ] 137. [M] API key creation endpoint with SHA-256 storage
+- [ ] 138. [M] API key rotation with 24h grace period
+- [ ] 139. [M] API key revocation endpoint
+- [ ] 140. [M] API key scoping (per-project, per-environment)
+- [ ] 141. [E] Quota middleware checks MonthlyQuota before processing
+- [ ] 142. [E] Quota increment deferred to res.on('finish') for rollback
+- [ ] 143. [M] Quota increment uses database transaction (not race-prone increment)
+- [ ] 144. [E] 402 Payment Required on quota exceeded
+- [ ] 145. [M] Overage tracking and Stripe usage record submission
+- [ ] 146. [M] Stripe customer creation on org creation
+- [ ] 147. [M] Stripe subscription creation on plan upgrade
+- [ ] 148. [M] Stripe webhook handler for payment events
+- [ ] 149. [M] Stripe Checkout session for self-service upgrade
+- [ ] 150. [M] Invoice generation and retrieval
+- [ ] 151. [M] Downgrade flow with data retention warning
+- [ ] 152. [M] Free → Pro upgrade immediate entitlement grant
+- [ ] 153. [M] Pro → Enterprise requires sales approval workflow
+- [ ] 154. [E] Rate limiting middleware with token bucket
+- [ ] 155. [M] Rate limit tiers: FREE=10/min, PRO=60/min, ENTERPRISE=300/min
+- [ ] 156. [M] Rate limit storage in Redis (not in-memory)
+- [ ] 157. [E] Supabase auth integration (OAuth, anonymous)
+- [ ] 158. [M] Supabase → internal user sync on first login
+- [ ] 159. [M] Organization creation flow
+- [ ] 160. [M] Team member invitation + role assignment
+- [ ] 161. [M] RBAC: owner, admin, member permissions
+- [ ] 162. [M] Project creation within organization
+- [ ] 163. [M] Domain binding per project
+- [ ] 164. [M] Sandbox vs production environment isolation per project
+- [ ] 165. [M] Data retention cron job (delete expired assets per plan)
+- [ ] 166. [M] GDPR erasure endpoint implementation (actual delete, not just 200 OK)
+- [ ] 167. [M] Consent tracking per user (analytics, biometric processing)
+- [ ] 168. [M] BIPA compliance: written consent before face capture
+- [ ] 169. [M] Audit trail for data access (who accessed whose avatar data)
+- [ ] 170. [M] IP allowlisting for Enterprise organizations
+- [ ] 171. [M] SSO/SAML integration for Enterprise
+- [ ] 172. [M] Service account API keys (non-user-bound)
+- [ ] 173. [E] BillingEvent append-only table design
+- [ ] 174. [M] BillingEvent reconciliation report generation
+- [ ] 175. [M] Usage dashboard data aggregation queries
+- [ ] 176. [M] Monthly usage email summary
+- [ ] 177. [M] Overage alert at 80% and 100% quota usage
+- [ ] 178. [M] Plan comparison matrix served from /v1/config
+- [ ] 179. [M] Trial period support (14-day Pro trial)
+- [ ] 180. [M] Coupon/discount code support via Stripe
+
+---
+
+## E. FRONTEND — WEB APP (181–240)
+
+- [ ] 181. [E] Next.js 15 with React 19 and App Router
+- [ ] 182. [E] COEP/COOP headers for SharedArrayBuffer (ONNX WASM threading)
+- [ ] 183. [E] Tailwind CSS 4.2 with dark-mode-first design
+- [ ] 184. [E] Framer Motion for page and component animations
+- [ ] 185. [E] App state machine: hero → capture → processing → editor → export
+- [ ] 186. [E] Three capture modes: Quick (1), Standard (3), Ultra (24)
+- [ ] 187. [E] AvatarViewport renders FLAME mesh in React Three Fiber
+- [ ] 188. [E] PBR material: roughness 0.55, metalness 0.02, clearcoat 0.15
+- [ ] 189. [E] 4-light studio setup (ambient + 3 directional)
+- [ ] 190. [E] OrbitControls with damping and auto-rotate
+- [ ] 191. [P] useAvatarPipeline hook manages full pipeline state
+- [ ] 192. [M] FLAME computation offloaded to Web Worker
+- [ ] 193. [M] Web Worker pool (2 workers: ML + mesh)
+- [ ] 194. [M] ONNX Runtime Web initialization in Web Worker
+- [ ] 195. [M] Model download progress shown in UI
+- [ ] 196. [M] Service Worker caches ONNX models after first download
+- [ ] 197. [M] Offline mode: cached models allow capture without network
+- [ ] 198. [M] PWA manifest.json with app metadata
+- [ ] 199. [M] PWA install prompt on second visit
+- [ ] 200. [E] Editor layout: sidebar | viewport | properties panel
+- [ ] 201. [E] Editor categories: body, hair, face, outfit, eyes, shoes, animation, export
+- [ ] 202. [M] Editor sliders actually update FLAME params and re-render mesh
+- [ ] 203. [M] Editor undo/redo stack (20 operations)
+- [ ] 204. [M] Editor save to server (PATCH /v1/avatars/:id)
+- [ ] 205. [M] Editor unsaved changes warning on navigation
+- [ ] 206. [M] GLB export implementation (glTF-Transform or Three.js GLTFExporter)
+- [ ] 207. [M] VRM export implementation (three-vrm)
+- [ ] 208. [M] Export dialog: format, quality, blendshapes, animation toggles
+- [ ] 209. [M] Export progress indicator during generation
+- [ ] 210. [M] Browser download trigger after export
+- [ ] 211. [P] Dashboard page renders project list
+- [ ] 212. [M] Dashboard fetches real data from API
+- [ ] 213. [M] Dashboard: create project form
+- [ ] 214. [M] Dashboard: API key display with copy button
+- [ ] 215. [M] Dashboard: usage visualization (quota bar)
+- [ ] 216. [M] Dashboard: webhook configuration UI
+- [ ] 217. [M] Dashboard: billing/plan management
+- [ ] 218. [M] Dashboard: team member management (Enterprise)
+- [ ] 219. [E] i18n: 12 languages, RTL for Arabic
+- [ ] 220. [E] i18n: useI18n hook + I18nProvider context
+- [ ] 221. [M] i18n: all translation keys have non-English translations (currently fallback)
+- [ ] 222. [M] Error boundary at app root
+- [ ] 223. [M] Error boundary per feature section (capture, editor, dashboard)
+- [ ] 224. [M] Suspense boundary around AvatarViewport with loading fallback
+- [ ] 225. [M] Suspense boundary around editor panels
+- [ ] 226. [M] Loading skeleton components for dashboard
+- [ ] 227. [M] Toast notification system for user feedback
+- [ ] 228. [M] Viewport screenshot capture (canvas.toDataURL)
+- [ ] 229. [M] Viewport video recording (MediaRecorder on canvas stream)
+- [ ] 230. [E] Responsive layout: mobile → tablet → desktop breakpoints
+- [ ] 231. [M] Mobile-optimized editor (bottom nav, swipe between panels)
+- [ ] 232. [M] Touch gesture support in viewport (pinch, pan, tap)
+- [ ] 233. [M] Keyboard shortcut system (Ctrl+Z, Ctrl+S, 1-9 for categories)
+- [ ] 234. [M] Accessibility: focus management, ARIA roles, screen reader support
+- [ ] 235. [M] Lighthouse score ≥80 on mobile
+- [ ] 236. [M] Core Web Vitals within thresholds (LCP <2.5s, CLS <0.1, FID <100ms)
+- [ ] 237. [M] Code splitting: Three.js loaded only on viewport pages
+- [ ] 238. [M] Code splitting: ONNX loaded only when ML pipeline starts
+- [ ] 239. [M] Font loading: preload Inter/Geist, avoid FOUT
+- [ ] 240. [M] Image optimization: next/image for all static assets
+
+---
+
+## F. FRONTEND — SDK, EMBED, EDITOR PACKAGES (241–290)
+
+- [ ] 241. [E] AvatarClient class with createSession, uploadFrame, startReconstruction
+- [ ] 242. [E] Streaming via EventSource for SSE
+- [ ] 243. [E] Batch upload with 6× parallel + exponential backoff retry
+- [ ] 244. [E] Content-addressed caching (SHA-256 dedup)
+- [ ] 245. [E] Error classes: AvatarAPIError, AvatarTimeoutError
+- [ ] 246. [E] Event emission: session.creating, frame.uploaded, job.progress, etc.
+- [ ] 247. [E] SDK headers: X-SDK-Type, X-SDK-Version, X-Capture-Mode, X-Correlation-Id
+- [ ] 248. [M] SDK published to npm (@morphaze/sdk)
+- [ ] 249. [M] SDK TypeDoc API documentation generated
+- [ ] 250. [M] SDK quickstart guide with code examples
+- [ ] 251. [E] createAvatar() one-call convenience method
+- [ ] 252. [E] blendAvatars() DNA blending method
+- [ ] 253. [E] generateFromDescription() text-to-avatar stub
+- [ ] 254. [M] createAvatarFromChat() for P3-P6 pipelines
+- [ ] 255. [M] createAvatarFromVideo() for P5 pipeline
+- [ ] 256. [M] startLiveCapture() for P2 pipeline
+- [ ] 257. [E] Embed widget: iframe with PostMessage protocol
+- [ ] 258. [E] Embed events: editor.loaded, avatar.created, avatar.exported, editor.error
+- [ ] 259. [E] Embed commands: trigger-export, set-capture-mode, preload-models
+- [ ] 260. [M] Embed: origin validation on incoming messages
+- [ ] 261. [M] Embed: CSP frame-ancestors set per project domain
+- [ ] 262. [M] Embed: theme customization (colors, fonts)
+- [ ] 263. [M] Embed: white-label mode (remove Morphaze branding)
+- [ ] 264. [E] Editor-web: Three.js viewport with GLB loading
+- [ ] 265. [E] Editor-web: Face, Body, Hair, Clothing, Texture tabs
+- [ ] 266. [M] Editor-web: sliders connected to mesh deformation
+- [ ] 267. [M] Editor-web: asset catalog integration
+- [ ] 268. [M] Editor-web: save/load avatar state
+- [ ] 269. [E] Dashboard: project list, API keys, usage display
+- [ ] 270. [M] Dashboard: real API integration (currently mock data)
+- [ ] 271. [M] Dashboard: webhook management UI
+- [ ] 272. [M] Dashboard: billing page with Stripe portal link
+- [ ] 273. [M] SDK: Node.js server-side usage (no DOM dependency)
+- [ ] 274. [M] SDK: React hook wrapper (@morphaze/react)
+- [ ] 275. [M] SDK: Vue.js plugin wrapper (@morphaze/vue)
+- [ ] 276. [M] SDK: CDN script tag distribution (UMD bundle)
+- [ ] 277. [M] SDK-Android: Kotlin wrapper with WebView bridge
+- [ ] 278. [M] SDK-iOS: Swift wrapper with WKWebView bridge
+- [ ] 279. [M] SDK-Unity: C# client with glTFast loader
+- [ ] 280. [M] SDK-Unity: Avatar component with blendshape control
+- [ ] 281. [M] SDK: rate limit handling (auto-retry on 429)
+- [ ] 282. [M] SDK: circuit breaker for failed endpoints
+- [ ] 283. [M] SDK: telemetry opt-in (anonymized usage stats)
+- [ ] 284. [M] SDK: TypeScript strict compilation with no `any` leaks
+- [ ] 285. [E] SDK types: PlatformConfig, SessionResponse, JobResponse, AssetResponse
+- [ ] 286. [E] SDK types: OutputTier, SessionMode, ReasonCode enums
+- [ ] 287. [M] SDK: comprehensive unit tests (≥80% coverage)
+- [ ] 288. [M] SDK: integration tests against staging API
+- [ ] 289. [M] Embed: integration test (postMessage round-trip)
+- [ ] 290. [M] SDK: changelog maintained per release
+
+---
+
+## G. ML PIPELINE — MODELS & INFERENCE (291–370)
+
+- [ ] 291. [E] FLAME forward pass: shape + expression + pose → 5023 vertices
+- [ ] 292. [E] Rodrigues rotation: axis-angle → 3×3 rotation matrix
+- [ ] 293. [E] Linear Blend Skinning: 5-joint kinematic tree
+- [ ] 294. [E] FLAME binary data loaded from R2 (~11 MB total)
+- [ ] 295. [E] FLAME data cached in browser (IndexedDB or Service Worker)
+- [ ] 296. [E] ARKit 52 blendshape mapping from FLAME expression
+- [ ] 297. [E] OVR 15 viseme mapping
+- [ ] 298. [E] MediaPipe → FLAME landmark embedding (105 landmarks)
+- [ ] 299. [E] 14 semantic vertex masks (face, lips, eyes, neck, scalp, ears)
+- [ ] 300. [E] DECA param decomposer: 236-dim → shape/tex/expr/pose/cam/light
+- [ ] 301. [E] ONNX session manager: auto-EP fallback (WebGPU→WASM→CPU)
+- [ ] 302. [E] Model caching via Cache API
+- [ ] 303. [E] Browser/server boundary enforcement (hard assertion)
+- [ ] 304. [E] Tier-based model loading: A (216MB), B (24MB), C (5MB)
+- [ ] 305. [E] DECA coarse MobileNetV2 adapter (browser)
+- [ ] 306. [E] DECA coarse ResNet50 adapter (server)
+- [ ] 307. [E] DECA detail decoder adapter (server)
+- [ ] 308. [E] MICA adapter: ArcFace→MappingNetwork→300-dim shape
+- [ ] 309. [E] SMIRK adapter: 3× MobileNetV3 → pose+shape+expr+eyelid
+- [ ] 310. [E] SPARK adapter: real-time 30fps tracking with temporal EMA
+- [ ] 311. [E] EMOCA adapter: emotion classification (8 categories)
+- [ ] 312. [P] TDDFA ONNX exported and validated (12MB + 3.2MB INT8)
+- [ ] 313. [P] Audio2Face ONNX exported
+- [ ] 314. [M] DECA ResNet50 ONNX export
+- [ ] 315. [M] DECA detail decoder ONNX export
+- [ ] 316. [M] MICA ONNX export (combined ArcFace+MappingNetwork)
+- [ ] 317. [M] SMIRK ONNX export (3 MobileNetV3 encoders)
+- [ ] 318. [M] InsightFace detection ONNX export
+- [ ] 319. [M] InsightFace ArcFace ONNX export
+- [ ] 320. [M] BiSeNet ONNX export
+- [ ] 321. [M] GFPGAN ONNX export
+- [ ] 322. [M] EMOCA ONNX export
+- [ ] 323. [M] SPECTRE ONNX export
+- [ ] 324. [M] VOCA ONNX export (TensorFlow→ONNX)
+- [ ] 325. [M] FP16 quantized variants for browser models
+- [ ] 326. [M] INT8 quantized variants for WASM targets
+- [ ] 327. [M] Parity validation: ONNX output vs PyTorch < 1e-4 for all models
+- [ ] 328. [M] Semantic validation: no NaN/Inf, correct output dimensions
+- [ ] 329. [M] Downstream validation: FLAME mesh from ONNX-produced params matches PyTorch path
+- [ ] 330. [M] Execution provider compatibility: no Loop/Scan/If ops in browser models
+- [ ] 331. [E] Export registry: 30+ models with tier, profile, license, status
+- [ ] 332. [E] Export profiles: browser_min (7), server_core (13), full_release (19)
+- [ ] 333. [E] Capture profiles: selfie_1, selfie_3, selfie_24, chat_video
+- [ ] 334. [M] Model manifest generated with SHA-256 hashes per artifact
+- [ ] 335. [M] Model manifest versioned (breaking changes increment major)
+- [ ] 336. [M] R2 upload with differential sync (only changed models)
+- [ ] 337. [M] R2 bundle per capture profile (tar.gz)
+- [ ] 338. [M] R2 release pointer: releases/current.json → atomic promotion
+- [ ] 339. [M] R2 rollback pointer: releases/previous.json
+- [ ] 340. [E] Feature flags for each model (ENABLE_MICA, ENABLE_SMIRK, etc.)
+- [ ] 341. [M] Feature flags split: production.env (MIT/Apache only) vs research.env (all)
+- [ ] 342. [M] Runtime license gate: non-commercial models blocked in `NODE_ENV=production`
+- [ ] 343. [M] Model warm-up on server start (all server-tier models pre-loaded)
+- [ ] 344. [E] LRU eviction for idle models (60s timeout)
+- [ ] 345. [M] GPU memory monitoring (prevent OOM on concurrent inference)
+- [ ] 346. [M] Batch inference: concat multiple images into single forward pass
+- [ ] 347. [M] Inference timing logged per model per call
+- [ ] 348. [M] Model version mismatch detection (registry vs loaded)
+- [ ] 349. [E] Identity fusion: 8-step pipeline (score→infer→reject→fuse→detail→mesh→texture→metrics)
+- [ ] 350. [E] Outlier rejection: ArcFace cosine sim < 0.85 dropped
+- [ ] 351. [E] Expression outlier: magnitude > median + 2σ dropped
+- [ ] 352. [E] Trimmed mean fusion (drop top/bottom 10%)
+- [ ] 353. [E] Texture projection: frontal-weighted (w=cos²(yaw)×cos²(pitch))
+- [ ] 354. [E] Detail enhancement: 128-dim → 256×256 displacement map
+- [ ] 355. [E] Per-view diagnostics and outlier reasons tracked
+- [ ] 356. [E] Fusion metrics for Mistral QA: shape/arcface/landmark/expression/texture/region
+- [ ] 357. [E] Temporal fusion: EMA α=0.15 for live stream convergence
+- [ ] 358. [E] Convergence check: per-dim variance < 0.001 after ≥30 frames
+- [ ] 359. [E] Angle coverage tracking: 24 bins × 15°
+- [ ] 360. [E] Best frontal frame tracking (lowest |yaw|)
+- [ ] 361. [E] Package assembly: mesh+albedo+normal+displacement+metadata → R2
+- [ ] 362. [M] Package assembly: actual R2 upload (currently returns mock URLs)
+- [ ] 363. [M] Gaussian avatar binding: per-face orientation + scale → transform Gaussians
+- [ ] 364. [M] GaussianAvatars integration test
+- [ ] 365. [M] Audio2Face: audio → ARKit 52 blendshape weights
+- [ ] 366. [M] VOCA: audio → FLAME vertex offsets
+- [ ] 367. [M] ReStyle: noisy selfie → 1024×1024 cleaned face + W+ latent
+- [ ] 368. [M] DreamID: render→encode→compare→gradient update→shape optimization
+- [ ] 369. [M] Model performance benchmarks per hardware tier
+- [ ] 370. [M] Browser model loading progress events for UI
+
+---
+
+## H. DEEP STACK PIPELINE (371–420)
+
+- [ ] 371. [S] Stage 1 — Retargeting: FLAME → Mixamo skeleton (simulated)
+- [ ] 372. [S] Stage 2 — Material baking: PBR from FLAME texture (simulated)
+- [ ] 373. [S] Stage 3 — Morph target pruning: ARKit 52 + visemes (simulated)
+- [ ] 374. [S] Stage 4 — Draco compression (simulated)
+- [ ] 375. [S] Stage 5 — KTX2/BasisU texture transcoding (simulated)
+- [ ] 376. [S] Stage 6 — AES-256-GCM encryption (simulated)
+- [ ] 377. [S] Stage 7 — R2 CDN upload (simulated)
+- [ ] 378. [S] Stage 8 — SSE "complete" event emission (works, but data is fake)
+- [ ] 379. [M] Blender Python scripts: import FLAME mesh → clean topology
+- [ ] 380. [M] Blender Python scripts: apply UV layout for MetaHuman compat
+- [ ] 381. [M] Blender Python scripts: bake PBR materials (albedo, normal, roughness, AO)
+- [ ] 382. [M] Mixamo retarget: FLAME 5-joint → humanoid skeleton
+- [ ] 383. [M] Mixamo: idle animation assignment
+- [ ] 384. [M] Mixamo: walk/run/gesture animation library integration
+- [ ] 385. [M] GLB assembly: mesh + materials + blendshapes + animation + skeleton
+- [ ] 386. [M] Draco compression: position(14), normal(10), texcoord(12) bits
+- [ ] 387. [M] KTX2 transcoding: UASTC for albedo, ETC1S for AO/roughness
+- [ ] 388. [M] Encryption: per-asset AES-256-GCM key generation
+- [ ] 389. [M] Encryption: key stored in database, not embedded in file
+- [ ] 390. [M] R2 upload: encrypted GLB, metadata JSON, thumbnail PNG
+- [ ] 391. [M] R2 upload retry: 3 attempts with exponential backoff
+- [ ] 392. [M] GLB validation: glTF-Validator passes (no errors, <10 warnings)
+- [ ] 393. [M] GLB size budget: <5 MB standard, <15 MB MetaHuman-ready
+- [ ] 394. [M] Deep Stack job queue: FIFO with priority (Enterprise > Pro > Free)
+- [ ] 395. [M] Deep Stack concurrency limit per server
+- [ ] 396. [M] Deep Stack timeout: 120s hard kill
+- [ ] 397. [M] Deep Stack crash recovery: restart from last completed stage
+- [ ] 398. [M] Deep Stack artifact cleanup on failure
+- [ ] 399. [M] Blender worker health check
+- [ ] 400. [M] Blender worker auto-restart on crash
+- [ ] 401. [M] FBX export path (Blender FBX exporter)
+- [ ] 402. [M] VRM 1.0 export path (three-vrm or Blender addon)
+- [ ] 403. [M] USDZ export path (for Apple AR)
+- [ ] 404. [M] Skeleton naming normalization: Mixamo → Unity Humanoid
+- [ ] 405. [M] Coordinate system: Y-up (glTF) for web, Z-up (FBX) for Unreal
+- [ ] 406. [M] Scale normalization: 1 unit = 1 meter
+- [ ] 407. [M] Animation clip metadata: name, duration, fps, loop flag
+- [ ] 408. [M] Morph target naming: ARKit convention (browDownLeft, etc.)
+- [ ] 409. [M] Export quality gate: mesh watertight, UVs non-overlapping, normals consistent
+- [ ] 410. [M] Export metadata: polyCount, drawCalls, morphTargets, fileSizeMB, animations
+- [ ] 411. [M] Watermark embedding for Free tier (geometric, not texture)
+- [ ] 412. [M] Deep Stack output identical for all 6 input pipelines
+- [ ] 413. [M] Deep Stack E2E test: known FLAME params → expected GLB structure
+- [ ] 414. [M] Deep Stack performance test: <30s for standard, <60s for MetaHuman-ready
+- [ ] 415. [M] Blender version pinning (4.2.1) with upgrade path documented
+- [ ] 416. [M] Blender addon dependency management (auto-install on container start)
+- [ ] 417. [M] Deep Stack input validation: reject invalid mesh (NaN, zero-area faces)
+- [ ] 418. [M] Deep Stack output validation: GLB file integrity check
+- [ ] 419. [M] Deep Stack webhook: asset.delivered event on completion
+- [ ] 420. [M] Deep Stack observability: per-stage timing, success rate, failure reasons
+
+---
+
+## I. UNREAL / METAHUMAN CONFORM (421–510)
+
+- [ ] 421. [M] UE5.4 headless project template for conform jobs
+- [ ] 422. [M] UE5 project with MetaHuman plugin enabled
+- [ ] 423. [M] UE5 Python automation: load FLAME mesh into scene
+- [ ] 424. [M] UE5 Python automation: MetaHuman Identity component creation
+- [ ] 425. [M] UE5 MetaHuman Identity: set source mesh from imported FLAME
+- [ ] 426. [M] UE5 MetaHuman Identity: conform to MetaHuman topology
+- [ ] 427. [M] Topology transfer: FLAME 5023 verts → MetaHuman ~28K verts (quad mesh)
+- [ ] 428. [M] UV reprojection: FLAME UV → MetaHuman UV layout
+- [ ] 429. [M] Blendshape transfer: FLAME expression basis → MetaHuman morph targets
+- [ ] 430. [M] Skeleton binding: MetaHuman bone hierarchy + weight painting
+- [ ] 431. [M] Texture rebake: albedo + normal at MetaHuman UV resolution (4K)
+- [ ] 432. [M] Displacement map application for wrinkle/pore detail
+- [ ] 433. [M] Groom integration: hair strand system (Unreal Groom)
+- [ ] 434. [M] Cloth simulation setup for clothing assets
+- [ ] 435. [M] MetaHuman template library: 5-10 base templates varying by body type
+- [ ] 436. [M] Template selection: nearest shape centroid (cosine similarity)
+- [ ] 437. [M] Custom template override via API parameter
+- [ ] 438. [M] Conform validation: identity similarity (ArcFace pre/post conform)
+- [ ] 439. [M] Conform validation: landmark drift per region (mm)
+- [ ] 440. [M] Conform validation: eye drift ≤ 3.5mm
+- [ ] 441. [M] Conform validation: jaw drift ≤ 7mm
+- [ ] 442. [M] Conform validation: mesh watertight + no self-intersection
+- [ ] 443. [M] Conform output: MetaHuman-rigged GLB
+- [ ] 444. [M] Conform output: .uasset Unreal package (optional)
+- [ ] 445. [M] Conform output: MetaHuman DNA file for facial rig
+- [ ] 446. [M] Post-conform QA: Mistral review with drift heatmap
+- [ ] 447. [M] Conform retry: different template on drift_high
+- [ ] 448. [M] Conform retry limit: 3 attempts max
+- [ ] 449. [M] UE5 commandlet execution: headless, no editor GUI
+- [ ] 450. [M] UE5 commandlet: `-run=MorphazeConform -MeshPath=... -OutputDir=...`
+- [ ] 451. [M] UE5 error handling: crash → log + exit code → retry or fail
+- [ ] 452. [M] UE5 timeout: 5 minutes per conform job
+- [ ] 453. [M] UE5 memory limit: OOM detection + graceful termination
+- [ ] 454. [M] UE5 GPU scheduling: one job per GPU at a time
+- [ ] 455. [M] UE5 DDC (Derived Data Cache): shared across jobs for shader compilation
+- [ ] 456. [M] UE5 DDC warm-up on worker startup
+- [ ] 457. [M] UE5 scene boot time: <30s (precompiled shaders)
+- [ ] 458. [M] UE5 project version: 5.4 (document upgrade path to 5.5+)
+- [ ] 459. [M] UE5 plugin: C++ or Python-based conform logic
+- [ ] 460. [M] UE5 plugin: REST or file-based input/output contract
+- [ ] 461. [M] Job isolation: separate UE5 process per job (no shared state)
+- [ ] 462. [M] Artifact extraction: copy output files to staging directory
+- [ ] 463. [M] Artifact upload: encrypted + uploaded to R2
+- [ ] 464. [M] Conform worker Docker: nvidia/cuda + UE5 headless
+- [ ] 465. [M] Conform worker: GPU driver compatibility check on startup
+- [ ] 466. [M] Conform worker: NVIDIA Container Toolkit configured
+- [ ] 467. [M] Conform worker: log streaming to centralized logging
+- [ ] 468. [M] Conform queue: separate from ML and Deep Stack queues
+- [ ] 469. [M] Conform queue: priority by plan tier
+- [ ] 470. [M] Conform queue: position tracking for user status display
+- [ ] 471. [M] Live Link Face: server-side ARKit 52 → UE5 integration
+- [ ] 472. [M] Live Link Face: real-time blendshape streaming protocol
+- [ ] 473. [M] Live Link Face: UE5 Live Link plugin configuration
+- [ ] 474. [M] Live Link Face: facial animation recording in UE5
+- [ ] 475. [M] Live Link Face: animation export as Animation Sequence
+- [ ] 476. [M] Live Link Face: latency target <100ms end-to-end
+- [ ] 477. [M] Blender ↔ UE5 asset interop: FBX round-trip validation
+- [ ] 478. [M] Blender ↔ UE5: skeleton naming consistency
+- [ ] 479. [M] Blender ↔ UE5: material property mapping
+- [ ] 480. [M] Blender ↔ UE5: animation curve fidelity validation
+- [ ] 481. [M] Non-MetaHuman path: FLAME mesh → Blender-only processing
+- [ ] 482. [M] Non-MetaHuman path: simpler rig (no MetaHuman topology transfer)
+- [ ] 483. [M] Non-MetaHuman path: direct GLB export from Blender
+- [ ] 484. [M] Path selection: API parameter `conform: true/false`
+- [ ] 485. [M] Conform billing: separate metered operation or included in tier
+- [ ] 486. [M] Conform analytics: processing time, template used, drift metrics
+- [ ] 487. [M] UE5 Nanite: high-poly source export option
+- [ ] 488. [M] UE5 Lumen: material setup for indirect lighting
+- [ ] 489. [M] UE5 Control Rig: exported for animation blueprints
+- [ ] 490. [M] UE5 IK Retargeter: data for animation sharing
+- [ ] 491. [M] UE5 Sequencer: camera + avatar ready for cinematics
+- [ ] 492. [M] Unity import validation: bone hierarchy matches Unity Humanoid
+- [ ] 493. [M] Unity URP/HDRP material compatibility
+- [ ] 494. [M] Unity LOD mesh variants (LOD0, LOD1, LOD2)
+- [ ] 495. [M] Blender Cycles: test render for visual quality gate
+- [ ] 496. [M] Blender EEVEE: real-time preview for quick validation
+- [ ] 497. [M] Pre-conform validation: mesh integrity before sending to UE5
+- [ ] 498. [M] Pre-conform validation: texture resolution sufficient
+- [ ] 499. [M] Pre-conform validation: UV coverage adequate
+- [ ] 500. [M] Conform pipeline E2E test: known FLAME mesh → MetaHuman output
+- [ ] 501. [M] Conform pipeline regression test: same input → same output
+- [ ] 502. [M] Conform pipeline stress test: 10 concurrent jobs
+- [ ] 503. [M] Conform worker scaling: auto-scale based on queue depth
+- [ ] 504. [M] Conform worker cost optimization: spot/preemptible instances
+- [ ] 505. [M] UE5 license: verify headless execution rights for SaaS
+- [ ] 506. [M] MetaHuman: verify redistribution rights for conformed assets
+- [ ] 507. [M] Debug capture: dump intermediate artifacts on failure
+- [ ] 508. [M] Conform observability: Prometheus/CloudWatch metrics per stage
+- [ ] 509. [M] Conform SLO: 95th percentile completion < 5 minutes
+- [ ] 510. [M] Conform documentation: operator runbook for common failures
+
+---
+
+## J. MISTRAL QA & STATE MACHINE (511–550)
+
+- [ ] 511. [E] Hard rules engine: 12 thresholds from hard_rule_thresholds.json
+- [ ] 512. [E] Hard rules: MIN_VIEW_COUNT, MIN_FRONTAL_VIEWS, MIN_ARCFACE_CONSISTENCY
+- [ ] 513. [E] Hard rules: MIN_SHAPE_CONSISTENCY, MIN_TEXTURE_COVERAGE, MESH_INTEGRITY
+- [ ] 514. [S] Mistral orchestrator: auto-approves (no API call)
+- [ ] 515. [M] Mistral API integration: actual tool calls to Mistral AI
+- [ ] 516. [M] Mistral tool: score_capture_session
+- [ ] 517. [M] Mistral tool: score_identity_package
+- [ ] 518. [M] Mistral tool: compute_identity_similarity
+- [ ] 519. [M] Mistral tool: compute_landmark_drift
+- [ ] 520. [M] Mistral tool: approve_asset / reject_asset
+- [ ] 521. [M] Mistral tool: queue_manual_review
+- [ ] 522. [E] QA evaluation modes: hard_rules_only, shadow, full
+- [ ] 523. [M] Shadow mode: log Mistral decisions without enforcement
+- [ ] 524. [M] Full mode: enforce Mistral decisions (block non-approved)
+- [ ] 525. [E] State machine: CAPTURE → RECONSTRUCTION → PRE_CONFORM → CONFORM → POST_CONFORM → COMPLETE
+- [ ] 526. [E] State machine: illegal transition prevention
+- [ ] 527. [E] State machine: per-stage retry counting
+- [ ] 528. [M] State machine: persistence to database (not in-memory)
+- [ ] 529. [M] Tool gateway: mint/verify tokens scoped to jobId + allowedTools
+- [ ] 530. [E] Tool token security tests passing
+- [ ] 531. [E] Golden cases: 20 reconstruction + 10 post-conform validation cases
+- [ ] 532. [E] Prompt regression test: ≥80% accuracy on golden cases
+- [ ] 533. [M] Mistral fallback: hard-rules-only if API unavailable
+- [ ] 534. [M] Mistral circuit breaker: open after 5 consecutive failures
+- [ ] 535. [M] Mistral latency tracking: <5s per review call
+- [ ] 536. [M] QA analytics: approval/retry/rejection rates per pipeline
+- [ ] 537. [M] Post-conform QA: eye/jaw/lip drift thresholds
+- [ ] 538. [M] QA webhook events: qa.precheck.passed/failed, qa.rejected
+- [ ] 539. [M] QA reason codes: structured (from reason_codes.json)
+- [ ] 540. [M] Mistral prompt versioning (track which prompt version approved which avatar)
+- [ ] 541. [M] Mistral A/B testing framework for prompt improvements
+- [ ] 542. [M] Manual review queue UI in dashboard
+- [ ] 543. [M] Manual review: approve/reject with notes
+- [ ] 544. [M] QA bypass for internal testing (admin flag)
+- [ ] 545. [M] QA metrics dashboard: quality score distribution over time
+- [ ] 546. [E] Tiered verification: Quick ≥75%, Standard ≥85%, Ultra ≥98.5%, Server ≥99.9%
+- [ ] 547. [E] Verification corrective actions per tier (3-5 actions each)
+- [ ] 548. [M] Verification loop implementation (render→encode→compare→correct)
+- [ ] 549. [M] Escalation path: Quick → Standard → Ultra → Server
+- [ ] 550. [M] Verification analytics: loops per avatar, escalation rate
+
+---
+
+## K. INFRASTRUCTURE & DEPLOYMENT (551–640)
+
+- [ ] 551. [E] Vercel deployment configured for Next.js app
+- [ ] 552. [E] Vercel COEP/COOP headers for SharedArrayBuffer
+- [ ] 553. [E] Vercel R2 rewrite rules for /models/* and /templates/*
+- [ ] 554. [E] Docker: Blender worker (nvidia/cuda:12.1 + Blender 4.2.1)
+- [ ] 555. [E] GitHub Action: build + push Blender worker to GHCR
+- [ ] 556. [M] GPU compute provisioning: AWS/GCP/Azure instances
+- [ ] 557. [M] GPU instance type selection: A10G or L4 for inference
+- [ ] 558. [M] GPU instance type selection: A100 or H100 for UE5 conform
+- [ ] 559. [M] Auto-scaling group for ML inference workers
+- [ ] 560. [M] Auto-scaling group for Deep Stack workers
+- [ ] 561. [M] Auto-scaling group for UE5 conform workers
+- [ ] 562. [M] Container orchestration: ECS or GKE for worker fleet
+- [ ] 563. [M] Service mesh: inter-service communication + mTLS
+- [ ] 564. [M] Redis cluster for job queues + rate limiting + caching
+- [ ] 565. [M] Redis: 3-node Sentinel for HA
+- [ ] 566. [M] BullMQ: ML inference queue with concurrency limits
+- [ ] 567. [M] BullMQ: Deep Stack queue with priority
+- [ ] 568. [M] BullMQ: Conform queue isolated from other queues
+- [ ] 569. [M] BullMQ: dead letter queue for failed jobs
+- [ ] 570. [M] BullMQ: dashboard (Bull Board) for queue monitoring
+- [ ] 571. [E] R2 bucket: avatar-studio-assets (referenced in vercel.json)
+- [ ] 572. [M] R2 bucket: CORS configuration for browser downloads
+- [ ] 573. [M] R2 lifecycle: auto-delete after retention period
+- [ ] 574. [M] R2 access: presigned URLs only (no public read)
+- [ ] 575. [M] CDN: Cloudflare in front of R2 for global delivery
+- [ ] 576. [M] CDN: cache headers on ONNX models (1-year immutable)
+- [ ] 577. [M] CDN: cache headers on avatar GLBs (private, max-age 3600)
+- [ ] 578. [M] DNS: morphaze.com apex + subdomains configured
+- [ ] 579. [M] DNS: api.morphaze.com → API server
+- [ ] 580. [M] DNS: app.morphaze.com → Vercel deployment
+- [ ] 581. [M] DNS: cdn.morphaze.com → R2/Cloudflare
+- [ ] 582. [M] DNS: embed.morphaze.com → embed widget
+- [ ] 583. [M] TLS: HTTPS everywhere, TLS 1.3 minimum
+- [ ] 584. [M] Secrets management: AWS Secrets Manager or Vault
+- [ ] 585. [M] Secrets rotation: API keys, database passwords, encryption keys
+- [ ] 586. [M] Environment separation: development, staging, production
+- [ ] 587. [M] Staging environment: mirrors production with test data
+- [ ] 588. [M] Feature flags service: LaunchDarkly or Unleash
+- [ ] 589. [M] Monitoring: Datadog, Grafana Cloud, or CloudWatch
+- [ ] 590. [M] APM: distributed tracing across API → ML → Deep Stack → R2
+- [ ] 591. [M] Error tracking: Sentry initialized with DSN
+- [ ] 592. [M] Alerting: PagerDuty or Opsgenie for P0 incidents
+- [ ] 593. [M] Alert rules: 5xx rate >1%, latency p95 >5s, queue depth >100
+- [ ] 594. [M] Logging: structured JSON logs to central aggregator
+- [ ] 595. [M] Log retention: 30 days hot, 1 year cold
+- [ ] 596. [M] Health endpoints: /health (basic) + /ready (models loaded)
+- [ ] 597. [M] Load balancer: health check interval 10s, threshold 3
+- [ ] 598. [M] Deployment strategy: rolling update with health check gating
+- [ ] 599. [M] Rollback: automated on failed health check
+- [ ] 600. [M] Blue-green deployment for API server
+- [ ] 601. [M] Canary deployment for model updates
+- [ ] 602. [M] CI pipeline: lint → typecheck → test → build (all packages)
+- [ ] 603. [M] CI pipeline: ONNX validation on model changes
+- [ ] 604. [M] CI pipeline: Prisma migration check (no pending migrations)
+- [ ] 605. [M] CI pipeline: Docker image build for workers
+- [ ] 606. [M] CI pipeline: integration tests against staging
+- [ ] 607. [M] CI pipeline: Lighthouse audit on frontend
+- [ ] 608. [M] CD pipeline: deploy to staging on merge to main
+- [ ] 609. [M] CD pipeline: deploy to production on release tag
+- [ ] 610. [M] Database migration: automated in CD pipeline
+- [ ] 611. [M] Database migration: rollback procedure documented
+- [ ] 612. [M] Disaster recovery: RTO <1h, RPO <15min
+- [ ] 613. [M] Backup: database daily, R2 cross-region replication
+- [ ] 614. [M] Incident response: runbook for common failures
+- [ ] 615. [M] Cost monitoring: per-service cost breakdown
+- [ ] 616. [M] Cost alerts: budget threshold notifications
+- [ ] 617. [M] Spot/preemptible instances for batch processing
+- [ ] 618. [M] GPU utilization monitoring (prevent idle GPU spend)
+- [ ] 619. [M] Cold start optimization: API server <5s, ML worker <30s
+- [ ] 620. [M] HF Space: demo deployment for browser-only experience
+- [ ] 621. [M] HF Space: GPU Space for ReStyle/GFPGAN inference
+- [ ] 622. [M] HF Space: separate from production (no shared resources)
+- [ ] 623. [M] Bandwidth monitoring: R2 egress, CDN cache hit ratio
+- [ ] 624. [M] Rate limiting at CDN level (DDoS protection)
+- [ ] 625. [M] WAF rules: SQL injection, XSS, path traversal
+- [ ] 626. [M] IP geolocation: data residency compliance (EU data stays in EU)
+- [ ] 627. [M] Penetration testing: annual or before launch
+- [ ] 628. [M] SOC 2 compliance roadmap (Enterprise requirement)
+- [ ] 629. [M] Data processing agreement (DPA) template for Enterprise
+- [ ] 630. [M] SLA definition: 99.9% API uptime for Pro, 99.99% for Enterprise
+- [ ] 631. [M] Status page: public uptime dashboard
+- [ ] 632. [M] Maintenance windows: scheduled with 48h notice
+- [ ] 633. [M] Multi-region deployment plan (US + EU)
+- [ ] 634. [M] Load testing: k6 or Artillery scripts
+- [ ] 635. [M] Load test targets: 100 concurrent P1, 10 P2, 50 P3
+- [ ] 636. [M] Chaos engineering: failure injection for resilience testing
+- [ ] 637. [M] Dependency health checks: Supabase, R2, Stripe, Mistral
+- [ ] 638. [M] Graceful degradation: operate with Mistral down, R2 down
+- [ ] 639. [M] Rate limit dashboard for ops team
+- [ ] 640. [M] Deployment documentation: step-by-step for new engineer
+
+---
+
+## L. OBSERVABILITY & ANALYTICS (641–680)
+
+- [ ] 641. [E] correlationId generated per request
+- [ ] 642. [M] correlationId propagated to all downstream services
+- [ ] 643. [M] Structured logging format: JSON with timestamp, level, correlationId, service
+- [ ] 644. [M] Request/response logging (sanitized: no API keys, no images)
+- [ ] 645. [M] ML inference timing per model per request
+- [ ] 646. [M] Pipeline stage timing (fusion, deep stack, conform)
+- [ ] 647. [M] Error rate metrics per endpoint
+- [ ] 648. [M] Latency percentiles (p50, p95, p99) per endpoint
+- [ ] 649. [M] Active connection count (SSE, WebSocket)
+- [ ] 650. [M] Queue depth per queue (ML, Deep Stack, Conform)
+- [ ] 651. [M] Queue wait time per job
+- [ ] 652. [M] GPU utilization per worker
+- [ ] 653. [M] Memory usage per worker
+- [ ] 654. [M] Model load time on cold start
+- [ ] 655. [M] Cache hit rate (browser model cache, R2 CDN)
+- [ ] 656. [E] Segment analytics event types defined (12 types)
+- [ ] 657. [M] Segment SDK initialized with write key
+- [ ] 658. [M] PostHog SDK initialized for product analytics
+- [ ] 659. [M] Analytics consent gating (GDPR: EU requires opt-in)
+- [ ] 660. [M] Funnel tracking: capture → processing → editor → export
+- [ ] 661. [M] Retention tracking: 1-day, 7-day, 30-day
+- [ ] 662. [M] Feature usage tracking: which editor panels used most
+- [ ] 663. [M] Error tracking: Sentry DSN configured per environment
+- [ ] 664. [M] Sentry: breadcrumbs include pipeline stage, model versions
+- [ ] 665. [M] Sentry: source maps uploaded for frontend debugging
+- [ ] 666. [M] Dashboard: API usage visualization per project
+- [ ] 667. [M] Dashboard: avatar creation success/failure rate
+- [ ] 668. [M] Dashboard: average processing time per pipeline
+- [ ] 669. [M] Dashboard: quota usage over time
+- [ ] 670. [M] Admin dashboard: system health overview
+- [ ] 671. [M] Admin dashboard: queue status
+- [ ] 672. [M] Admin dashboard: model inference performance
+- [ ] 673. [M] Admin dashboard: billing reconciliation
+- [ ] 674. [M] Real-time alerting on anomalies (spike in errors, latency)
+- [ ] 675. [M] SLI/SLO tracking: API availability, latency, error rate
+- [ ] 676. [M] Error budget tracking: remaining budget per SLO
+- [ ] 677. [M] Weekly ops report: automated generation
+- [ ] 678. [M] A/B test analytics: pipeline quality variants
+- [ ] 679. [M] Cost attribution: per-org, per-pipeline cost tracking
+- [ ] 680. [M] Carbon footprint estimation per avatar (GPU hours)
+
+---
+
+## M. SECURITY & COMPLIANCE (681–730)
+
+- [ ] 681. [E] API keys stored as SHA-256 hash
+- [ ] 682. [E] API key displayed once, never retrievable
+- [ ] 683. [E] TenantContext scopes all queries by orgId
+- [ ] 684. [M] Row-level security (RLS) in PostgreSQL
+- [ ] 685. [M] Input sanitization on all text fields
+- [ ] 686. [M] File upload validation: MIME type + magic bytes
+- [ ] 687. [M] Image dimension limits: max 8192×8192
+- [ ] 688. [M] Video validation: ffprobe metadata + duration limit
+- [ ] 689. [M] Path traversal prevention in file handling
+- [ ] 690. [M] SQL injection: Prisma parameterized queries (verified)
+- [ ] 691. [E] PostMessage origin validation in embed
+- [ ] 692. [M] CSRF tokens on state-changing requests
+- [ ] 693. [E] HTTPS enforced (Vercel + HSTS header)
+- [ ] 694. [M] TLS 1.3 minimum on API server
+- [ ] 695. [M] Certificate pinning for mobile SDKs
+- [ ] 696. [M] Biometric data classified HIGH sensitivity
+- [ ] 697. [M] Biometric data retention enforced (auto-delete after plan period)
+- [ ] 698. [M] ArcFace embeddings deleted after verification (not persisted)
+- [ ] 699. [M] Raw face images deleted after reconstruction
+- [ ] 700. [M] GDPR erasure: DELETE /v1/users/:id → purge all data within 72h
+- [ ] 701. [M] GDPR erasure: R2 assets deleted
+- [ ] 702. [M] GDPR erasure: BillingEvents anonymized (not deleted for audit)
+- [ ] 703. [M] GDPR erasure: webhook user.data.deleted fires on completion
+- [ ] 704. [M] CCPA opt-out endpoint
+- [ ] 705. [M] BIPA written consent before biometric capture
+- [ ] 706. [M] Consent tracking: per-user, per-feature, with timestamp
+- [ ] 707. [M] Data processing agreement (DPA) template
+- [ ] 708. [M] Privacy policy: biometric data handling disclosed
+- [ ] 709. [M] Terms of service: model usage rights defined
+- [ ] 710. [M] Cookie policy: only essential cookies by default
+- [ ] 711. [M] License enforcement: non-commercial models blocked in production
+- [ ] 712. [M] License audit: every production dependency checked
+- [ ] 713. [M] Dependency vulnerability scanning in CI (npm audit)
+- [ ] 714. [M] Container image scanning (Trivy or Grype)
+- [ ] 715. [M] Secret scanning in CI (GitLeaks or TruffleHog)
+- [ ] 716. [M] API key rotation procedure documented
+- [ ] 717. [M] Database credential rotation procedure
+- [ ] 718. [M] Encryption key rotation for R2 assets
+- [ ] 719. [M] Audit log: admin actions, data access, config changes
+- [ ] 720. [M] Access control: principle of least privilege for service accounts
+- [ ] 721. [M] Network segmentation: API server isolated from inference workers
+- [ ] 722. [M] WAF: rate limiting + bot detection at edge
+- [ ] 723. [M] DDoS mitigation: Cloudflare or AWS Shield
+- [ ] 724. [M] Penetration test: scheduled before GA launch
+- [ ] 725. [M] Bug bounty program consideration
+- [ ] 726. [M] Incident response plan documented
+- [ ] 727. [M] Data breach notification procedure (<72h GDPR)
+- [ ] 728. [M] SOC 2 Type II readiness assessment
+- [ ] 729. [M] ISO 27001 certification roadmap
+- [ ] 730. [M] Third-party security audit annually
+
+---
+
+## N. TESTING (731–790)
+
+- [ ] 731. [E] Security tests: token mint/verify, replay detection, tenant guard
+- [ ] 732. [E] Mistral prompt regression tests (≥80% golden case pass rate)
+- [ ] 733. [E] Unreal conform integration test stub
+- [ ] 734. [M] Unit tests: FLAME forward pass (known input → expected output)
+- [ ] 735. [M] Unit tests: param decomposer (236-dim round-trip)
+- [ ] 736. [M] Unit tests: ARKit blendshape mapping
+- [ ] 737. [M] Unit tests: viseme mapping
+- [ ] 738. [M] Unit tests: identity fusion (mock inference, test fusion logic)
+- [ ] 739. [M] Unit tests: temporal fusion convergence
+- [ ] 740. [M] Unit tests: texture projection (known UV → expected pixel)
+- [ ] 741. [M] Unit tests: quota middleware (increment, rollback, 402)
+- [ ] 742. [M] Unit tests: rate limiting (token bucket behavior)
+- [ ] 743. [M] Unit tests: API key resolution (hash, lookup, fallback)
+- [ ] 744. [M] Unit tests: SSE event formatting
+- [ ] 745. [M] Unit tests: WebSocket binary frame parsing
+- [ ] 746. [M] Unit tests: SDK client methods (mock HTTP)
+- [ ] 747. [M] Unit tests: embed PostMessage protocol
+- [ ] 748. [M] Integration tests: API → database round-trip (Prisma)
+- [ ] 749. [M] Integration tests: API → R2 upload/download
+- [ ] 750. [M] Integration tests: API → SSE streaming
+- [ ] 751. [M] Integration tests: WebSocket live tracking
+- [ ] 752. [M] Integration tests: Stripe webhook handling
+- [ ] 753. [M] E2E tests: photo upload → reconstruction → GLB download
+- [ ] 754. [M] E2E tests: text chat → avatar generation
+- [ ] 755. [M] E2E tests: video upload → frame extraction → avatar
+- [ ] 756. [M] E2E tests: live camera → convergence → avatar
+- [ ] 757. [M] E2E tests: dashboard → create project → API key → SDK call
+- [ ] 758. [M] E2E tests: editor → customize → save → export
+- [ ] 759. [M] Performance tests: API response time under load
+- [ ] 760. [M] Performance tests: ML inference throughput
+- [ ] 761. [M] Performance tests: Deep Stack pipeline time
+- [ ] 762. [M] Performance tests: browser FLAME forward pass time
+- [ ] 763. [M] Performance tests: viewport framerate with textured mesh
+- [ ] 764. [M] ONNX validation tests: L1 export, L2 load, L3 parity, L4 semantic, L5 downstream, L6 EP
+- [ ] 765. [M] Regression tests: identical input → identical output
+- [ ] 766. [M] Visual regression: viewport screenshot comparison
+- [ ] 767. [M] Accessibility tests: axe-core scan on key pages
+- [ ] 768. [M] Cross-browser tests: Chrome, Safari, Firefox, Edge
+- [ ] 769. [M] Mobile tests: iOS Safari, Android Chrome
+- [ ] 770. [M] Test coverage threshold: ≥60% (API), ≥50% (frontend), ≥80% (SDK)
+- [ ] 771. [M] Test execution in CI: <10 minutes total
+- [ ] 772. [M] Flaky test detection and quarantine
+- [ ] 773. [M] Test data fixtures: known FLAME params, known images
+- [ ] 774. [M] Mock server for SDK integration tests
+- [ ] 775. [M] Load test: 100 concurrent photo uploads
+- [ ] 776. [M] Load test: 50 concurrent reconstruction jobs
+- [ ] 777. [M] Load test: 10 concurrent WebSocket streams
+- [ ] 778. [M] Chaos test: kill ML worker during inference
+- [ ] 779. [M] Chaos test: R2 unavailable during upload
+- [ ] 780. [M] Chaos test: database connection pool exhaustion
+- [ ] 781. [M] Contract tests: SDK ↔ API schema compatibility
+- [ ] 782. [M] Contract tests: webhook payload schema validation
+- [ ] 783. [M] Snapshot tests: Prisma schema changes detected
+- [ ] 784. [M] Smoke tests: post-deploy health check suite
+- [ ] 785. [M] Canary tests: production synthetic monitors
+- [ ] 786. [M] Test environment: Docker Compose for local full-stack
+- [ ] 787. [M] Test database: separate instance, reset between runs
+- [ ] 788. [M] Test R2: mock or local MinIO
+- [ ] 789. [M] Test Redis: embedded or Docker
+- [ ] 790. [M] Test documentation: how to run tests for new contributors
+
+---
+
+## O. PRODUCT UX & DEVELOPER EXPERIENCE (791–850)
+
+- [ ] 791. [M] Onboarding flow: sign up → create org → create project → get API key
+- [ ] 792. [M] Onboarding: interactive tutorial (5 steps)
+- [ ] 793. [M] Dashboard: getting started checklist
+- [ ] 794. [M] SDK quickstart: copy-paste code example
+- [ ] 795. [M] SDK playground: try API calls in browser
+- [ ] 796. [M] Embed: one-line integration code snippet
+- [ ] 797. [M] Documentation site: API reference, guides, examples
+- [ ] 798. [M] Documentation: architecture overview for developers
+- [ ] 799. [M] Documentation: capture mode comparison table
+- [ ] 800. [M] Documentation: export format comparison table
+- [ ] 801. [M] Documentation: pricing and plan details
+- [ ] 802. [M] Documentation: GDPR/compliance guide
+- [ ] 803. [M] Documentation: Unity integration guide
+- [ ] 804. [M] Documentation: Unreal Engine integration guide
+- [ ] 805. [M] Documentation: Blender workflow guide
+- [ ] 806. [M] CLI tool: create-prodya-app scaffolder
+- [ ] 807. [M] CLI tool: API key management
+- [ ] 808. [M] Error messages: actionable (not just error codes)
+- [ ] 809. [M] Error messages: translated in all languages
+- [ ] 810. [E] Capture UX: drag-and-drop + click-to-upload + camera capture
+- [ ] 811. [E] Capture UX: face detection validation before proceeding
+- [ ] 812. [E] Capture UX: quality indicator (sharpness, lighting, angle)
+- [ ] 813. [E] Processing UX: progress bar with stage labels
+- [ ] 814. [M] Processing UX: estimated time remaining
+- [ ] 815. [M] Processing UX: cancel button
+- [ ] 816. [E] Editor UX: 3D viewport with orbit controls
+- [ ] 817. [M] Editor UX: responsive panels on mobile
+- [ ] 818. [M] Editor UX: undo/redo with keyboard shortcuts
+- [ ] 819. [M] Export UX: format selection with compatibility notes
+- [ ] 820. [M] Export UX: download triggers actual file save
+- [ ] 821. [M] Billing UX: clear upgrade prompts when hitting limits
+- [ ] 822. [M] Billing UX: usage meter in header/sidebar
+- [ ] 823. [M] Enterprise UX: dedicated onboarding with solutions engineer
+- [ ] 824. [M] Enterprise UX: custom branding/white-label configuration
+- [ ] 825. [M] Developer UX: webhook testing from dashboard
+- [ ] 826. [M] Developer UX: API request log in dashboard
+- [ ] 827. [M] Developer UX: SDK error debugging guide
+- [ ] 828. [M] Ops UX: queue management dashboard
+- [ ] 829. [M] Ops UX: model performance monitoring
+- [ ] 830. [M] Ops UX: billing reconciliation tools
+- [ ] 831. [M] Support UX: help widget / contact form
+- [ ] 832. [M] Support UX: correlationId lookup for debugging
+- [ ] 833. [M] Support UX: avatar state inspector
+- [ ] 834. [M] Feedback UX: in-app rating after avatar creation
+- [ ] 835. [M] Feedback UX: NPS survey at day 7, 30
+- [ ] 836. [M] Marketing site: product page, pricing, docs
+- [ ] 837. [M] Marketing site: demo video / interactive demo
+- [ ] 838. [M] Marketing site: case studies / testimonials
+- [ ] 839. [M] Blog: technical posts for SEO
+- [ ] 840. [M] Social media: share avatar card generation
+- [ ] 841. [M] Community: Discord or Slack for developers
+- [ ] 842. [M] Changelog: public release notes
+- [ ] 843. [M] Status page: real-time uptime monitoring
+- [ ] 844. [M] API sandbox: test environment with free quota
+- [ ] 845. [M] SDK: mock client for local development without API key
+- [ ] 846. [M] Embed: demo page with live preview
+- [ ] 847. [M] Editor: "Share this avatar" link generation
+- [ ] 848. [M] Avatar gallery: public showcase (opt-in)
+- [ ] 849. [M] Gamification: achievement badges (First Avatar, Ultra Quality, etc.)
+- [ ] 850. [M] Referral program: share link for free quota bonus
+
+---
+
+## P. VIEWPORT & RENDERING (851–900)
+
+- [ ] 851. [E] React Three Fiber canvas with FLAME mesh
+- [ ] 852. [E] PBR material: roughness, metalness, clearcoat, sheen
+- [ ] 853. [E] Studio lighting: ambient + key + fill + rim
+- [ ] 854. [E] Orbit controls with damping
+- [ ] 855. [E] Auto-rotate on idle
+- [ ] 856. [M] WebGPU renderer path (Three.js WebGPU backend)
+- [ ] 857. [M] WebGL2 fallback path
+- [ ] 858. [M] Subsurface scattering shader (skin translucency)
+- [ ] 859. [M] Eye shader: parallax-mapped iris + specular
+- [ ] 860. [M] Hair shader: anisotropic specular (Marschner model)
+- [ ] 861. [M] Depth-of-field post-processing
+- [ ] 862. [M] Bloom on specular surfaces
+- [ ] 863. [M] SSAO in creases and under chin
+- [ ] 864. [M] Tone mapping: ACES filmic
+- [ ] 865. [M] Camera presets: face, bust, full body
+- [ ] 866. [M] Camera transitions: smooth ease between presets
+- [ ] 867. [M] HDR environment maps: selectable (studio, outdoor, neon)
+- [ ] 868. [M] Environment rotation slider
+- [ ] 869. [M] Ground plane with contact shadow
+- [ ] 870. [M] Screenshot capture at 4K resolution
+- [ ] 871. [M] Video recording from viewport
+- [ ] 872. [M] LOD switching based on camera distance
+- [ ] 873. [M] Morph target animation playback
+- [ ] 874. [M] Skeleton animation playback (Mixamo clips)
+- [ ] 875. [M] Blendshape real-time control (Live Link Face data)
+- [ ] 876. [M] Idle animation: procedural breathing + blink
+- [ ] 877. [M] Eye gaze tracking: follow cursor
+- [ ] 878. [M] Viewport performance: ≥60fps on desktop
+- [ ] 879. [M] Viewport performance: ≥30fps on mobile
+- [ ] 880. [M] Dynamic resolution scaling on low framerate
+- [ ] 881. [M] WebGL context loss handling + recovery
+- [ ] 882. [M] GPU memory cleanup on unmount
+- [ ] 883. [M] Multiple viewport mounts don't leak contexts
+- [ ] 884. [M] Encrypted GLB loading: decrypt in Worker → stream to GPU
+- [ ] 885. [M] Asset hot-swap: change hair/outfit without full reload
+- [ ] 886. [M] Texture streaming: progressive resolution loading
+- [ ] 887. [M] Render fallback: 2D sprite when WebGL unavailable
+- [ ] 888. [M] AR preview: WebXR pass-through mode
+- [ ] 889. [M] VR preview: WebXR immersive mode
+- [ ] 890. [M] Gaussian splatting renderer integration
+- [ ] 891. [E] Biometric pulse effects: cheek flush, pupil dilation (render package)
+- [ ] 892. [E] Audio-life bridge: audio energy → facial expressiveness (render package)
+- [ ] 893. [M] Post-processing pipeline configurable per scene
+- [ ] 894. [M] Viewport settings panel: quality, effects, background
+- [ ] 895. [M] Viewport stats overlay: FPS, draw calls, triangles, VRAM
+- [ ] 896. [M] Debug wireframe toggle
+- [ ] 897. [M] UV checker pattern overlay
+- [ ] 898. [M] Normal map visualization
+- [ ] 899. [M] Viewport accessibility: alt text for screen readers
+- [ ] 900. [M] Viewport keyboard: Escape to reset camera
+
+---
+
+## Q. CROSS-PIPELINE INTEGRATION (901–940)
+
+- [ ] 901. [M] All 6 pipelines produce identical Deep Stack input format
+- [ ] 902. [M] All 6 pipelines produce identical GLB output structure
+- [ ] 903. [M] Same skeleton/rig across all pipelines
+- [ ] 904. [M] Same morph target names (ARKit 52) across all pipelines
+- [ ] 905. [M] Same material structure (PBR channels) across all pipelines
+- [ ] 906. [M] Conform works on output from any pipeline (P1-P6)
+- [ ] 907. [M] Live Link Face works on any conformed output
+- [ ] 908. [M] Mixamo animation retargets to any pipeline skeleton
+- [ ] 909. [M] Unity import works from any pipeline output
+- [ ] 910. [M] Unreal import works from any pipeline output
+- [ ] 911. [M] VRM export works from any pipeline output
+- [ ] 912. [M] P1 regression: existing tests pass after new pipeline additions
+- [ ] 913. [M] P2 regression: webcam 5s → convergence → GLB in <15s
+- [ ] 914. [M] P3 regression: text → valid FLAME params → GLB
+- [ ] 915. [M] P4 regression: text + photos → photo-dominant identity
+- [ ] 916. [M] P5 regression: video → 8+ frames selected, ≥3 yaw bins
+- [ ] 917. [M] P6 regression: mixed input → merged fusion → highest quality
+- [ ] 918. [M] Billing: each pipeline counts as exactly 1 avatar
+- [ ] 919. [M] Billing: failed pipeline does NOT count
+- [ ] 920. [M] Error handling: no face → 400 across all pipelines
+- [ ] 921. [M] Error handling: quota exceeded → 402 across all pipelines
+- [ ] 922. [M] Performance: P5 (30s video → GLB in <30s on server hardware)
+- [ ] 923. [M] Performance: P2 (SPARK preview <100ms latency)
+- [ ] 924. [M] Concurrent execution: P1 + P2 + P3 don't interfere
+- [ ] 925. [M] Schema migration: new InputMode values backward-compatible
+- [ ] 926. [M] SDK: new methods (createAvatarFromChat, startLiveCapture) added
+- [ ] 927. [M] Export registry: new capture modes registered
+- [ ] 928. [M] Analytics: each pipeline reports distinct captureMode
+- [ ] 929. [M] All pipelines use shared correlationId pattern
+- [ ] 930. [M] Video pipeline: ffmpeg-static binary resolves on target platform
+- [ ] 931. [M] Text pipeline: Mistral API integration functional
+- [ ] 932. [M] Chat endpoint: multipart/form-data routing logic (video/photo/text)
+- [ ] 933. [M] Chat endpoint: OpenAPI spec with request/response examples
+- [ ] 934. [M] SDK backward-compatible: old createSession + uploadFrame still works
+- [ ] 935. [M] Webhook events cover all 6 pipelines
+- [ ] 936. [M] Load test: 50 P1 + 10 P2 + 20 P3 + 10 P5 concurrent
+- [ ] 937. [M] Stress test: 100 concurrent jobs → queue backpressure works
+- [ ] 938. [M] E2E smoke test per pipeline in CI
+- [ ] 939. [M] All pipelines documented in API spec
+- [ ] 940. [M] Pipeline selection logic unit tested
+
+---
+
+## R. PRODUCT PIPELINE COMPLETENESS (941–1000)
+
+- [ ] 941. [M] Signup → org creation → project creation → API key: full flow
+- [ ] 942. [M] Single selfie → reconstruction → preview → editor → save → export: full flow
+- [ ] 943. [M] 3-photo capture → multi-view fusion → higher quality result
+- [ ] 944. [M] 360° Ultra → 24-frame fusion → premium quality result
+- [ ] 945. [M] Stream capture → temporal fusion → convergence → final avatar
+- [ ] 946. [M] Text chat → Mistral → FLAME params → avatar (Path A)
+- [ ] 947. [M] Text chat → image gen → user selection → avatar (Path B)
+- [ ] 948. [M] Text + photo → photo-dominant fusion with text style hints
+- [ ] 949. [M] Text + video → frame extraction → multi-source fusion
+- [ ] 950. [M] Avatar DNA blend → new avatar from two parents
+- [ ] 951. [M] Body slider → FLAME param update → mesh re-render in viewport
+- [ ] 952. [M] Hair asset selection → equip on mesh → viewport update
+- [ ] 953. [M] Outfit selection → equip → viewport update
+- [ ] 954. [M] GLB export → browser download
+- [ ] 955. [M] VRM export → browser download
+- [ ] 956. [M] FBX export (for Unreal/Unity)
+- [ ] 957. [M] MetaHuman-ready → Deep Stack → standard GLB
+- [ ] 958. [M] MetaHuman conform → UE5 headless → conformed GLB → R2
+- [ ] 959. [M] Live Link Face → phone → server → UE5 → animation recording
+- [ ] 960. [M] Dashboard → create project → embed code → iframe works
+- [ ] 961. [M] Dashboard → view usage → upgrade plan → Stripe checkout
+- [ ] 962. [M] Dashboard → configure webhook → test delivery → verify
+- [ ] 963. [M] Dashboard → manage team members → invite → role assign
+- [ ] 964. [M] Free tier: capture + preview + watermarked export
+- [ ] 965. [M] Pro tier: API access + no watermark + higher quality
+- [ ] 966. [M] Enterprise tier: MetaHuman + white-label + SLA
+- [ ] 967. [M] Quota exhaustion → upgrade prompt → Stripe → immediate access
+- [ ] 968. [M] Overage billing → usage records → invoice
+- [ ] 969. [M] Asset retention expiry → auto-cleanup → user notification
+- [ ] 970. [M] GDPR erasure request → data purge → confirmation
+- [ ] 971. [M] Offline mode: cached models → capture + preview (no server)
+- [ ] 972. [M] Mock mode: development without GPU server
+- [ ] 973. [M] HF Space demo: browser-only experience
+- [ ] 974. [M] R2 asset retrieval → decrypt → viewport render
+- [ ] 975. [M] Enterprise onboarding: custom domain + branding + SSO
+- [ ] 976. [M] Embed: third-party site → iframe → capture → avatar → postMessage
+- [ ] 977. [M] SDK: server-side batch processing → webhook on completion
+- [ ] 978. [M] AR preview: WebXR → place avatar in real world
+- [ ] 979. [M] Share: generate public avatar profile link
+- [ ] 980. [M] Share: social media card image generation
+- [ ] 981. [M] Version history: avatar modifications tracked
+- [ ] 982. [M] Version rollback: revert to previous state
+- [ ] 983. [M] Collaboration: share viewport with team member
+- [ ] 984. [M] Annotation: pin comments on 3D mesh regions
+- [ ] 985. [M] Custom asset upload: validate topology → auto-fit → catalog
+- [ ] 986. [M] Marketplace: browse community assets → purchase → equip
+- [ ] 987. [M] Scene builder: place avatar in environment → compose shot
+- [ ] 988. [M] Animation library: browse → preview → apply to avatar
+- [ ] 989. [M] Facial expression presets: happy, sad, angry, surprise, neutral
+- [ ] 990. [M] Body measurement display: chest, waist, hip (clothing recommendation)
+- [ ] 991. [M] Multi-avatar scene: group shots with independent customization
+- [ ] 992. [M] Photo booth: template compositions (portrait, ID, LinkedIn)
+- [ ] 993. [M] Turntable video: auto-generated 360° spin export
+- [ ] 994. [M] Achievement system: First Avatar!, Ultra Quality, Fashionista
+- [ ] 995. [M] Webhook: all lifecycle events (created, conformed, exported, deleted)
+- [ ] 996. [M] SDK: comprehensive error recovery (retry, fallback, timeout)
+- [ ] 997. [M] Platform config: dynamic tiers/modes/plans from server (no hardcoded)
+- [ ] 998. [M] A/B testing: pipeline variants for quality experimentation
+- [ ] 999. [M] Feature flags: per-org feature gating for beta features
+- [ ] 1000. [M] Launch readiness checklist: security audit + load test + staging sign-off
+
+---
+
+## SUMMARY
+
+| Category | Items | Exists [E] | Partial [P] | Missing [M] | Simulated [S] |
+|----------|-------|------------|-------------|-------------|---------------|
+| A. Monorepo | 40 | 14 | 1 | 25 | 0 |
+| B. Backend API | 50 | 28 | 0 | 22 | 0 |
+| C. Persistence | 40 | 5 | 1 | 33 | 1 |
+| D. Auth/Billing | 50 | 12 | 0 | 38 | 0 |
+| E. Frontend Web | 60 | 18 | 2 | 40 | 0 |
+| F. SDK/Embed/Editor | 50 | 18 | 0 | 32 | 0 |
+| G. ML Pipeline | 80 | 52 | 2 | 26 | 0 |
+| H. Deep Stack | 50 | 0 | 0 | 42 | 8 |
+| I. Unreal/MetaHuman | 90 | 0 | 0 | 90 | 0 |
+| J. Mistral QA | 40 | 13 | 0 | 26 | 1 |
+| K. Infrastructure | 90 | 5 | 0 | 85 | 0 |
+| L. Observability | 40 | 2 | 0 | 38 | 0 |
+| M. Security | 50 | 5 | 0 | 45 | 0 |
+| N. Testing | 60 | 3 | 0 | 57 | 0 |
+| O. Product UX | 60 | 4 | 0 | 56 | 0 |
+| P. Viewport/Render | 50 | 6 | 0 | 44 | 0 |
+| Q. Cross-Pipeline | 40 | 0 | 0 | 40 | 0 |
+| R. Product Pipelines | 60 | 0 | 0 | 60 | 0 |
+| **TOTAL** | **1000** | **185** | **6** | **799** | **10** |
+
+**Overall completion: ~19% implemented, ~1% partial, ~80% missing, ~1% simulated**

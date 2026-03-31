@@ -1,0 +1,111 @@
+{
+  "$schema": "deployment_modes.schema.json",
+  "version": "1.0.0",
+  "description": "Deployment mode definitions for avatar platform",
+
+  "modes": {
+    "demo_hf_space": {
+      "label": "Demo (HuggingFace Space)",
+      "description": "Free prototype/demo mode. Browser-only inference with HF Space fallback.",
+      "browser_inference": true,
+      "server_gpu": false,
+      "server_reconstruction": false,
+      "unreal_worker": false,
+      "hf_space_fallback": true,
+      "max_tier": "STANDARD",
+      "mistral_enabled": false,
+      "developer_sandbox": false,
+      "webhook_delivery_enabled": false,
+      "notes": "No dedicated server. ReStyle/GFPGAN via HF Spaces free ZeroGPU."
+    },
+
+    "dev_local": {
+      "label": "Local Development",
+      "description": "Full pipeline on local GPU. All models available.",
+      "browser_inference": true,
+      "server_gpu": true,
+      "server_reconstruction": true,
+      "unreal_worker": false,
+      "hf_space_fallback": false,
+      "max_tier": "SERVER",
+      "mistral_enabled": true,
+      "developer_sandbox": true,
+      "webhook_delivery_enabled": true,
+      "notes": "Requires local NVIDIA GPU (RTX 3060+). All server models run locally."
+    },
+
+    "server_gpu": {
+      "label": "GPU Server (No Unreal)",
+      "description": "Dedicated GPU backend for identity reconstruction. No Unreal conform.",
+      "browser_inference": true,
+      "server_gpu": true,
+      "server_reconstruction": true,
+      "unreal_worker": false,
+      "hf_space_fallback": false,
+      "max_tier": "SERVER",
+      "mistral_enabled": true,
+      "developer_sandbox": true,
+      "webhook_delivery_enabled": true,
+      "notes": "Cloud GPU VM or containerized. Full reconstruction pipeline."
+    },
+
+    "production_backend": {
+      "label": "Production (Browser-First)",
+      "description": "Browser-first production deployment. Server GPU available for premium tiers. Unreal is optional and OFF by default.",
+      "browser_inference": true,
+      "server_gpu": true,
+      "server_reconstruction": true,
+      "unreal_worker": false,
+      "hf_space_fallback": false,
+      "max_tier": "SERVER",
+      "default_tier": "browser_native",
+      "mistral_enabled": true,
+      "developer_sandbox": false,
+      "webhook_delivery_enabled": true,
+      "notes": "Default user path is browser-only. Server GPU used only for explicit premium tier requests. Unreal disabled by default — enable via unreal_worker_enabled mode."
+    },
+
+    "production_with_unreal": {
+      "label": "Production + Unreal Worker",
+      "description": "Production deployment with optional Unreal conform worker. Only activates for metahuman_conformed tier requests.",
+      "browser_inference": true,
+      "server_gpu": true,
+      "server_reconstruction": true,
+      "unreal_worker": true,
+      "hf_space_fallback": false,
+      "max_tier": "SERVER",
+      "default_tier": "browser_native",
+      "mistral_enabled": true,
+      "developer_sandbox": false,
+      "webhook_delivery_enabled": true,
+      "notes": "Unreal worker runs as isolated optional process. Only consumes metahuman_conformed tier jobs. Does not affect browser-native or server-enhanced paths."
+    }
+  },
+
+  "tier_requirements": {
+    "QUICK": {
+      "min_score": 0.75,
+      "requires_server": false,
+      "browser_models": ["deca_mbv2_coarse", "3ddfa_v2", "insightface_det"],
+      "input_images": 1
+    },
+    "STANDARD": {
+      "min_score": 0.85,
+      "requires_server": false,
+      "browser_models": ["deca_mbv2_coarse", "3ddfa_v2", "insightface_det", "insightface_arcface"],
+      "input_images": 3
+    },
+    "ULTRA": {
+      "min_score": 0.985,
+      "requires_server": true,
+      "server_models": ["mica", "deca_res50_coarse", "deca_detail"],
+      "input_images": 24
+    },
+    "SERVER": {
+      "min_score": 0.999,
+      "requires_server": true,
+      "server_models": ["mica", "deca_res50_coarse", "deca_detail", "restyle", "gfpgan"],
+      "input_images": 24
+    }
+  }
+}

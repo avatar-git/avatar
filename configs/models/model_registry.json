@@ -1,0 +1,747 @@
+{
+  "version": "2.0.0",
+  "generatedAt": "2026-03-27T20:50:00Z",
+  "description": "Avatar Studio AI Model Registry \u2014 Comprehensive manifest of all ML models, weights, and data assets",
+  "models": [
+    {
+      "id": "3ddfa-v2",
+      "name": "3DDFA_V2 Dense Face Alignment",
+      "repoUrl": "https://github.com/cleardusk/3DDFA_V2",
+      "purpose": "Fast face alignment, 3DMM coefficient extraction (BFM format)",
+      "license": "MIT",
+      "status": "APPROVED_FOR_PRODUCTION",
+      "statusReason": "MIT license, weights ship with repo, no gated access",
+      "featureFlag": "ENABLE_3DDFA",
+      "runtimeBackend": "onnx-webgpu",
+      "onnxOpset": 17,
+      "inputShape": "(1, 3, 120, 120)",
+      "outputShape": "(1, 62)",
+      "estimatedSizeMB": 3.2,
+      "browserConsumer": "packages/ml-core/src/geometry/tddfa-adapter.ts",
+      "hardwareRequirements": [
+        "WebGPU or WASM"
+      ],
+      "dependencies": [
+        "BFM model (embedded in weights)"
+      ],
+      "integrationPoint": "Step 2: FLAME parameter prediction (via BFM\u2192FLAME conversion)",
+      "weights": [
+        {
+          "filename": "mb1_120x120.pth",
+          "requiresAuth": false,
+          "requiresManualAcceptance": false,
+          "presentLocally": true,
+          "localPath": "vendor/3DDFA_V2/weights/mb1_120x120.pth",
+          "sizeBytes": 13762560
+        },
+        {
+          "filename": "mb05_120x120.pth",
+          "requiresAuth": false,
+          "requiresManualAcceptance": false,
+          "presentLocally": true,
+          "localPath": "vendor/3DDFA_V2/weights/mb05_120x120.pth",
+          "sizeBytes": 4194304
+        },
+        {
+          "filename": "tddfa_mb1.onnx",
+          "requiresAuth": false,
+          "requiresManualAcceptance": false,
+          "presentLocally": true,
+          "localPath": "models/onnx_export/tddfa_mb1.onnx",
+          "sizeBytes": 13000000
+        },
+        {
+          "filename": "tddfa_mb1_int8.onnx",
+          "requiresAuth": false,
+          "requiresManualAcceptance": false,
+          "presentLocally": true,
+          "localPath": "models/onnx_export/tddfa_mb1_int8.onnx",
+          "sizeBytes": 3342060
+        }
+      ],
+      "runtimeTarget": "browser"
+    },
+    {
+      "id": "deca-coarse",
+      "name": "DECA Coarse Encoder (via ibug)",
+      "repoUrl": "https://github.com/jacksoncsy/face_reconstruction",
+      "purpose": "Single-image 3D face reconstruction \u2192 236 FLAME parameters",
+      "license": "MIT (code), FLAME weights require MPI agreement",
+      "status": "APPROVED_FOR_PRODUCTION",
+      "statusReason": "ibug code is MIT. Weights require FLAME license acceptance but are freely downloadable after registration",
+      "featureFlag": "ENABLE_DECA",
+      "runtimeBackend": "onnx-webgpu",
+      "onnxOpset": 17,
+      "inputShape": "(1, 3, 224, 224)",
+      "outputShape": "(1, 236)",
+      "estimatedSizeMB": 10,
+      "browserConsumer": "packages/ml-core/src/deca/coarse-encoder.ts",
+      "hardwareRequirements": [
+        "WebGPU or WASM"
+      ],
+      "dependencies": [
+        "FLAME 2020 (for param interpretation)"
+      ],
+      "integrationPoint": "Step 2: FLAME parameter prediction (primary encoder)",
+      "weights": [
+        {
+          "filename": "flame_mbv2_coarse.pth",
+          "downloadUrl": "https://drive.google.com/drive/folders/1Gke3AwvtHvukz4XxGC4PwwgpFALR_xUL",
+          "requiresAuth": false,
+          "requiresManualAcceptance": true,
+          "manualInstructions": "Download from Google Drive: https://drive.google.com/drive/folders/1Gke3AwvtHvukz4XxGC4PwwgpFALR_xUL",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "browser"
+    },
+    {
+      "id": "deca-detail",
+      "name": "DECA Detail Decoder",
+      "repoUrl": "https://github.com/jacksoncsy/face_reconstruction",
+      "purpose": "Generates 256\u00d7256 UV displacement map for wrinkle/pore detail",
+      "license": "MIT (code)",
+      "status": "APPROVED_FOR_PRODUCTION",
+      "statusReason": "Same MIT ibug code as coarse encoder",
+      "featureFlag": "ENABLE_DECA_DETAIL",
+      "runtimeBackend": "onnx-webgpu",
+      "onnxOpset": 17,
+      "inputShape": "(1, 181)",
+      "outputShape": "(1, 1, 256, 256)",
+      "estimatedSizeMB": 3,
+      "browserConsumer": "packages/ml-core/src/deca/detail-decoder.ts",
+      "hardwareRequirements": [
+        "WebGPU or WASM"
+      ],
+      "dependencies": [],
+      "integrationPoint": "Step 2b: Detail enhancement (optional)",
+      "weights": [
+        {
+          "filename": "arlv1_res50_detail_research_only.pth",
+          "downloadUrl": "https://drive.google.com/drive/folders/1Gke3AwvtHvukz4XxGC4PwwgpFALR_xUL",
+          "requiresAuth": false,
+          "requiresManualAcceptance": true,
+          "manualInstructions": "Marked 'research_only' in filename \u2014 verify usage terms",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server"
+    },
+    {
+      "id": "face-seg",
+      "name": "BiSeNet Face Segmentation",
+      "repoUrl": "https://github.com/zllrunning/face-parsing.PyTorch",
+      "purpose": "19-class face region segmentation (skin, hair, eyes, nose, mouth, etc.)",
+      "license": "MIT",
+      "status": "APPROVED_FOR_PRODUCTION",
+      "statusReason": "MIT license code. Weights on Google Drive, no terms restriction",
+      "featureFlag": "ENABLE_FACE_SEG",
+      "runtimeBackend": "onnx-webgpu",
+      "onnxOpset": 11,
+      "inputShape": "(1, 3, 512, 512)",
+      "outputShape": "(1, 19, 512, 512)",
+      "estimatedSizeMB": 5,
+      "browserConsumer": "packages/ml-core/src/preprocessing/face-parser.ts",
+      "hardwareRequirements": [
+        "WebGPU or WASM"
+      ],
+      "dependencies": [],
+      "integrationPoint": "Step 1b: Face region parsing for texture projection",
+      "weights": [
+        {
+          "filename": "79999_iter.pth",
+          "downloadUrl": "https://drive.google.com/uc?export=download&id=154JgKpzCPW82qINcVieuPH3fZ2e0P812",
+          "requiresAuth": false,
+          "requiresManualAcceptance": false,
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "browser"
+    },
+    {
+      "id": "gfpgan",
+      "name": "GFPGAN Face Restoration",
+      "repoUrl": "https://github.com/TencentARC/GFPGAN",
+      "purpose": "Restore low-quality/blurry selfies before FLAME fitting",
+      "license": "Apache 2.0",
+      "status": "APPROVED_FOR_PRODUCTION",
+      "statusReason": "Apache 2.0, weights freely downloadable from GitHub releases",
+      "featureFlag": "ENABLE_GFPGAN",
+      "runtimeBackend": "onnx-webgpu",
+      "inputShape": "(1, 3, 512, 512)",
+      "outputShape": "(1, 3, 512, 512)",
+      "estimatedSizeMB": 50,
+      "browserConsumer": "packages/ml-core/src/preprocessing/face-restorer.ts",
+      "hardwareRequirements": [
+        "WebGPU preferred, large model"
+      ],
+      "dependencies": [
+        "basicsr",
+        "facexlib"
+      ],
+      "integrationPoint": "Step 0: Photo preprocessing",
+      "weights": [
+        {
+          "filename": "GFPGANv1.4.pth",
+          "downloadUrl": "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.4/GFPGANv1.4.pth",
+          "requiresAuth": false,
+          "requiresManualAcceptance": false,
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server"
+    },
+    {
+      "id": "real-esrgan",
+      "name": "Real-ESRGAN Super Resolution",
+      "repoUrl": "https://github.com/xinntao/Real-ESRGAN",
+      "purpose": "General image super-resolution for low-res inputs",
+      "license": "BSD-3-Clause",
+      "status": "APPROVED_FOR_PRODUCTION",
+      "statusReason": "BSD-3 license, weights freely downloadable",
+      "featureFlag": "ENABLE_ESRGAN",
+      "runtimeBackend": "onnx-webgpu",
+      "inputShape": "(1, 3, H, W)",
+      "outputShape": "(1, 3, H*4, W*4)",
+      "estimatedSizeMB": 25,
+      "browserConsumer": "packages/ml-core/src/preprocessing/face-restorer.ts",
+      "hardwareRequirements": [
+        "WebGPU preferred"
+      ],
+      "dependencies": [],
+      "integrationPoint": "Step 0: Photo preprocessing (optional enhancer)",
+      "weights": [
+        {
+          "filename": "RealESRGAN_x4plus.pth",
+          "downloadUrl": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth",
+          "requiresAuth": false,
+          "requiresManualAcceptance": false,
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server"
+    },
+    {
+      "id": "insightface-arcface",
+      "name": "InsightFace ArcFace Identity Encoder",
+      "repoUrl": "https://github.com/deepinsight/insightface",
+      "purpose": "512-dim face identity embedding for verification",
+      "license": "MIT (code), Non-commercial (pretrained models)",
+      "status": "APPROVED_FOR_RESEARCH_ONLY",
+      "statusReason": "Code is MIT but pretrained model weights (buffalo_l, antelopev2) are restricted to non-commercial use per InsightFace model zoo terms",
+      "featureFlag": "ENABLE_INSIGHTFACE",
+      "runtimeBackend": "onnx-webgpu",
+      "inputShape": "(1, 3, 112, 112)",
+      "outputShape": "(1, 512)",
+      "estimatedSizeMB": 175,
+      "browserConsumer": "packages/ml-core/src/identity/identity-encoder.ts",
+      "hardwareRequirements": [
+        "WebGPU or WASM, large model"
+      ],
+      "dependencies": [],
+      "integrationPoint": "Step 6: Identity verification (DreamID loop)",
+      "weights": [
+        {
+          "filename": "w600k_r50.onnx",
+          "requiresAuth": false,
+          "requiresManualAcceptance": false,
+          "manualInstructions": "Auto-downloaded by insightface.app.FaceAnalysis('buffalo_l'). Non-commercial use only.",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "browser"
+    },
+    {
+      "id": "mica",
+      "name": "MICA Metrical Identity Reconstruction",
+      "repoUrl": "https://github.com/Zielon/MICA",
+      "purpose": "ArcFace 512-dim \u2192 300 FLAME shape params via MappingNetwork",
+      "license": "MPI/MPG Non-Commercial Scientific Research",
+      "status": "APPROVED_FOR_RESEARCH_ONLY",
+      "statusReason": "MPI non-commercial license. Contact ps-license@tuebingen.mpg.de for commercial licensing",
+      "featureFlag": "ENABLE_MICA",
+      "runtimeBackend": "onnx-webgpu",
+      "inputShape": "(1, 512)",
+      "outputShape": "(1, 300)",
+      "estimatedSizeMB": 2,
+      "browserConsumer": "packages/ml-core/src/identity/mica-adapter.ts",
+      "hardwareRequirements": [
+        "WebGPU or WASM, tiny model"
+      ],
+      "dependencies": [
+        "insightface-arcface",
+        "FLAME model"
+      ],
+      "integrationPoint": "Step 2: Identity-accurate shape prediction",
+      "weights": [
+        {
+          "filename": "mica.tar",
+          "requiresAuth": true,
+          "requiresManualAcceptance": true,
+          "manualInstructions": "Download from https://mica.is.tue.mpg.de/ after accepting MPI license",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server"
+    },
+    {
+      "id": "smirk",
+      "name": "SMIRK Emotional Face Encoder",
+      "repoUrl": "https://github.com/georgeretsi/smirk",
+      "purpose": "3 MobileNetV3 encoders: Pose(6) + Shape(300) + Expression(55)",
+      "license": "CC-BY-NC-SA 4.0",
+      "status": "APPROVED_FOR_RESEARCH_ONLY",
+      "statusReason": "CC-BY-NC-SA 4.0 = non-commercial, share-alike",
+      "featureFlag": "ENABLE_SMIRK",
+      "runtimeBackend": "onnx-webgpu",
+      "inputShape": "(1, 3, 224, 224)",
+      "outputShape": "(1, 361)",
+      "estimatedSizeMB": 15,
+      "browserConsumer": "packages/ml-core/src/emotion/smirk-adapter.ts",
+      "hardwareRequirements": [
+        "WebGPU or WASM",
+        "timm MobileNetV3"
+      ],
+      "dependencies": [
+        "FLAME model"
+      ],
+      "integrationPoint": "Step 2: Emotion-aware expression capture",
+      "weights": [
+        {
+          "filename": "smirk_encoder.pt",
+          "requiresAuth": false,
+          "requiresManualAcceptance": true,
+          "manualInstructions": "Download from SMIRK project page or HuggingFace",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server_optional"
+    },
+    {
+      "id": "spark",
+      "name": "SPARK Real-Time Monocular Capture",
+      "repoUrl": "https://github.com/kelianB/SPARK",
+      "purpose": "Real-time webcam \u2192 FLAME params at 30fps",
+      "license": "CC-BY-NC-SA 4.0",
+      "status": "APPROVED_FOR_RESEARCH_ONLY",
+      "statusReason": "CC-BY-NC-SA 4.0 = non-commercial only. Cannot be used in production SaaS",
+      "featureFlag": "ENABLE_SPARK",
+      "runtimeBackend": "onnx-webgpu",
+      "inputShape": "(1, 3, 224, 224)",
+      "outputShape": "(1, 161)",
+      "estimatedSizeMB": 20,
+      "browserConsumer": "packages/ml-core/src/tracking/spark-adapter.ts",
+      "hardwareRequirements": [
+        "WebGPU, 30fps real-time"
+      ],
+      "dependencies": [
+        "FLAME model"
+      ],
+      "integrationPoint": "Real-time webcam tracking mode",
+      "weights": [
+        {
+          "filename": "spark_encoder.pt",
+          "requiresAuth": true,
+          "requiresManualAcceptance": true,
+          "manualInstructions": "Download from SPARK project page after license acceptance",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server_experimental"
+    },
+    {
+      "id": "emoca",
+      "name": "EMOCA Emotion-Aware Face Encoder",
+      "repoUrl": "https://github.com/radekd91/emoca",
+      "purpose": "Emotion-aware 3D face reconstruction with expression detail",
+      "license": "MPI/MPG Non-Commercial Scientific Research",
+      "status": "APPROVED_FOR_RESEARCH_ONLY",
+      "statusReason": "MPI non-commercial license. Authors recommend using INFERNO instead",
+      "featureFlag": "ENABLE_EMOCA",
+      "runtimeBackend": "onnx-webgpu",
+      "inputShape": "(1, 3, 224, 224)",
+      "outputShape": "(1, 236)",
+      "estimatedSizeMB": 25,
+      "browserConsumer": "packages/ml-core/src/emotion/emoca-adapter.ts",
+      "hardwareRequirements": [
+        "WebGPU or WASM"
+      ],
+      "dependencies": [
+        "FLAME 2020",
+        "INFERNO framework"
+      ],
+      "integrationPoint": "Step 2: Emotion-rich expression capture (research path)",
+      "weights": [
+        {
+          "filename": "EMOCA_v2_lr_mse_20.ckpt",
+          "requiresAuth": true,
+          "requiresManualAcceptance": true,
+          "manualInstructions": "Download from https://emoca.is.tue.mpg.de/ after MPI license acceptance",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server_optional"
+    },
+    {
+      "id": "inferno",
+      "name": "INFERNO Pipeline Orchestrator",
+      "repoUrl": "https://github.com/radekd91/inferno",
+      "purpose": "Meta-framework combining DECA + EMOCA + MICA + SPECTRE (EMICA)",
+      "license": "MPI/MPG Non-Commercial Scientific Research",
+      "status": "APPROVED_FOR_RESEARCH_ONLY",
+      "statusReason": "MPI non-commercial. Used as reference architecture and for EMOCA model loading, not as runtime dependency",
+      "featureFlag": "ENABLE_INFERNO",
+      "runtimeBackend": "pytorch",
+      "inputShape": "(1, 3, 224, 224)",
+      "outputShape": "(1, 236) + vertices + landmarks",
+      "estimatedSizeMB": 100,
+      "browserConsumer": "packages/ml-core/src/deca/param-decomposer.ts",
+      "hardwareRequirements": [
+        "GPU recommended",
+        "PyTorch Lightning"
+      ],
+      "dependencies": [
+        "FLAME 2020",
+        "pytorch3d (rendering only)"
+      ],
+      "integrationPoint": "Reference architecture for pipeline orchestration",
+      "weights": [
+        {
+          "filename": "EMICA-CVT_flame2020_notexture.ckpt",
+          "requiresAuth": true,
+          "requiresManualAcceptance": true,
+          "manualInstructions": "Download via INFERNO model zoo after MPI license acceptance",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server_experimental"
+    },
+    {
+      "id": "gaussian-avatars",
+      "name": "GaussianAvatars FLAME-Rigged Splatting",
+      "repoUrl": "https://github.com/ShenhanQian/GaussianAvatars",
+      "purpose": "Photorealistic head avatars with Gaussians bound to FLAME triangles",
+      "license": "Custom (non-commercial research)",
+      "status": "APPROVED_FOR_RESEARCH_ONLY",
+      "statusReason": "CVPR 2024 paper, custom non-commercial license. Experimental/offline only",
+      "featureFlag": "ENABLE_GAUSSIAN_AVATARS",
+      "runtimeBackend": "onnx-webgpu",
+      "inputShape": "FLAME mesh + per-triangle Gaussians",
+      "outputShape": "Rendered image (splatting)",
+      "estimatedSizeMB": 50,
+      "browserConsumer": "packages/render/src/gaussian-avatar.ts",
+      "hardwareRequirements": [
+        "WebGPU required",
+        "High VRAM"
+      ],
+      "dependencies": [
+        "FLAME model",
+        "Spark.js or Visionary.js"
+      ],
+      "integrationPoint": "Rendering: Gaussian Splatting overlay for photorealism",
+      "weights": [
+        {
+          "filename": "gaussian_avatar_checkpoint.pth",
+          "requiresAuth": true,
+          "requiresManualAcceptance": true,
+          "manualInstructions": "Requires per-subject training. No universal pretrained weights available",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server_experimental"
+    },
+    {
+      "id": "audio2face",
+      "name": "NVIDIA Audio2Face-3D",
+      "repoUrl": "https://github.com/NVIDIA/Audio2Face-3D",
+      "purpose": "Audio \u2192 ARKit 52 blendshape weights for lip sync",
+      "license": "MIT (SDK), Apache (training), NVIDIA License (NIM models)",
+      "status": "APPROVED_FOR_PRODUCTION",
+      "statusReason": "SDK and training code are MIT/Apache. Pre-trained models have NVIDIA product-specific terms but regression model is freely usable",
+      "featureFlag": "ENABLE_AUDIO2FACE",
+      "runtimeBackend": "onnx-webgpu",
+      "inputShape": "Audio features",
+      "outputShape": "(1, 52) ARKit blendshapes",
+      "estimatedSizeMB": 10,
+      "browserConsumer": "packages/ml-core/src/speech/voca-adapter.ts",
+      "hardwareRequirements": [
+        "WebGPU or WASM"
+      ],
+      "dependencies": [],
+      "integrationPoint": "Real-time lip sync animation",
+      "weights": [
+        {
+          "filename": "a2f_regression_v2.3.onnx",
+          "requiresAuth": false,
+          "requiresManualAcceptance": false,
+          "manualInstructions": "Download from NVIDIA Audio2Face-3D GitHub releases or HuggingFace",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server_optional"
+    },
+    {
+      "id": "voca",
+      "name": "VOCA Speech Animation",
+      "repoUrl": "https://github.com/TimoBolkart/voca",
+      "purpose": "Audio \u2192 FLAME vertex offsets for speech-driven animation",
+      "license": "MPI Non-Commercial",
+      "status": "APPROVED_FOR_RESEARCH_ONLY",
+      "statusReason": "MPI non-commercial license for model and data",
+      "featureFlag": "ENABLE_VOCA",
+      "runtimeBackend": "onnx-webgpu",
+      "inputShape": "Audio features + condition",
+      "outputShape": "(5023, 3) vertex offsets",
+      "estimatedSizeMB": 12,
+      "browserConsumer": "packages/ml-core/src/speech/voca-adapter.ts",
+      "hardwareRequirements": [
+        "WebGPU or WASM"
+      ],
+      "dependencies": [
+        "FLAME model",
+        "VOCASET (training data)"
+      ],
+      "integrationPoint": "Speech-driven facial animation",
+      "weights": [
+        {
+          "filename": "gstep_52280.model",
+          "requiresAuth": false,
+          "requiresManualAcceptance": false,
+          "presentLocally": true,
+          "localPath": "models/flame_raw/VOCA/model/gstep_52280.model.data-00000-of-00001",
+          "sizeBytes": 9714776
+        }
+      ],
+      "runtimeTarget": "server_optional"
+    },
+    {
+      "id": "restyle-encoder",
+      "name": "ReStyle Iterative GAN Inversion",
+      "repoUrl": "https://github.com/yuval-alaluf/restyle-encoder",
+      "purpose": "Photo cleanup via StyleGAN2 inversion (5 iterative steps)",
+      "license": "MIT",
+      "status": "APPROVED_FOR_PRODUCTION",
+      "statusReason": "MIT license. Server-side only (model ~1GB, too large for browser)",
+      "featureFlag": "ENABLE_RESTYLE",
+      "runtimeBackend": "pytorch",
+      "inputShape": "(1, 6, 256, 256)",
+      "outputShape": "(1, 3, 1024, 1024) + (18, 512) W+ latent",
+      "estimatedSizeMB": 1000,
+      "browserConsumer": "packages/ml-core/src/preprocessing/restyle-adapter.ts",
+      "hardwareRequirements": [
+        "Server GPU required",
+        "~1GB model"
+      ],
+      "dependencies": [
+        "StyleGAN2 generator"
+      ],
+      "integrationPoint": "Step 0: Mandatory photo preprocessing (server-side HF Space)",
+      "weights": [
+        {
+          "filename": "e4e_ffhq_encode.pt",
+          "downloadUrl": "https://drive.google.com/file/d/1cUv_reLE6k3604or78EranS7XzuVMWeO/view",
+          "requiresAuth": false,
+          "requiresManualAcceptance": true,
+          "manualInstructions": "Download from Google Drive per ReStyle README instructions",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server"
+    },
+    {
+      "id": "dreamid-omni",
+      "name": "DreamID-Omni Identity Preservation",
+      "repoUrl": "https://github.com/Guoxu1233/DreamID-Omni",
+      "purpose": "Identity-preserving avatar verification and generation",
+      "license": "Apache 2.0 (code), Ethics disclaimer for academic research",
+      "status": "APPROVED_FOR_PRODUCTION",
+      "statusReason": "Apache 2.0 license. README says 'academic research and technical demonstration' but LICENSE file is Apache 2.0 which permits commercial use",
+      "featureFlag": "ENABLE_DREAMID",
+      "runtimeBackend": "pytorch",
+      "inputShape": "Reference images + prompts",
+      "outputShape": "Identity-preserved video/images",
+      "estimatedSizeMB": 500,
+      "browserConsumer": "packages/ml-core/src/identity/dreamid-verifier.ts",
+      "hardwareRequirements": [
+        "Server GPU required"
+      ],
+      "dependencies": [],
+      "integrationPoint": "Step 6: Identity verification loop",
+      "weights": [
+        {
+          "filename": "dreamid_omni_weights",
+          "requiresAuth": false,
+          "requiresManualAcceptance": false,
+          "manualInstructions": "Download from HuggingFace per repo instructions",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server"
+    },
+    {
+      "id": "three-vrm",
+      "name": "three-vrm VRM Support",
+      "repoUrl": "https://github.com/pixiv/three-vrm",
+      "purpose": "VRM 1.0 import/export for Three.js",
+      "license": "MIT",
+      "status": "APPROVED_FOR_PRODUCTION",
+      "statusReason": "MIT license, npm package, no weights needed",
+      "featureFlag": "ENABLE_VRM",
+      "runtimeBackend": "wasm-native",
+      "inputShape": "GLB/glTF",
+      "outputShape": "VRM 1.0",
+      "estimatedSizeMB": 0,
+      "browserConsumer": "packages/avatar/src/vrm-exporter.ts",
+      "hardwareRequirements": [],
+      "dependencies": [
+        "three.js"
+      ],
+      "integrationPoint": "Export: VRM format conversion",
+      "weights": [],
+      "runtimeTarget": "browser"
+    },
+    {
+      "id": "spector-js",
+      "name": "Spector.js WebGL Debugger",
+      "repoUrl": "https://github.com/BabylonJS/Spector.js",
+      "purpose": "WebGL frame debugging and render path inspection",
+      "license": "MIT",
+      "status": "APPROVED_FOR_PRODUCTION",
+      "statusReason": "MIT license, dev-only tool, no weights",
+      "featureFlag": "ENABLE_SPECTOR",
+      "runtimeBackend": "wasm-native",
+      "inputShape": "N/A",
+      "outputShape": "N/A",
+      "estimatedSizeMB": 0,
+      "browserConsumer": "packages/render/src/debug/spector-hook.ts",
+      "hardwareRequirements": [],
+      "dependencies": [],
+      "integrationPoint": "Dev tools: WebGL debugging",
+      "weights": [],
+      "runtimeTarget": "browser"
+    },
+    {
+      "id": "flame-2023",
+      "name": "FLAME 2023 Parametric Head Model",
+      "repoUrl": "https://flame.is.tue.mpg.de/",
+      "purpose": "5023-vertex parametric head model with 300 shape + 100 expression params",
+      "license": "FLAME Model License (non-commercial for full, CC-BY-4.0 for Open)",
+      "status": "APPROVED_FOR_PRODUCTION",
+      "statusReason": "FLAME 2023 Open is CC-BY-4.0 (commercial OK with attribution). Full FLAME 2023 is non-commercial but we use Open for deployment",
+      "featureFlag": "ENABLE_FLAME",
+      "runtimeBackend": "wasm-native",
+      "inputShape": "shape[300] + expression[100] + pose[6]",
+      "outputShape": "(5023, 3) vertices",
+      "estimatedSizeMB": 11,
+      "browserConsumer": "packages/flame/src/flame-model.ts",
+      "hardwareRequirements": [],
+      "dependencies": [],
+      "integrationPoint": "Step 3: FLAME mesh construction (core)",
+      "weights": [
+        {
+          "filename": "flame2023.pkl",
+          "requiresAuth": true,
+          "requiresManualAcceptance": true,
+          "manualInstructions": "Download from https://flame.is.tue.mpg.de/ after MPI license acceptance",
+          "presentLocally": true,
+          "localPath": "models/flame_raw/FLAME2023/flame2023.pkl",
+          "sizeBytes": 53023716
+        },
+        {
+          "filename": "flame2023_Open.pkl",
+          "requiresAuth": true,
+          "requiresManualAcceptance": true,
+          "manualInstructions": "Download from https://flame.is.tue.mpg.de/ (CC-BY-4.0)",
+          "presentLocally": true,
+          "localPath": "models/flame_raw/FLAME2023Open/flame2023_Open.pkl",
+          "sizeBytes": 53023668
+        }
+      ],
+      "runtimeTarget": "browser"
+    },
+    {
+      "id": "spectre",
+      "name": "SPECTRE Speech-Aware Face Reconstruction",
+      "repoUrl": "https://github.com/filby89/spectre",
+      "purpose": "Speech-aware 3D face reconstruction with temporal Conv1d",
+      "license": "CC-BY-NC-SA 4.0",
+      "status": "APPROVED_FOR_RESEARCH_ONLY",
+      "statusReason": "CC-BY-NC-SA 4.0 = non-commercial",
+      "featureFlag": "ENABLE_SPECTRE",
+      "runtimeBackend": "onnx-webgpu",
+      "inputShape": "(T, 3, 224, 224) video frames",
+      "outputShape": "(T, 53) expression + jaw params",
+      "estimatedSizeMB": 25,
+      "browserConsumer": "packages/ml-core/src/speech/spectre-adapter.ts",
+      "hardwareRequirements": [
+        "WebGPU"
+      ],
+      "dependencies": [
+        "FLAME 2020",
+        "Visual Speech Recognition model"
+      ],
+      "integrationPoint": "Video mode: speech-aware expression capture",
+      "weights": [
+        {
+          "filename": "spectre_model.tar",
+          "requiresAuth": true,
+          "requiresManualAcceptance": true,
+          "manualInstructions": "Download from SPECTRE project page",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server_optional"
+    },
+    {
+      "id": "metrical-tracker",
+      "name": "Metrical Tracker Video Face Tracking",
+      "repoUrl": "https://github.com/Zielon/metrical-tracker",
+      "purpose": "Offline video face tracking with FLAME",
+      "license": "MPI Non-Commercial",
+      "status": "APPROVED_FOR_RESEARCH_ONLY",
+      "statusReason": "MPI non-commercial license",
+      "featureFlag": "ENABLE_METRICAL_TRACKER",
+      "runtimeBackend": "pytorch",
+      "inputShape": "Video frames",
+      "outputShape": "Per-frame FLAME params",
+      "estimatedSizeMB": 50,
+      "browserConsumer": "packages/ml-core/src/tracking/metrical-tracker-adapter.ts",
+      "hardwareRequirements": [
+        "GPU recommended",
+        "Offline processing"
+      ],
+      "dependencies": [
+        "FLAME model",
+        "dlib"
+      ],
+      "integrationPoint": "Offline: video \u2192 per-frame FLAME tracking",
+      "weights": [
+        {
+          "filename": "metrical_tracker.pth",
+          "requiresAuth": true,
+          "requiresManualAcceptance": true,
+          "manualInstructions": "Download from project page after MPI license",
+          "presentLocally": true,
+          "localPath": ""
+        }
+      ],
+      "runtimeTarget": "server_experimental"
+    }
+  ]
+}

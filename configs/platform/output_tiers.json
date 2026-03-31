@@ -1,0 +1,77 @@
+{
+  "$comment": "Output tier definitions — browser-first architecture. Default tier (browser_native) requires NO server GPU. Premium tiers require explicit server/Unreal participation.",
+  "version": "2.0.0",
+  "configurable": true,
+  "adminOverrideSource": "database or configs/platform/output_tiers.override.json",
+
+  "tiers": {
+    "browser_native": {
+      "label": "Browser-Native Avatar",
+      "description": "Complete avatar generated entirely in-browser via WebGPU/ONNX. No server GPU required.",
+      "latencyTarget": "< 3s",
+      "requiredModels": ["deca_mbv2_coarse"],
+      "assets": ["mesh.glb", "albedo_512.png", "identity.json"],
+      "mistralReview": false,
+      "metahumanConform": false,
+      "countsAsAvatar": true,
+      "requiredEntitlement": null,
+      "requiresServerGPU": false,
+      "requiresUnreal": false,
+      "isBrowserComplete": true,
+      "runtimeOrigin": "browser"
+    },
+    "server_enhanced": {
+      "label": "Server-Enhanced Avatar",
+      "description": "Server-side identity reconstruction with MICA + DECA ResNet50 for higher fidelity",
+      "latencyTarget": "10-30s",
+      "requiredModels": ["mica", "deca_res50", "texture_projection"],
+      "assets": ["mesh.glb", "albedo_1024.png", "normal_1024.png", "identity.json", "confidence.json"],
+      "mistralReview": true,
+      "metahumanConform": false,
+      "countsAsAvatar": true,
+      "requiredEntitlement": "apiAccess",
+      "requiresServerGPU": true,
+      "requiresUnreal": false,
+      "isBrowserComplete": false,
+      "runtimeOrigin": "server"
+    },
+    "metahuman_ready": {
+      "label": "MetaHuman-Ready Identity Package",
+      "description": "Full identity package optimized for optional MetaHuman conform",
+      "latencyTarget": "15-45s",
+      "requiredModels": ["mica", "deca_res50", "deca_detail", "restyle"],
+      "assets": ["mesh.obj", "albedo_1024.png", "normal_1024.png", "displacement_256.exr", "identity.json", "landmarks.json", "confidence.json"],
+      "mistralReview": true,
+      "metahumanConform": false,
+      "countsAsAvatar": true,
+      "requiredEntitlement": "metahumanReadyOutput",
+      "requiresServerGPU": true,
+      "requiresUnreal": false,
+      "isBrowserComplete": false,
+      "runtimeOrigin": "server"
+    },
+    "metahuman_conformed": {
+      "label": "MetaHuman-Conformed Character",
+      "description": "Fully rigged MetaHuman with user's likeness — requires Unreal worker",
+      "latencyTarget": "1-5 min",
+      "requiredModels": ["mica", "deca_res50", "deca_detail", "restyle", "metahuman_conform"],
+      "assets": ["ue_asset_package", "conform_report.json", "all_standard_assets"],
+      "mistralReview": true,
+      "metahumanConform": true,
+      "countsAsAvatar": true,
+      "requiredEntitlement": "metahumanConformOutput",
+      "requiresServerGPU": true,
+      "requiresUnreal": true,
+      "isBrowserComplete": false,
+      "runtimeOrigin": "unreal"
+    }
+  },
+
+  "billingModel": {
+    "$comment": "Primary billable unit and gating rules. browser_native tier is free (no server cost). Server tiers are billable.",
+    "primaryUnit": "avatars_created_per_month",
+    "billableEvent": "avatar.created (reconstruction reaches READY)",
+    "notBilled": ["sessions", "sdk_initializations", "api_calls", "renders", "webhook_deliveries", "browser_native_generation"],
+    "entitlementGated": ["web_sdk", "api_access", "custom_branding", "metahuman_conform", "unreal_sdk"]
+  }
+}

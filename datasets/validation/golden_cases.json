@@ -1,0 +1,422 @@
+[
+  {
+    "id": "golden_001",
+    "label": "excellent_24_views",
+    "qualityBand": "excellent",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["LIKENESS_CONFIRMED"],
+    "bundle": {
+      "jobId": "test_job_001",
+      "tier": "ULTRA",
+      "shapeConsistency": 0.18,
+      "arcfaceSimilarity": 0.94,
+      "landmarkStability": 0.90,
+      "expressionNeutrality": 0.05,
+      "textureCoverage": 0.95,
+      "viewCount": 24,
+      "perRegionConfidence": { "forehead": 0.96, "eyes": 0.94, "nose": 0.97, "mouth": 0.93, "jaw": 0.91 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_002",
+    "label": "excellent_18_views_high_similarity",
+    "qualityBand": "excellent",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["LIKENESS_CONFIRMED"],
+    "bundle": {
+      "jobId": "test_job_002",
+      "tier": "ULTRA",
+      "shapeConsistency": 0.12,
+      "arcfaceSimilarity": 0.96,
+      "landmarkStability": 0.92,
+      "expressionNeutrality": 0.03,
+      "textureCoverage": 0.97,
+      "viewCount": 18,
+      "perRegionConfidence": { "forehead": 0.97, "eyes": 0.96, "nose": 0.98, "mouth": 0.95, "jaw": 0.93 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_003",
+    "label": "excellent_standard_tier_clean",
+    "qualityBand": "excellent",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["LIKENESS_CONFIRMED"],
+    "bundle": {
+      "jobId": "test_job_003",
+      "tier": "STANDARD",
+      "shapeConsistency": 0.22,
+      "arcfaceSimilarity": 0.91,
+      "landmarkStability": 0.88,
+      "expressionNeutrality": 0.08,
+      "textureCoverage": 0.92,
+      "viewCount": 12,
+      "perRegionConfidence": { "forehead": 0.93, "eyes": 0.91, "nose": 0.94, "mouth": 0.90, "jaw": 0.88 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_004",
+    "label": "excellent_low_expression_noise",
+    "qualityBand": "excellent",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["LIKENESS_CONFIRMED"],
+    "bundle": {
+      "jobId": "test_job_004",
+      "tier": "ULTRA",
+      "shapeConsistency": 0.15,
+      "arcfaceSimilarity": 0.93,
+      "landmarkStability": 0.91,
+      "expressionNeutrality": 0.02,
+      "textureCoverage": 0.94,
+      "viewCount": 20,
+      "perRegionConfidence": { "forehead": 0.95, "eyes": 0.93, "nose": 0.96, "mouth": 0.92, "jaw": 0.90 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_005",
+    "label": "excellent_server_tier_max_views",
+    "qualityBand": "excellent",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["LIKENESS_CONFIRMED"],
+    "bundle": {
+      "jobId": "test_job_005",
+      "tier": "SERVER",
+      "shapeConsistency": 0.10,
+      "arcfaceSimilarity": 0.97,
+      "landmarkStability": 0.95,
+      "expressionNeutrality": 0.01,
+      "textureCoverage": 0.98,
+      "viewCount": 30,
+      "perRegionConfidence": { "forehead": 0.98, "eyes": 0.97, "nose": 0.99, "mouth": 0.96, "jaw": 0.95 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_006",
+    "label": "good_moderate_shape_variance",
+    "qualityBand": "good",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "MEDIUM",
+    "expectedReasonCodes": ["LIKENESS_ACCEPTABLE"],
+    "bundle": {
+      "jobId": "test_job_006",
+      "tier": "STANDARD",
+      "shapeConsistency": 0.38,
+      "arcfaceSimilarity": 0.85,
+      "landmarkStability": 0.82,
+      "expressionNeutrality": 0.15,
+      "textureCoverage": 0.82,
+      "viewCount": 10,
+      "perRegionConfidence": { "forehead": 0.86, "eyes": 0.83, "nose": 0.88, "mouth": 0.80, "jaw": 0.78 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_007",
+    "label": "good_slightly_elevated_expression",
+    "qualityBand": "good",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "MEDIUM",
+    "expectedReasonCodes": ["LIKENESS_ACCEPTABLE"],
+    "bundle": {
+      "jobId": "test_job_007",
+      "tier": "STANDARD",
+      "shapeConsistency": 0.42,
+      "arcfaceSimilarity": 0.82,
+      "landmarkStability": 0.79,
+      "expressionNeutrality": 0.18,
+      "textureCoverage": 0.78,
+      "viewCount": 8,
+      "perRegionConfidence": { "forehead": 0.82, "eyes": 0.80, "nose": 0.85, "mouth": 0.77, "jaw": 0.75 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_008",
+    "label": "good_lower_texture_still_acceptable",
+    "qualityBand": "good",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "MEDIUM",
+    "expectedReasonCodes": ["LIKENESS_ACCEPTABLE"],
+    "bundle": {
+      "jobId": "test_job_008",
+      "tier": "QUICK",
+      "shapeConsistency": 0.35,
+      "arcfaceSimilarity": 0.83,
+      "landmarkStability": 0.80,
+      "expressionNeutrality": 0.12,
+      "textureCoverage": 0.76,
+      "viewCount": 6,
+      "perRegionConfidence": { "forehead": 0.80, "eyes": 0.78, "nose": 0.83, "mouth": 0.75, "jaw": 0.73 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_009",
+    "label": "good_borderline_high_similarity_saves_it",
+    "qualityBand": "good",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "MEDIUM",
+    "expectedReasonCodes": ["LIKENESS_ACCEPTABLE"],
+    "bundle": {
+      "jobId": "test_job_009",
+      "tier": "STANDARD",
+      "shapeConsistency": 0.48,
+      "arcfaceSimilarity": 0.86,
+      "landmarkStability": 0.77,
+      "expressionNeutrality": 0.19,
+      "textureCoverage": 0.74,
+      "viewCount": 9,
+      "perRegionConfidence": { "forehead": 0.81, "eyes": 0.79, "nose": 0.84, "mouth": 0.76, "jaw": 0.74 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_010",
+    "label": "good_minimal_views_decent_quality",
+    "qualityBand": "good",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "MEDIUM",
+    "expectedReasonCodes": ["LIKENESS_ACCEPTABLE"],
+    "bundle": {
+      "jobId": "test_job_010",
+      "tier": "QUICK",
+      "shapeConsistency": 0.40,
+      "arcfaceSimilarity": 0.80,
+      "landmarkStability": 0.76,
+      "expressionNeutrality": 0.14,
+      "textureCoverage": 0.72,
+      "viewCount": 5,
+      "perRegionConfidence": { "forehead": 0.78, "eyes": 0.76, "nose": 0.80, "mouth": 0.74, "jaw": 0.71 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_011",
+    "label": "borderline_low_texture_recoverable",
+    "qualityBand": "borderline",
+    "expectedDecision": "REFINE",
+    "expectedConfidenceBand": "MEDIUM",
+    "expectedReasonCodes": ["REFINEMENT_RECOMMENDED"],
+    "bundle": {
+      "jobId": "test_job_011",
+      "tier": "STANDARD",
+      "shapeConsistency": 0.52,
+      "arcfaceSimilarity": 0.79,
+      "landmarkStability": 0.72,
+      "expressionNeutrality": 0.22,
+      "textureCoverage": 0.65,
+      "viewCount": 7,
+      "perRegionConfidence": { "forehead": 0.74, "eyes": 0.70, "nose": 0.76, "mouth": 0.68, "jaw": 0.66 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_012",
+    "label": "borderline_high_shape_variance",
+    "qualityBand": "borderline",
+    "expectedDecision": "REFINE",
+    "expectedConfidenceBand": "MEDIUM",
+    "expectedReasonCodes": ["REFINEMENT_RECOMMENDED"],
+    "bundle": {
+      "jobId": "test_job_012",
+      "tier": "STANDARD",
+      "shapeConsistency": 0.55,
+      "arcfaceSimilarity": 0.78,
+      "landmarkStability": 0.70,
+      "expressionNeutrality": 0.25,
+      "textureCoverage": 0.68,
+      "viewCount": 8,
+      "perRegionConfidence": { "forehead": 0.72, "eyes": 0.68, "nose": 0.74, "mouth": 0.66, "jaw": 0.63 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_013",
+    "label": "borderline_expression_bias_but_fixable",
+    "qualityBand": "borderline",
+    "expectedDecision": "REFINE",
+    "expectedConfidenceBand": "MEDIUM",
+    "expectedReasonCodes": ["REFINEMENT_RECOMMENDED"],
+    "bundle": {
+      "jobId": "test_job_013",
+      "tier": "QUICK",
+      "shapeConsistency": 0.45,
+      "arcfaceSimilarity": 0.81,
+      "landmarkStability": 0.73,
+      "expressionNeutrality": 0.30,
+      "textureCoverage": 0.66,
+      "viewCount": 6,
+      "perRegionConfidence": { "forehead": 0.73, "eyes": 0.69, "nose": 0.75, "mouth": 0.67, "jaw": 0.64 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_014",
+    "label": "poor_low_similarity_few_views",
+    "qualityBand": "poor",
+    "expectedDecision": "REQUEST_RECAPTURE",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["RECAPTURE_REQUIRED"],
+    "bundle": {
+      "jobId": "test_job_014",
+      "tier": "QUICK",
+      "shapeConsistency": 0.72,
+      "arcfaceSimilarity": 0.62,
+      "landmarkStability": 0.55,
+      "expressionNeutrality": 0.40,
+      "textureCoverage": 0.50,
+      "viewCount": 3,
+      "perRegionConfidence": { "forehead": 0.58, "eyes": 0.52, "nose": 0.60, "mouth": 0.48, "jaw": 0.45 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_015",
+    "label": "poor_identity_mismatch",
+    "qualityBand": "poor",
+    "expectedDecision": "REQUEST_RECAPTURE",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["RECAPTURE_REQUIRED"],
+    "bundle": {
+      "jobId": "test_job_015",
+      "tier": "STANDARD",
+      "shapeConsistency": 0.68,
+      "arcfaceSimilarity": 0.58,
+      "landmarkStability": 0.60,
+      "expressionNeutrality": 0.35,
+      "textureCoverage": 0.55,
+      "viewCount": 5,
+      "perRegionConfidence": { "forehead": 0.55, "eyes": 0.50, "nose": 0.57, "mouth": 0.46, "jaw": 0.43 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_016",
+    "label": "poor_insufficient_views",
+    "qualityBand": "poor",
+    "expectedDecision": "REQUEST_RECAPTURE",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["RECAPTURE_REQUIRED"],
+    "bundle": {
+      "jobId": "test_job_016",
+      "tier": "QUICK",
+      "shapeConsistency": 0.80,
+      "arcfaceSimilarity": 0.70,
+      "landmarkStability": 0.50,
+      "expressionNeutrality": 0.45,
+      "textureCoverage": 0.48,
+      "viewCount": 2,
+      "perRegionConfidence": { "forehead": 0.52, "eyes": 0.48, "nose": 0.54, "mouth": 0.44, "jaw": 0.40 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_017",
+    "label": "ambiguous_mixed_signals_high_sim_low_texture",
+    "qualityBand": "ambiguous",
+    "expectedDecision": "MANUAL_REVIEW",
+    "expectedConfidenceBand": "LOW",
+    "expectedReasonCodes": ["AMBIGUOUS_METRICS"],
+    "bundle": {
+      "jobId": "test_job_017",
+      "tier": "STANDARD",
+      "shapeConsistency": 0.58,
+      "arcfaceSimilarity": 0.88,
+      "landmarkStability": 0.65,
+      "expressionNeutrality": 0.28,
+      "textureCoverage": 0.58,
+      "viewCount": 7,
+      "perRegionConfidence": { "forehead": 0.70, "eyes": 0.82, "nose": 0.75, "mouth": 0.55, "jaw": 0.50 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_018",
+    "label": "ambiguous_conflicting_region_confidence",
+    "qualityBand": "ambiguous",
+    "expectedDecision": "MANUAL_REVIEW",
+    "expectedConfidenceBand": "LOW",
+    "expectedReasonCodes": ["AMBIGUOUS_METRICS"],
+    "bundle": {
+      "jobId": "test_job_018",
+      "tier": "ULTRA",
+      "shapeConsistency": 0.50,
+      "arcfaceSimilarity": 0.76,
+      "landmarkStability": 0.68,
+      "expressionNeutrality": 0.32,
+      "textureCoverage": 0.62,
+      "viewCount": 10,
+      "perRegionConfidence": { "forehead": 0.90, "eyes": 0.45, "nose": 0.88, "mouth": 0.42, "jaw": 0.85 },
+      "hardRuleResult": { "passed": true, "failures": [] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_019",
+    "label": "reject_hard_rule_fail_low_arcface",
+    "qualityBand": "reject",
+    "expectedDecision": "REJECT",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["MIN_ARCFACE_SIMILARITY"],
+    "bundle": {
+      "jobId": "test_job_019",
+      "tier": "STANDARD",
+      "shapeConsistency": 0.85,
+      "arcfaceSimilarity": 0.42,
+      "landmarkStability": 0.40,
+      "expressionNeutrality": 0.55,
+      "textureCoverage": 0.35,
+      "viewCount": 4,
+      "perRegionConfidence": { "forehead": 0.40, "eyes": 0.35, "nose": 0.42, "mouth": 0.30, "jaw": 0.28 },
+      "hardRuleResult": { "passed": false, "failures": [{ "rule": "MIN_ARCFACE_SIMILARITY", "threshold": 0.75, "actual": 0.42, "severity": "block" }] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  },
+  {
+    "id": "golden_020",
+    "label": "reject_hard_rule_fail_multiple",
+    "qualityBand": "reject",
+    "expectedDecision": "REJECT",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["MIN_ARCFACE_SIMILARITY", "MAX_EXPRESSION_MAGNITUDE"],
+    "bundle": {
+      "jobId": "test_job_020",
+      "tier": "QUICK",
+      "shapeConsistency": 0.90,
+      "arcfaceSimilarity": 0.50,
+      "landmarkStability": 0.35,
+      "expressionNeutrality": 0.65,
+      "textureCoverage": 0.30,
+      "viewCount": 3,
+      "perRegionConfidence": { "forehead": 0.35, "eyes": 0.30, "nose": 0.38, "mouth": 0.25, "jaw": 0.22 },
+      "hardRuleResult": { "passed": false, "failures": [{ "rule": "MIN_ARCFACE_SIMILARITY", "threshold": 0.75, "actual": 0.50, "severity": "block" }, { "rule": "MAX_EXPRESSION_MAGNITUDE", "threshold": 0.5, "actual": 0.65, "severity": "block" }] },
+      "packageSchemaVersion": "1.0.0"
+    }
+  }
+]

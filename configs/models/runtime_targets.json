@@ -1,0 +1,293 @@
+{
+  "$schema": "runtime_targets.schema.json",
+  "version": "1.0.0",
+  "generatedAt": "2026-03-28T00:00:00Z",
+  "description": "Model-to-runtime-layer classification for hybrid avatar architecture",
+
+  "browser_targets": [
+    {
+      "id": "insightface_det",
+      "model": "InsightFace det_10g",
+      "onnxFile": "det_10g.onnx",
+      "sizeMB": 16,
+      "required": true,
+      "purpose": "Face detection"
+    },
+    {
+      "id": "insightface_arcface",
+      "model": "InsightFace w600k_r50",
+      "onnxFile": "w600k_r50.onnx",
+      "sizeMB": 167,
+      "required": true,
+      "purpose": "Identity embedding for face matching"
+    },
+    {
+      "id": "3ddfa_v2",
+      "model": "3DDFA_V2 MobileNet",
+      "onnxFile": "tddfa_mb1.onnx",
+      "sizeMB": 3,
+      "required": true,
+      "purpose": "Fast face alignment + BFM params"
+    },
+    {
+      "id": "deca_mbv2_coarse",
+      "model": "DECA MobileNetV2 Coarse",
+      "onnxFile": "deca_coarse.onnx",
+      "sizeMB": 10,
+      "required": true,
+      "purpose": "Quick preview FLAME params (236 dims)"
+    },
+    {
+      "id": "bisenet",
+      "model": "BiSeNet Face Parsing",
+      "onnxFile": "bisenet_face_seg.onnx",
+      "sizeMB": 5,
+      "required": false,
+      "purpose": "19-class face segmentation for UI masks"
+    }
+  ],
+
+  "browser_total_mb": 216,
+
+  "server_targets": [
+    {
+      "id": "mica",
+      "model": "MICA (ArcFace + MappingNetwork)",
+      "weightsPath": "vendor/weights/mica/archive/",
+      "sizeMB": 482,
+      "required": true,
+      "purpose": "Metric identity shape (300 FLAME shape dims)"
+    },
+    {
+      "id": "deca_res50_coarse",
+      "model": "DECA ResNet50 Coarse",
+      "weightsPath": "vendor/weights/deca/FLAME/flame_res50_coarse.pth",
+      "sizeMB": 99,
+      "required": true,
+      "purpose": "High-quality coarse reconstruction (236 FLAME dims)"
+    },
+    {
+      "id": "deca_detail",
+      "model": "DECA Detail Decoder",
+      "weightsPath": "vendor/weights/deca/deca_model.tar",
+      "sizeMB": 414,
+      "required": true,
+      "purpose": "Wrinkle/pore displacement map generation"
+    },
+    {
+      "id": "restyle",
+      "model": "ReStyle pSp Encoder",
+      "weightsPath": "vendor/weights/restyle/restyle_psp_ffhq_encode.pt",
+      "sizeMB": 913,
+      "required": true,
+      "purpose": "GAN inversion preprocessing for photo cleanup"
+    },
+    {
+      "id": "gfpgan",
+      "model": "GFPGAN v1.4",
+      "weightsPath": "vendor/weights/gfpgan/GFPGANv1.4.pth",
+      "sizeMB": 336,
+      "required": false,
+      "purpose": "Face restoration for low-quality photos"
+    },
+    {
+      "id": "esrgan",
+      "model": "Real-ESRGAN x4plus",
+      "weightsPath": "vendor/weights/esrgan/RealESRGAN_x4plus.pth",
+      "sizeMB": 64,
+      "required": false,
+      "purpose": "4x super-resolution preprocessing"
+    }
+  ],
+
+  "server_optional": [
+    {
+      "id": "emoca",
+      "model": "EMOCA v2",
+      "weightsPath": "vendor/weights/emoca/EMOCA_v2_lr_mse_20/",
+      "sizeMB": 395,
+      "purpose": "Emotion-aware encoding, improves expression quality"
+    },
+    {
+      "id": "smirk",
+      "model": "SMIRK (3 encoders)",
+      "weightsPath": "vendor/weights/smirk/SMIRK_em1.pt",
+      "sizeMB": 145,
+      "purpose": "Expression refinement (pose + shape + expression)"
+    },
+    {
+      "id": "spectre",
+      "model": "SPECTRE",
+      "weightsPath": "vendor/weights/spectre/archive/",
+      "sizeMB": 151,
+      "purpose": "Speech-aware expression reconstruction"
+    },
+    {
+      "id": "audio2face",
+      "model": "Audio2Face-3D v3.0",
+      "weightsPath": "vendor/weights/a2f/network.onnx",
+      "sizeMB": 692,
+      "purpose": "NVIDIA lip-sync (audio → ARKit 52 blendshapes)"
+    },
+    {
+      "id": "voca",
+      "model": "VOCA",
+      "weightsPath": "vendor/weights/voca/gstep_52280.model.*",
+      "sizeMB": 30,
+      "purpose": "Speech-driven FLAME vertex animation"
+    },
+    {
+      "id": "faceformer",
+      "model": "FaceFormer",
+      "weightsPath": "vendor/weights/faceformer/",
+      "sizeMB": 801,
+      "purpose": "Transformer-based speech animation (alternative to VOCA)"
+    }
+  ],
+
+  "server_experimental": [
+    {
+      "id": "spark",
+      "model": "SPARK",
+      "weightsPath": "vendor/weights/spark/",
+      "sizeMB": 0,
+      "purpose": "Real-time webcam tracking adaptation (no standalone weights)"
+    },
+    {
+      "id": "inferno",
+      "model": "INFERNO/EMICA",
+      "weightsPath": "vendor/weights/inferno/FaceReconstruction/",
+      "sizeMB": 2400,
+      "purpose": "Combined DECA+EMOCA+SPECTRE+MICA pipeline (reference)"
+    },
+    {
+      "id": "gaussian_avatars",
+      "model": "GaussianAvatars",
+      "weightsPath": "vendor/weights/gaussian-avatars/",
+      "sizeMB": 8800,
+      "purpose": "Photorealistic Gaussian splatting heads (per-subject training)"
+    },
+    {
+      "id": "metrical_tracker",
+      "model": "Metrical-tracker",
+      "weightsPath": "vendor/weights/metrical-tracker/",
+      "sizeMB": 0,
+      "purpose": "Optimization-based video face tracking (no NN weights)"
+    },
+    {
+      "id": "coma",
+      "model": "CoMA",
+      "weightsPath": "vendor/weights/coma/",
+      "sizeMB": 75,
+      "purpose": "Convolutional mesh autoencoder (expression latent space)"
+    },
+    {
+      "id": "splatting_avatar",
+      "model": "SplattingAvatar",
+      "weightsPath": "vendor/weights/splatting-avatar/",
+      "sizeMB": 608,
+      "purpose": "Gaussian splatting from monocular video"
+    }
+  ],
+
+  "unreal_handoff": [
+    {
+      "id": "metahuman_conform",
+      "purpose": "Mesh-to-MetaHuman conform via MetaHuman Identity Plugin",
+      "inputFormat": "FLAME mesh (.obj) + albedo + normal + displacement",
+      "outputFormat": "UE5 SkeletalMesh + Materials + AnimBP"
+    },
+    {
+      "id": "live_link_face",
+      "purpose": "Real-time facial performance capture (ARKit 52 blendshapes)",
+      "inputFormat": "Camera feed (iPhone TrueDepth)",
+      "outputFormat": "ARKit 52 blendshape weights at 60fps"
+    }
+  ],
+
+  "blocked": [],
+
+  "mistral_reviewed_artifacts": [
+    {
+      "stage": "capture",
+      "artifacts": ["coverage_map", "image_quality_scores", "angle_inventory"],
+      "reviewTrigger": "session.minimum_coverage",
+      "description": "Mistral evaluates whether captured photos meet tier requirements"
+    },
+    {
+      "stage": "reconstruction",
+      "artifacts": ["identity_embedding", "mesh_quality_metrics", "texture_maps", "landmark_positions", "confidence_scores"],
+      "reviewTrigger": "job.reconstruction.complete",
+      "description": "Mistral validates reconstruction quality before conform or delivery"
+    },
+    {
+      "stage": "post_conform",
+      "artifacts": ["pre_conform_embedding", "post_conform_embedding", "regional_drift_report", "conform_report"],
+      "reviewTrigger": "job.conform.completed",
+      "description": "Mistral verifies likeness preservation after MetaHuman conform"
+    }
+  ],
+
+  "developer_visible_outputs": [
+    {
+      "id": "mesh_glb",
+      "format": "model/gltf-binary",
+      "tiers": ["standard", "metahuman_ready", "metahuman_conformed", "animation_ready"],
+      "description": "Reconstructed identity mesh in glTF binary format"
+    },
+    {
+      "id": "albedo_1024",
+      "format": "image/png",
+      "tiers": ["standard", "metahuman_ready", "metahuman_conformed", "animation_ready"],
+      "description": "1024x1024 projected albedo texture"
+    },
+    {
+      "id": "normal_1024",
+      "format": "image/png",
+      "tiers": ["standard", "metahuman_ready", "metahuman_conformed", "animation_ready"],
+      "description": "1024x1024 normal map"
+    },
+    {
+      "id": "displacement_256",
+      "format": "image/x-exr",
+      "tiers": ["metahuman_ready", "metahuman_conformed", "animation_ready"],
+      "description": "256x256 displacement map for fine detail"
+    },
+    {
+      "id": "identity_json",
+      "format": "application/json",
+      "tiers": ["standard", "metahuman_ready", "metahuman_conformed", "animation_ready"],
+      "description": "FLAME identity parameters and metadata"
+    },
+    {
+      "id": "confidence_json",
+      "format": "application/json",
+      "tiers": ["standard", "metahuman_ready", "metahuman_conformed", "animation_ready"],
+      "description": "Per-metric confidence scores from Mistral QA"
+    },
+    {
+      "id": "landmarks_json",
+      "format": "application/json",
+      "tiers": ["metahuman_ready", "metahuman_conformed", "animation_ready"],
+      "description": "68-point facial landmark positions"
+    },
+    {
+      "id": "conform_report_json",
+      "format": "application/json",
+      "tiers": ["metahuman_conformed", "animation_ready"],
+      "description": "MetaHuman conform process report with drift metrics"
+    },
+    {
+      "id": "arkit_blendshape_mapping",
+      "format": "application/json",
+      "tiers": ["animation_ready"],
+      "description": "ARKit 52 blendshape mapping for Live Link"
+    },
+    {
+      "id": "livelink_config",
+      "format": "application/json",
+      "tiers": ["animation_ready"],
+      "description": "Live Link Face configuration for real-time animation"
+    }
+  ]
+}

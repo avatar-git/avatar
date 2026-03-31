@@ -1,0 +1,12 @@
+{
+  "profile": "browser_min",
+  "description": "Minimal browser-only models for lightweight WebGL/WASM deployment.",
+  "models": [
+    "deca_coarse_mbv2",
+    "tddfa_mb1",
+    "bfm_to_flame",
+    "bisenet",
+    "arcface",
+    "flame_data"
+  ]
+}

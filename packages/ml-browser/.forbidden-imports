@@ -1,0 +1,16 @@
+# Models that must NEVER appear in browser bundle imports
+# CI check: grep for these in ml-browser/ — fail build if found
+mica
+deca_res50
+deca_detail
+deca-detail
+gfpgan
+esrgan
+restyle
+smirk
+emoca
+spectre
+voca
+audio2face
+faceformer
+onnxruntime-node

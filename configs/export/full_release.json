@@ -1,0 +1,25 @@
+{
+  "profile": "full_release",
+  "description": "Full release with all models including experimental and non-commercial.",
+  "models": [
+    "deca_coarse_mbv2",
+    "deca_coarse_r50",
+    "deca_detail_encoder",
+    "deca_detail_decoder",
+    "tddfa_mb1",
+    "bfm_to_flame",
+    "bisenet",
+    "smirk_pose",
+    "smirk_shape",
+    "smirk_expression",
+    "arcface",
+    "mica_mapping",
+    "gfpgan",
+    "voca",
+    "audio2face",
+    "emoca",
+    "spectre",
+    "flame_data",
+    "flame_converter"
+  ]
+}

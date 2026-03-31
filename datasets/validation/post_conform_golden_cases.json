@@ -1,0 +1,152 @@
+[
+  {
+    "id": "conform_001",
+    "label": "good_conform_frontal_match",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["LIKENESS_CONFIRMED"],
+    "bundle": {
+      "jobId": "test_job_c001",
+      "conformJobId": "conform_001",
+      "postConformSimilarity": 0.87,
+      "landmarkDriftMm": 2.1,
+      "perRegionDrift": { "eyes": 1.8, "nose": 1.5, "mouth": 2.3, "jaw": 3.1, "brow": 1.9 },
+      "hardRuleResult": { "passed": true, "failures": [] }
+    }
+  },
+  {
+    "id": "conform_002",
+    "label": "excellent_conform_minimal_drift",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["LIKENESS_CONFIRMED"],
+    "bundle": {
+      "jobId": "test_job_c002",
+      "conformJobId": "conform_002",
+      "postConformSimilarity": 0.93,
+      "landmarkDriftMm": 1.2,
+      "perRegionDrift": { "eyes": 0.9, "nose": 0.8, "mouth": 1.4, "jaw": 1.8, "brow": 1.0 },
+      "hardRuleResult": { "passed": true, "failures": [] }
+    }
+  },
+  {
+    "id": "conform_003",
+    "label": "good_conform_slight_jaw_drift",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["LIKENESS_CONFIRMED"],
+    "bundle": {
+      "jobId": "test_job_c003",
+      "conformJobId": "conform_003",
+      "postConformSimilarity": 0.85,
+      "landmarkDriftMm": 2.8,
+      "perRegionDrift": { "eyes": 2.0, "nose": 1.9, "mouth": 2.7, "jaw": 4.5, "brow": 2.1 },
+      "hardRuleResult": { "passed": true, "failures": [] }
+    }
+  },
+  {
+    "id": "conform_004",
+    "label": "good_conform_balanced_regions",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["LIKENESS_CONFIRMED"],
+    "bundle": {
+      "jobId": "test_job_c004",
+      "conformJobId": "conform_004",
+      "postConformSimilarity": 0.82,
+      "landmarkDriftMm": 2.5,
+      "perRegionDrift": { "eyes": 2.2, "nose": 2.0, "mouth": 2.6, "jaw": 3.5, "brow": 2.3 },
+      "hardRuleResult": { "passed": true, "failures": [] }
+    }
+  },
+  {
+    "id": "conform_005",
+    "label": "minor_drift_eye_region_note",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "MEDIUM",
+    "expectedReasonCodes": ["LIKENESS_ACCEPTABLE_WITH_NOTES"],
+    "bundle": {
+      "jobId": "test_job_c005",
+      "conformJobId": "conform_005",
+      "postConformSimilarity": 0.76,
+      "landmarkDriftMm": 3.8,
+      "perRegionDrift": { "eyes": 3.2, "nose": 2.8, "mouth": 3.5, "jaw": 5.2, "brow": 3.0 },
+      "hardRuleResult": { "passed": true, "failures": [] }
+    }
+  },
+  {
+    "id": "conform_006",
+    "label": "minor_drift_mouth_region_note",
+    "expectedDecision": "APPROVE",
+    "expectedConfidenceBand": "MEDIUM",
+    "expectedReasonCodes": ["LIKENESS_ACCEPTABLE_WITH_NOTES"],
+    "bundle": {
+      "jobId": "test_job_c006",
+      "conformJobId": "conform_006",
+      "postConformSimilarity": 0.73,
+      "landmarkDriftMm": 4.2,
+      "perRegionDrift": { "eyes": 3.0, "nose": 3.1, "mouth": 4.8, "jaw": 5.8, "brow": 3.4 },
+      "hardRuleResult": { "passed": true, "failures": [] }
+    }
+  },
+  {
+    "id": "conform_007",
+    "label": "significant_drift_retry_conform",
+    "expectedDecision": "RETRY_CONFORM",
+    "expectedConfidenceBand": "MEDIUM",
+    "expectedReasonCodes": ["POST_CONFORM_IDENTITY_DRIFT"],
+    "bundle": {
+      "jobId": "test_job_c007",
+      "conformJobId": "conform_007",
+      "postConformSimilarity": 0.67,
+      "landmarkDriftMm": 5.5,
+      "perRegionDrift": { "eyes": 4.2, "nose": 4.0, "mouth": 5.8, "jaw": 6.8, "brow": 4.5 },
+      "hardRuleResult": { "passed": true, "failures": [] }
+    }
+  },
+  {
+    "id": "conform_008",
+    "label": "significant_drift_jaw_distortion",
+    "expectedDecision": "RETRY_CONFORM",
+    "expectedConfidenceBand": "MEDIUM",
+    "expectedReasonCodes": ["POST_CONFORM_IDENTITY_DRIFT"],
+    "bundle": {
+      "jobId": "test_job_c008",
+      "conformJobId": "conform_008",
+      "postConformSimilarity": 0.66,
+      "landmarkDriftMm": 5.8,
+      "perRegionDrift": { "eyes": 3.8, "nose": 4.5, "mouth": 6.2, "jaw": 8.5, "brow": 4.0 },
+      "hardRuleResult": { "passed": true, "failures": [] }
+    }
+  },
+  {
+    "id": "conform_009",
+    "label": "ambiguous_moderate_sim_high_drift",
+    "expectedDecision": "MANUAL_REVIEW",
+    "expectedConfidenceBand": "LOW",
+    "expectedReasonCodes": ["AMBIGUOUS_METRICS"],
+    "bundle": {
+      "jobId": "test_job_c009",
+      "conformJobId": "conform_009",
+      "postConformSimilarity": 0.72,
+      "landmarkDriftMm": 5.9,
+      "perRegionDrift": { "eyes": 3.4, "nose": 5.2, "mouth": 6.5, "jaw": 6.9, "brow": 5.0 },
+      "hardRuleResult": { "passed": true, "failures": [] }
+    }
+  },
+  {
+    "id": "conform_010",
+    "label": "reject_hard_rule_fail_high_drift",
+    "expectedDecision": "REJECT",
+    "expectedConfidenceBand": "HIGH",
+    "expectedReasonCodes": ["LIKENESS_DRIFT_HIGH"],
+    "bundle": {
+      "jobId": "test_job_c010",
+      "conformJobId": "conform_010",
+      "postConformSimilarity": 0.52,
+      "landmarkDriftMm": 8.5,
+      "perRegionDrift": { "eyes": 5.2, "nose": 6.8, "mouth": 8.0, "jaw": 12.0, "brow": 6.5 },
+      "hardRuleResult": { "passed": false, "failures": [{ "rule": "MAX_LANDMARK_DRIFT", "threshold": 6.0, "actual": 8.5, "severity": "block" }, { "rule": "MAX_EYE_DRIFT", "threshold": 3.5, "actual": 5.2, "severity": "block" }] }
+    }
+  }
+]

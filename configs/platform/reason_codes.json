@@ -1,0 +1,50 @@
+{
+  "version": "1.0.0",
+  "categories": {
+    "capture": {
+      "CAPTURE_INSUFFICIENT": "Not enough usable photos for requested quality tier",
+      "CAPTURE_LIGHTING_POOR": "Inconsistent or insufficient lighting across captures",
+      "CAPTURE_COVERAGE_GAPS": "Missing required angle coverage (specify which angles)",
+      "CAPTURE_IDENTITY_MISMATCH": "Multiple identities detected in photo set",
+      "CAPTURE_QUALITY_LOW": "Average image quality below minimum threshold",
+      "CAPTURE_OCCLUSION_HIGH": "Face partially occluded in too many frames"
+    },
+    "reconstruction": {
+      "RECONSTRUCTION_UNSTABLE": "Cross-view shape fusion variance too high",
+      "RECONSTRUCTION_LOW_IDENTITY": "Reconstructed identity differs from input photos",
+      "RECONSTRUCTION_EXPRESSION_BIAS": "Expression not sufficiently neutral for conform",
+      "TEXTURE_INCOMPLETE": "Face texture coverage below minimum threshold",
+      "TEXTURE_ARTIFACT": "Visible artifacts in projected texture (shadows, specular, seams)",
+      "LANDMARK_UNSTABLE": "Landmark positions inconsistent across views"
+    },
+    "conform": {
+      "CONFORM_MESH_IMPORT_FAILED": "Unreal could not import the identity mesh",
+      "CONFORM_LANDMARK_MISMATCH": "Landmark correspondence broken during conform",
+      "CONFORM_DRIFT_HIGH": "Post-conform identity similarity below threshold",
+      "CONFORM_TEXTURE_INVALID": "Texture assignment failed in Unreal material",
+      "CONFORM_PLUGIN_ERROR": "MetaHuman Identity Plugin error",
+      "CONFORM_TIMEOUT": "Conform operation exceeded time limit",
+      "CONFORM_OOM": "Unreal process ran out of memory"
+    },
+    "likeness": {
+      "LIKENESS_CONFIRMED": "Identity preserved within all quality thresholds",
+      "LIKENESS_ACCEPTABLE_WITH_NOTES": "Minor drift detected, delivered with quality notes",
+      "LIKENESS_DRIFT_HIGH": "Significant identity loss during conform process",
+      "LIKENESS_EYE_DRIFT": "Eye region shows significant deviation from input",
+      "LIKENESS_JAW_DRIFT": "Jawline shows significant deviation from input",
+      "LIKENESS_LIP_DRIFT": "Lip region shows significant deviation from input"
+    },
+    "delivery": {
+      "DELIVERY_ASSET_READY": "All assets generated and available for download",
+      "DELIVERY_WEBHOOK_SENT": "Developer webhook successfully delivered",
+      "DELIVERY_WEBHOOK_FAILED": "Webhook delivery failed after all retries",
+      "DELIVERY_ASSET_EXPIRED": "Asset past retention period"
+    },
+    "system": {
+      "NEEDS_MANUAL_REVIEW": "Automatic QA could not resolve — human review required",
+      "RETRY_EXHAUSTED": "Maximum retry attempts reached",
+      "SERVICE_UNAVAILABLE": "Required service temporarily unavailable",
+      "QUOTA_EXCEEDED": "Tenant quota exceeded for this billing period"
+    }
+  }
+}

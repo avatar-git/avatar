@@ -1,0 +1,19 @@
+{
+  "version": "1.0.0",
+  "preConform": {
+    "shapeConsistencyMax": 0.6,
+    "arcfaceSimilarityMin": 0.75,
+    "landmarkStabilityPxMax": 5.0,
+    "expressionNeutralityMax": 0.5,
+    "textureCoverageMin": 0.6,
+    "usableViewsMin": 3,
+    "meshIntegrity": 1.0,
+    "packageCompleteness": 1.0
+  },
+  "postConform": {
+    "conformSimilarityMin": 0.70,
+    "landmarkDriftMmMax": 6.0,
+    "eyeDriftMmMax": 3.5,
+    "jawDriftMmMax": 7.0
+  }
+}

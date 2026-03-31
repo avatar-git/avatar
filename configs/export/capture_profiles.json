@@ -1,0 +1,80 @@
+{
+  "capture_profiles": {
+    "selfie_1": {
+      "description": "Single selfie capture — fastest path to avatar",
+      "browser_chain": ["insightface_det", "tddfa_mb1", "bfm_to_flame", "bisenet"],
+      "server_chain": ["deca_coarse_r50", "deca_detail_encoder", "deca_detail_decoder", "gfpgan"],
+      "input": {
+        "type": "image",
+        "count": 1,
+        "min_resolution": [512, 512],
+        "face_required": true
+      },
+      "output": {
+        "flame_params": true,
+        "texture_map": true,
+        "displacement_map": false,
+        "expression_blendshapes": false
+      },
+      "metahuman_tier": "basic"
+    },
+    "selfie_3": {
+      "description": "Three-angle selfie capture — front + left + right for improved geometry",
+      "browser_chain": ["insightface_det", "tddfa_mb1", "bfm_to_flame", "bisenet", "arcface"],
+      "server_chain": ["deca_coarse_r50", "deca_detail_encoder", "deca_detail_decoder", "mica_mapping", "gfpgan"],
+      "input": {
+        "type": "image",
+        "count": 3,
+        "min_resolution": [512, 512],
+        "face_required": true,
+        "angles": ["front", "left_45", "right_45"]
+      },
+      "output": {
+        "flame_params": true,
+        "texture_map": true,
+        "displacement_map": true,
+        "expression_blendshapes": false
+      },
+      "metahuman_tier": "standard"
+    },
+    "selfie_24": {
+      "description": "Full photogrammetric capture — 24 angles for high-fidelity reconstruction",
+      "browser_chain": ["insightface_det", "tddfa_mb1", "bfm_to_flame", "bisenet", "arcface"],
+      "server_chain": ["deca_coarse_r50", "deca_detail_encoder", "deca_detail_decoder", "mica_mapping", "spectre", "emoca", "gfpgan"],
+      "input": {
+        "type": "image",
+        "count": 24,
+        "min_resolution": [1024, 1024],
+        "face_required": true,
+        "angles": "full_sphere"
+      },
+      "output": {
+        "flame_params": true,
+        "texture_map": true,
+        "displacement_map": true,
+        "expression_blendshapes": true
+      },
+      "metahuman_tier": "premium"
+    },
+    "chat_video": {
+      "description": "Live video chat — real-time expression tracking with minimal latency",
+      "browser_chain": ["insightface_det", "tddfa_mb1", "bfm_to_flame"],
+      "server_chain": ["smirk", "audio2face"],
+      "input": {
+        "type": "video_stream",
+        "count": 1,
+        "min_resolution": [320, 240],
+        "fps_target": 30,
+        "face_required": true
+      },
+      "output": {
+        "flame_params": true,
+        "texture_map": false,
+        "displacement_map": false,
+        "expression_blendshapes": true,
+        "realtime_coefficients": true
+      },
+      "metahuman_tier": "basic"
+    }
+  }
+}

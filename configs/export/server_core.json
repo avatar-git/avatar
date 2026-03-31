@@ -1,0 +1,19 @@
+{
+  "profile": "server_core",
+  "description": "Server-side core models including DECA, SMIRK, and MICA.",
+  "models": [
+    "deca_coarse_mbv2",
+    "deca_coarse_r50",
+    "deca_detail_encoder",
+    "tddfa_mb1",
+    "bfm_to_flame",
+    "bisenet",
+    "smirk_pose",
+    "smirk_shape",
+    "smirk_expression",
+    "arcface",
+    "mica_mapping",
+    "spectre",
+    "flame_data"
+  ]
+}

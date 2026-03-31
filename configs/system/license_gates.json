@@ -1,0 +1,43 @@
+{
+  "_doc": "Model license classification for production/research gating. R02 risk mitigation.",
+  "_updated": "2026-03-29",
+
+  "commercial": {
+    "_note": "MIT, Apache 2.0, BSD, CC-BY-4.0 — safe for production SaaS",
+    "models": [
+      "deca_coarse_mbv2", "deca_coarse_r50", "deca_detail_encoder", "deca_detail_decoder",
+      "tddfa_mb1", "bisenet", "gfpgan", "audio2face",
+      "flame_data", "flame_converter", "bfm_to_flame",
+      "arkit_mapper", "viseme_mapper", "vrm_template",
+      "insightface_det"
+    ]
+  },
+
+  "research_only": {
+    "_note": "MPI Non-Commercial, CC-BY-NC-SA — CANNOT be used in production SaaS",
+    "_legal": "Using these models in a commercial SaaS product violates their licenses",
+    "models": [
+      "mica_mapping",
+      "emoca",
+      "spectre"
+    ]
+  },
+
+  "requires_review": {
+    "_note": "License is permissive but weights may have restrictions",
+    "_action": "Review weight provenance before production use",
+    "models": [
+      "smirk",
+      "arcface",
+      "voca"
+    ]
+  },
+
+  "requires_attribution": {
+    "_note": "CC-BY-4.0 — commercial OK but must attribute",
+    "models": [
+      "flame_data",
+      "flame_converter"
+    ]
+  }
+}

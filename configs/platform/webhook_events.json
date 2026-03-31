@@ -1,0 +1,73 @@
+{
+  "version": "1.0.0",
+  "events": {
+    "session.created": {
+      "description": "New capture session initialized",
+      "payload": { "sessionId": "string", "userId": "string", "mode": "string", "tier": "string" }
+    },
+    "session.minimum_coverage": {
+      "description": "Minimum angle coverage reached for tier",
+      "payload": { "sessionId": "string", "viewCount": "number", "coverageMap": "object" }
+    },
+    "capture.more_requested": {
+      "description": "Mistral AI requests additional photos from user",
+      "payload": { "sessionId": "string", "missingAngles": "string[]", "qualityIssues": "string[]", "message": "string" }
+    },
+    "job.queued": {
+      "description": "Reconstruction job accepted into queue",
+      "payload": { "jobId": "string", "sessionId": "string", "tier": "string" }
+    },
+    "job.reconstruction.complete": {
+      "description": "Identity reconstruction pipeline finished",
+      "payload": { "jobId": "string", "confidence": "number" }
+    },
+    "job.qa.precheck.passed": {
+      "description": "Mistral AI approved identity package for conform",
+      "payload": { "jobId": "string", "reasonCode": "string", "summary": "string", "metrics": "object" }
+    },
+    "job.qa.precheck.failed": {
+      "description": "Mistral AI flagged identity package for retry",
+      "payload": { "jobId": "string", "reasonCode": "string", "summary": "string", "retryConfig": "object" }
+    },
+    "job.qa.rejected": {
+      "description": "Mistral AI rejected identity package",
+      "payload": { "jobId": "string", "reasonCode": "string", "summary": "string" }
+    },
+    "job.conform.submitted": {
+      "description": "Package submitted to Unreal MetaHuman worker",
+      "payload": { "jobId": "string", "conformJobId": "string" }
+    },
+    "job.conform.completed": {
+      "description": "MetaHuman conform finished",
+      "payload": { "jobId": "string", "conformJobId": "string" }
+    },
+    "job.conform.failed": {
+      "description": "MetaHuman conform failed",
+      "payload": { "jobId": "string", "reasonCode": "string", "retryable": "boolean" }
+    },
+    "job.likeness.confirmed": {
+      "description": "Post-conform identity validation passed",
+      "payload": { "jobId": "string", "similarity": "number", "summary": "string" }
+    },
+    "job.likeness.drift_high": {
+      "description": "Post-conform identity drift detected",
+      "payload": { "jobId": "string", "similarity": "number", "driftReport": "object" }
+    },
+    "job.needs_review": {
+      "description": "Job requires manual human review",
+      "payload": { "jobId": "string", "reasonCode": "string", "summary": "string" }
+    },
+    "asset.delivered": {
+      "description": "Final assets ready for developer retrieval",
+      "payload": { "jobId": "string", "assetUrls": "object", "tier": "string", "qualityReport": "object" }
+    },
+    "job.failed": {
+      "description": "Job failed permanently after all retries",
+      "payload": { "jobId": "string", "reasonCode": "string", "summary": "string" }
+    },
+    "user.data.deleted": {
+      "description": "User data purge complete",
+      "payload": { "userId": "string" }
+    }
+  }
+}

@@ -13,7 +13,7 @@
  * loads that GLB directly. Otherwise shows the neutral preview pane.
  */
 
-import { Suspense, lazy, useState, useEffect } from "react";
+import { Suspense, lazy, useState, useEffect, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 
 const EditorLayout = lazy(() => import("@/components/editor/EditorLayout"));
@@ -81,6 +81,24 @@ function EditorPageInner() {
 
   const activeGlb = droppedGlb ?? glbUrl;
 
+  const handleExport = useCallback(
+    async (config: { format: string; quality: string; platform: string }) => {
+      if (!activeGlb) {
+        alert("No avatar loaded. Create an avatar first at the home page.");
+        return;
+      }
+      // Re-fetch the GLB and trigger a download
+      const response = await fetch(activeGlb);
+      const blob = await response.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `morphaze-avatar.${config.format === "vrm" ? "vrm" : "glb"}`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    },
+    [activeGlb],
+  );
+
   // Handle GLB drag-and-drop anywhere on the page
   useEffect(() => {
     const onDrop = (e: DragEvent) => {
@@ -124,6 +142,7 @@ function EditorPageInner() {
             alert("Create an avatar first at the home page, then export GLB.");
           }
         }}
+        onExport={handleExport}
         viewport={viewport}
       />
     </Suspense>

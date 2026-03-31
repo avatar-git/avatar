@@ -54,6 +54,38 @@ function AvatarModel({ url }: { url: string }) {
         }
       }
     });
+
+    // REM-WIRE-008: Upgrade skin material to TSL HD shader on WebGPU devices.
+    // Graceful fallback on WebGL — GLB-embedded material remains.
+    scene.traverse((child) => {
+      if ((child as THREE.SkinnedMesh).isSkinnedMesh) {
+        const mesh = child as THREE.SkinnedMesh;
+        import('@morphaze/render')
+          .then(({ createSkinMaterial }) => {
+            const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+            if (mat && 'map' in mat && (mat as any).map) {
+              const upgraded = createSkinMaterial({
+                diffuseMap: (mat as any).map,
+                normalMap: (mat as any).normalMap ?? undefined,
+                roughness: 0.65,
+                fresnelIntensity: 0.5,
+                useProceduralRoughnessVariation: true,
+              });
+              if (Array.isArray(mesh.material)) {
+                mesh.material[0] = upgraded;
+              } else {
+                mesh.material = upgraded;
+              }
+              (mat as THREE.Material).dispose();
+              invalidate();
+            }
+          })
+          .catch(() => {
+            // TSL skin shader requires WebGPU — graceful fallback to GLB material.
+          });
+      }
+    });
+
     invalidate();
   }, [scene]);
 
@@ -261,6 +293,48 @@ function LoadingIndicator() {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Post-processing pipeline                                           */
+/* ------------------------------------------------------------------ */
+
+function PostProcessingController() {
+  const { gl, scene, camera } = useThree();
+  const pipelineRef = useRef<any>(null);
+
+  useEffect(() => {
+    let disposed = false;
+    import('@morphaze/render')
+      .then(async ({ PostProcessingPipeline }) => {
+        if (disposed) return;
+        const pp = new PostProcessingPipeline(
+          gl as unknown as THREE.WebGLRenderer,
+          scene,
+          camera as unknown as THREE.PerspectiveCamera,
+        );
+        await pp.initialize();
+        await pp.enableBloom({ strength: 0.35, threshold: 0.82 });
+        pipelineRef.current = pp;
+        invalidate();
+      })
+      .catch(() => {
+        // PostProcessingPipeline not available — graceful fallback.
+      });
+    return () => {
+      disposed = true;
+      pipelineRef.current?.dispose();
+      pipelineRef.current = null;
+    };
+  }, [gl, scene, camera]);
+
+  useFrame(() => {
+    if (pipelineRef.current) {
+      pipelineRef.current.render();
+    }
+  }, 1);
+
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Screenshot helper                                                  */
 /* ------------------------------------------------------------------ */
 
@@ -362,6 +436,7 @@ export const AvatarViewport: React.FC<AvatarViewportProps> = ({
         <StudioLighting />
         <GroundPlane />
 
+        <PostProcessingController />
         <CameraRig autoRotate={autoRotate} controlsRef={controlsRef} />
         <ScreenshotHelper screenshotRef={screenshotRef} />
 

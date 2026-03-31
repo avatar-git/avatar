@@ -34,10 +34,6 @@
   ],
   "rewrites": [
     {
-      "source": "/models/:path*",
-      "destination": "https://85cdf893d59c8aec887b692d10f046ee.r2.cloudflarestorage.com/avatar-studio-assets/models/:path*"
-    },
-    {
       "source": "/templates/:path*",
       "destination": "https://85cdf893d59c8aec887b692d10f046ee.r2.cloudflarestorage.com/avatar-studio-assets/templates/:path*"
     }

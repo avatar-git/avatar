@@ -480,6 +480,20 @@ async function computeFLAMEMeshDirect(
       if (coverage > 0.001) regionCoverage[cls] = Math.round(coverage * 100);
     }
     console.log(`[ISP-PRM] BiSeNet: real segmentation (${Object.keys(regionCoverage).length} regions)`, regionCoverage);
+
+    // Map BiSeNet classes to ISP-PRM per-vertex region weights via UV lookup
+    const { buildRegionMapFromBiSeNet, getRegionRefinementWeights, getRegionSymmetryWeights } = await import("@morphaze/ml-core");
+    const biSeNetRegions = buildRegionMapFromBiSeNet(
+      faceParseResult.segmentationMap,
+      faceParseResult.width,
+      faceParseResult.height,
+      uvs,
+      NUM_VERTS
+    );
+    const refinementWeights = getRegionRefinementWeights(biSeNetRegions.regionMap, NUM_VERTS);
+    const symmetryWeights = getRegionSymmetryWeights(biSeNetRegions.regionMap, NUM_VERTS);
+    console.log(`[ISP-PRM] BiSeNet → per-vertex regions: ${biSeNetRegions.regionMap.size}/${NUM_VERTS} vertices mapped, ` +
+      `refinement range [${refinementWeights.reduce((a, b) => Math.min(a, b), 1).toFixed(4)}, ${refinementWeights.reduce((a, b) => Math.max(a, b), 0).toFixed(4)}]`);
   } catch (err) {
     console.warn("[ISP-PRM] BiSeNet inference failed, using approximate semantic regions:", err);
     semanticSource = 'approximate';

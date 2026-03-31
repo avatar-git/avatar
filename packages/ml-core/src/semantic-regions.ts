@@ -330,3 +330,125 @@ export function getRegionSymmetryWeights(
 
   return weights;
 }
+
+// ---------------------------------------------------------------------------
+// BiSeNet → ISP-PRM region mapping (replaces approximate position heuristics)
+// ---------------------------------------------------------------------------
+
+/**
+ * BiSeNet class index → Morphaze SemanticRegion mapping.
+ *
+ * CelebAMask-HQ 19 classes mapped to the 13 ISP-PRM regions:
+ *   0  background   → (skip)
+ *   1  skin         → skin
+ *   2  l_brow       → left_brow
+ *   3  r_brow       → right_brow
+ *   4  l_eye        → left_eye
+ *   5  r_eye        → right_eye
+ *   6  eye_glasses  → (skip — occlusion)
+ *   7  l_ear        → (skip — not a face region)
+ *   8  r_ear        → (skip)
+ *   9  ear_ring     → (skip)
+ *   10 nose         → nose
+ *   11 mouth        → lower_lip (mouth interior)
+ *   12 u_lip        → upper_lip
+ *   13 l_lip        → lower_lip
+ *   14 neck         → jawline (closest region)
+ *   15 necklace     → (skip)
+ *   16 cloth        → (skip)
+ *   17 hair         → hairline
+ *   18 hat          → (skip)
+ */
+const BISENET_TO_REGION: (SemanticRegion | null)[] = [
+  null,           // 0  background
+  "skin",         // 1  skin
+  "left_brow",    // 2  l_brow
+  "right_brow",   // 3  r_brow
+  "left_eye",     // 4  l_eye
+  "right_eye",    // 5  r_eye
+  null,           // 6  eye_glasses (occlusion)
+  null,           // 7  l_ear
+  null,           // 8  r_ear
+  null,           // 9  ear_ring
+  "nose",         // 10 nose
+  "lower_lip",    // 11 mouth
+  "upper_lip",    // 12 u_lip
+  "lower_lip",    // 13 l_lip
+  "jawline",      // 14 neck
+  null,           // 15 necklace
+  null,           // 16 cloth
+  "hairline",     // 17 hair
+  null,           // 18 hat
+];
+
+export interface BiSeNetRegionResult {
+  /** Per-vertex region map derived from real BiSeNet masks */
+  regionMap: Map<number, SemanticRegion>;
+  /** Per-region pixel coverage in the segmentation map (0-1) */
+  regionCoverage: Map<SemanticRegion, number>;
+  /** Source indicator */
+  source: "bisenet";
+}
+
+/**
+ * Build a per-vertex semantic region map from real BiSeNet segmentation masks
+ * projected through the FLAME UV coordinates.
+ *
+ * For each FLAME vertex, look up its UV coordinate in the BiSeNet segmentation
+ * map to determine which semantic class it belongs to, then map that class to
+ * the ISP-PRM SemanticRegion.
+ *
+ * This replaces `buildApproximateRegionMap()` when BiSeNet inference succeeds.
+ *
+ * @param segmentationMap - BiSeNet output: Uint8Array of (width*height) class indices
+ * @param segWidth - Segmentation map width (typically 512)
+ * @param segHeight - Segmentation map height (typically 512)
+ * @param uvs - FLAME UV coordinates: Float32Array of (numVerts*2), values in [0,1]
+ * @param numVerts - Number of FLAME vertices (5023)
+ * @returns BiSeNetRegionResult with per-vertex region map and coverage stats
+ */
+export function buildRegionMapFromBiSeNet(
+  segmentationMap: Uint8Array,
+  segWidth: number,
+  segHeight: number,
+  uvs: Float32Array,
+  numVerts: number
+): BiSeNetRegionResult {
+  const regionMap = new Map<number, SemanticRegion>();
+
+  for (let vi = 0; vi < numVerts; vi++) {
+    const u = uvs[vi * 2];
+    const v = uvs[vi * 2 + 1];
+
+    // UV to pixel coordinate in segmentation map
+    const px = Math.min(segWidth - 1, Math.max(0, Math.floor(u * segWidth)));
+    const py = Math.min(segHeight - 1, Math.max(0, Math.floor(v * segHeight)));
+    const segIdx = py * segWidth + px;
+    const classLabel = segmentationMap[segIdx];
+
+    if (classLabel < BISENET_TO_REGION.length) {
+      const region = BISENET_TO_REGION[classLabel];
+      if (region !== null) {
+        regionMap.set(vi, region);
+      }
+    }
+  }
+
+  // Compute per-region coverage (fraction of segmentation map pixels)
+  const regionCoverage = new Map<SemanticRegion, number>();
+  const totalPixels = segWidth * segHeight;
+  const classCounts = new Uint32Array(19);
+  for (let i = 0; i < totalPixels; i++) {
+    const cls = segmentationMap[i];
+    if (cls < 19) classCounts[cls]++;
+  }
+  for (let c = 0; c < 19; c++) {
+    const region = BISENET_TO_REGION[c];
+    if (region !== null && classCounts[c] > 0) {
+      const existing = regionCoverage.get(region) ?? 0;
+      regionCoverage.set(region, existing + classCounts[c] / totalPixels);
+    }
+  }
+
+  return { regionMap, regionCoverage, source: "bisenet" };
+}

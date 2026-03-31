@@ -50,10 +50,12 @@ export {
 export {
   FACE_REGIONS,
   buildApproximateRegionMap,
+  buildRegionMapFromBiSeNet,
   getRegionRefinementWeights,
   getRegionSymmetryWeights,
   type SemanticRegion,
   type RegionDefinition,
+  type BiSeNetRegionResult,
 } from "./semantic-regions";
 export {
   FaceParser,

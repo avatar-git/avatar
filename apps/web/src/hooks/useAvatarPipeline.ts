@@ -13,7 +13,14 @@
  */
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { rodrigues, mapToARKit52, stabilizeParams, type StabilizedParams } from "@morphaze/flame";
+import {
+  rodrigues,
+  mapToARKit52,
+  stabilizeParams,
+  mapCaptureModeToMethod,
+  DEFAULT_METHOD_INPUT,
+  type StabilizedParams,
+} from "@morphaze/flame";
 import { getModelHash } from "@morphaze/avatar/src/model-hashes";
 import { runBrowserQualityCheck, type QualityResult } from "../lib/quality-check";
 export type { QualityResult } from "../lib/quality-check";
@@ -73,7 +80,7 @@ export type PipelineStatus =
   | "complete"
   | "error";
 
-export type CaptureMode = "quick" | "standard" | "ultra";
+export type CaptureMode = "quick" | "standard" | "ultra" | "video" | "live" | "text";
 
 /** Blendshape indicators from live face tracking (mirrors LiveCameraCapture). */
 export interface BlendshapeIndicators {
@@ -374,12 +381,18 @@ async function computeFLAMEMeshDirect(
     // Replaces the previous inline hard-clamp to [-3, +3]. stabilizeParams uses
     // scaled-tanh soft clamping (preserves gradients near zero) plus per-channel
     // L2 norm caps, and zeroes global rotation for the display pose.
-    stabilized = stabilizeParams(shapeParams, exprParams, poseParams);
+    // Method-aware stabilization: derive effective clamp limits from capture method trust scalar
+    const captureMethod = mapCaptureModeToMethod(mode as "quick" | "standard" | "ultra" | "video" | "live" | "text");
+    stabilized = stabilizeParams(shapeParams, exprParams, poseParams, undefined, {
+      method: captureMethod,
+      ...DEFAULT_METHOD_INPUT,
+    });
 
     // ISP-PRM diagnostics — log stabilization summary for every inference
     const diag = stabilized.diagnostics;
     console.log(
-      `[ISP-PRM] Shape: norm ${diag.shape.rawNorm.toFixed(2)} → ${diag.shape.stabilizedNorm.toFixed(2)}` +
+      `[ISP-PRM] Method: ${captureMethod} (τ=${stabilized.effectiveConfig ? 'method-aware' : 'default'})` +
+      ` | Shape: norm ${diag.shape.rawNorm.toFixed(2)} → ${diag.shape.stabilizedNorm.toFixed(2)}` +
       ` (${diag.shape.clampedCount} clamped, normCap=${diag.shape.normCapTriggered})` +
       ` | Expr: norm ${diag.expression.rawNorm.toFixed(2)} → ${diag.expression.stabilizedNorm.toFixed(2)}` +
       ` | Pose: globalZeroed=${diag.pose.globalRotZeroed}, jawClamped=${diag.pose.jawClamped}`

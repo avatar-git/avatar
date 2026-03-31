@@ -7,10 +7,12 @@
  * Categories: Idle, Walk, Dance, Gesture, Custom
  */
 
+import type { AnimationCategory } from '@morphaze/render';
+
 export interface AnimationClip {
   id: string;
   name: string;
-  category: 'idle' | 'walk' | 'dance' | 'gesture' | 'custom';
+  category: AnimationCategory;
   duration: number;      // seconds
   loopable: boolean;
   glbUrl: string;        // R2 CDN URL to animation GLB
@@ -30,7 +32,20 @@ export const DEFAULT_ANIMATIONS: AnimationClip[] = [
   { id: 'gesture_talk', name: 'Talking', category: 'gesture', duration: 3.0, loopable: true, glbUrl: '' },
 ];
 
-const CATEGORIES = ['idle', 'walk', 'dance', 'gesture', 'custom'] as const;
+const CATEGORIES = [
+  'standing-idle', 'sitting-idle',
+  'walking', 'running',
+  'sneaking-crouching', 'jumping-falling', 'turning-strafing',
+  'dance-hiphop', 'dance-breakdance', 'dance-capoeira', 'dance-other',
+  'waving-greeting', 'talking-gestures', 'clapping-reactions',
+  'bowing-kneeling', 'looking-head',
+  'sword-shield', 'rifle-pistol', 'boxing-martial-arts', 'melee-unarmed',
+  'hit-reactions-death', 'zombie',
+  'soccer', 'sports-exercise', 'climbing-parkour',
+  'magic-fantasy', 'object-interaction',
+  'female-specific', 'transitions', 'miscellaneous',
+  'expression', 'custom',
+] as const;
 
 interface AnimationPickerProps {
   currentAnimId: string | null;

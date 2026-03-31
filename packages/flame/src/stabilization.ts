@@ -38,6 +38,8 @@
  * before FLAMEModel.forward().
  */
 
+import { computeEffectiveConfig, type MethodAwareStabilizationInput } from "./method-policy";
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
 // ─────────────────────────────────────────────────────────────────────────────
@@ -100,6 +102,10 @@ export interface StabilizedParams {
   displayPose: Float32Array;
   /** Original raw DECA pose, preserved verbatim for downstream use. */
   rawPose: Float32Array;
+  /** Capture method used for method-aware stabilization (undefined for legacy path). */
+  methodUsed?: import("./method-policy").CaptureMethod;
+  /** Effective stabilization config after method-aware derivation. */
+  effectiveConfig?: StabilizationConfig;
   /** Per-channel diagnostics. */
   diagnostics: {
     shape: StabilizationDiagnostics;
@@ -313,10 +319,20 @@ function stabilizeVector(
  *   - The raw pose is preserved verbatim in `rawPose` for any downstream
  *     use that requires the original DECA head orientation.
  *
+ * Method-aware mode (optional):
+ *   When `methodInput` is provided, the effective stabilization config is
+ *   derived from the capture method's trust scalar τ_m and Mistral QA
+ *   confidence values via `computeEffectiveConfig()`.  This causes:
+ *     - Low-trust methods (selfie, text) → tighter clamps, stronger symmetry
+ *     - High-trust methods (ultra 360°) → wider freedom, less regularization
+ *   When `methodInput` is omitted, behavior is identical to the original
+ *   fixed-config path (backward compatible).
+ *
  * @param rawShape       Shape coefficients from DECA/MICA (typically 100–300 dims)
  * @param rawExpression  Expression coefficients from DECA (typically 50–100 dims)
  * @param rawPose        Pose as [global_rot(3), jaw_rot(3)] — 6 dims
  * @param config         Optional partial override of stabilization knobs
+ * @param methodInput    Optional method-aware input for dynamic config derivation
  * @returns              Stabilized parameters with full diagnostics
  */
 export function stabilizeParams(
@@ -324,11 +340,24 @@ export function stabilizeParams(
   rawExpression: Float32Array,
   rawPose: Float32Array,
   config?: Partial<StabilizationConfig>,
+  methodInput?: MethodAwareStabilizationInput,
 ): StabilizedParams {
-  const cfg: StabilizationConfig = {
-    ...DEFAULT_STABILIZATION_CONFIG,
-    ...config,
-  };
+  let cfg: StabilizationConfig;
+
+  if (methodInput) {
+    // Method-aware path: derive effective config from trust scalar + confidence
+    const base: StabilizationConfig = {
+      ...DEFAULT_STABILIZATION_CONFIG,
+      ...config,
+    };
+    cfg = computeEffectiveConfig(base, methodInput);
+  } else {
+    // Legacy path: fixed config (backward compatible)
+    cfg = {
+      ...DEFAULT_STABILIZATION_CONFIG,
+      ...config,
+    };
+  }
 
   // ── Shape ──────────────────────────────────────────────────────────────
   const { stabilized: shape, diagnostics: shapeDiag } = stabilizeVector(
@@ -387,6 +416,8 @@ export function stabilizeParams(
     expression,
     displayPose,
     rawPose: preservedRawPose,
+    methodUsed: methodInput?.method,
+    effectiveConfig: cfg,
     diagnostics: {
       shape: shapeDiag,
       expression: exprDiag,

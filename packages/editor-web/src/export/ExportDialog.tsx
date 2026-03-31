@@ -15,8 +15,8 @@ interface ExportDialogProps {
 
 const FORMATS = [
   { id: 'glb', label: 'GLB', description: 'Universal 3D format. Works in Unity, Three.js, Blender, Godot.', icon: '📦', recommended: true, disabled: false },
-  { id: 'vrm', label: 'VRM 1.0 (Coming Soon)', description: 'Coming Soon — VTuber standard.', icon: '🎭', disabled: true },
-  { id: 'fbx', label: 'FBX (Coming Soon)', description: 'Coming Soon — Game engine standard.', icon: '🎮', disabled: true },
+  { id: 'vrm', label: 'VRM 1.0', description: 'Requires skeletal mesh (server tier). Not yet deployed.', icon: '🎭', disabled: true },
+  { id: 'fbx', label: 'FBX', description: 'Requires server-side FBX conversion via Blender. Not yet deployed.', icon: '🎮', disabled: true },
 ];
 
 export function ExportDialog({ avatarId, onExport, onClose }: ExportDialogProps) {

@@ -79,6 +79,7 @@ export {
 } from "./scene-presets";
 export {
   ANIMATION_PRESETS,
+  CATEGORY_FOLDER_MAP,
   getAnimationPreset,
   getAnimationsByCategory,
   getProceduralAnimations,
@@ -86,6 +87,7 @@ export {
   getAvailableAnimations,
   searchAnimationsByTag,
   type AnimationPreset,
+  type AnimationCategory,
 } from "./animation-presets";
 export {
   createProceduralAnimation,

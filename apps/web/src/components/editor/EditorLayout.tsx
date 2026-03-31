@@ -53,7 +53,7 @@ function CategoryPanel({ category, fallback, onExport, onExportClose }: { catego
           <FaceRegionSelector />
           <FaceSliders />
           <div>
-            <h3 className="font-[Manrope] text-[10px] font-bold uppercase tracking-widest text-[#958ea0] mb-4">
+            <h3 className="font-[Manrope] text-[10px] font-bold uppercase tracking-widest text-[#A89DB4] mb-4">
               Expression Wheel
             </h3>
             <ExpressionWheel size={260} />
@@ -78,10 +78,10 @@ function CategoryPanel({ category, fallback, onExport, onExportClose }: { catego
         <div className="flex flex-col gap-8">
           <SceneBuilderScreen />
           <div className="border-t border-[#494454]/20 pt-6">
-            <h3 className="font-[Manrope] text-[10px] font-bold uppercase tracking-widest text-[#958ea0] mb-3">
+            <h3 className="font-[Manrope] text-[10px] font-bold uppercase tracking-widest text-[#A89DB4] mb-3">
               AI Scene Copilot
             </h3>
-            <p className="text-[11px] text-[#958ea0] font-[Inter]">
+            <p className="text-[11px] text-[#A89DB4] font-[Inter]">
               Use the floating chat button in the bottom-right corner to describe a scene and let AI build it for you.
             </p>
           </div>
@@ -100,12 +100,12 @@ function CategoryPanel({ category, fallback, onExport, onExportClose }: { catego
       return (
         fallback ?? (
           <div className="flex flex-col items-center justify-center py-12 gap-3">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-[#958ea0]">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-[#A89DB4]">
               <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
               <polyline points="16,6 12,2 8,6" />
               <line x1="12" y1="2" x2="12" y2="15" />
             </svg>
-            <span className="text-[10px] font-[Manrope] uppercase tracking-widest text-[#958ea0] font-bold">
+            <span className="text-[10px] font-[Manrope] uppercase tracking-widest text-[#A89DB4] font-bold">
               Export coming soon
             </span>
           </div>

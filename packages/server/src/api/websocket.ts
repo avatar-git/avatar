@@ -17,6 +17,12 @@ import type { Server } from 'http';
 import { requireApiKey, type AuthenticatedRequest } from '../middleware/auth.js';
 import { generateCorrelationId } from '../lib/event-context.js';
 import { handleAudioStreamMessage, removeStreamState } from './audio-stream.js';
+import {
+  handleMobileCaptureMessage,
+  registerMobileSession,
+  removeMobileClient,
+  mobileSessions,
+} from './mobile-capture-ws.js';
 
 interface WSClient {
   ws: WebSocket;
@@ -81,6 +87,7 @@ export function attachWebSocketServer(server: Server): WebSocketServer {
     ws.on('close', () => {
       clients.delete(correlationId);
       removeStreamState(correlationId);
+      removeMobileClient(ws);
       console.log(`[WS] Client disconnected: ${orgId}`);
     });
 
@@ -104,6 +111,12 @@ async function handleMessage(client: WSClient, msg: { type: string; data: any })
   // Delegate audio streaming messages (audio_chunk, audio_stream_config)
   if (msg.type.startsWith('audio_')) {
     const handled = await handleAudioStreamMessage(client.ws, client.correlationId, msg);
+    if (handled) return;
+  }
+
+  // Delegate mobile capture messages (mobile_connect, mobile_frame, etc.)
+  if (msg.type.startsWith('mobile_') || msg.type === 'mobile_capture_join') {
+    const handled = handleMobileCaptureMessage(client.ws, msg, mobileSessions);
     if (handled) return;
   }
 

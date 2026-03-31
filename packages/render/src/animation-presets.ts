@@ -1,18 +1,71 @@
 /**
  * Animation Presets — Manifest of available avatar animations.
  *
- * Defines 20 animations across categories:
- *   - 5 procedural animations (work immediately, no external files)
- *   - 15 Mixamo-sourced animations (placeholder URLs, to be populated)
+ * 22 genre categories matching Mixamo/Animations/ folder structure:
+ *   01-Idle, 02-Happy-Idle, 03-Weight-Shift, 04-Walking, 05-Confident-Walk,
+ *   06-Sneaking, 07-Dancing, 08-Waving, 09-Thumbs-Up, 10-Clapping,
+ *   11-Bowing, 12-Talking, 13-Combat, 14-Staring, 15-Adventure,
+ *   16-Zombie, 17-Sports, 18-Fantasy, 19-Superhero, 20-Skinning-Tests,
+ *   21-Female-Specific, 22-Male-Specific
  *
  * Procedural animations generate THREE.AnimationClip instances at runtime.
  * Mixamo animations require GLB files hosted on CDN.
  */
 
+export type AnimationCategory =
+  | 'standing-idle' | 'sitting-idle'
+  | 'walking' | 'running'
+  | 'sneaking-crouching' | 'jumping-falling' | 'turning-strafing'
+  | 'dance-hiphop' | 'dance-breakdance' | 'dance-capoeira' | 'dance-other'
+  | 'waving-greeting' | 'talking-gestures' | 'clapping-reactions'
+  | 'bowing-kneeling' | 'looking-head'
+  | 'sword-shield' | 'rifle-pistol' | 'boxing-martial-arts' | 'melee-unarmed'
+  | 'hit-reactions-death' | 'zombie'
+  | 'soccer' | 'sports-exercise' | 'climbing-parkour'
+  | 'magic-fantasy' | 'object-interaction'
+  | 'female-specific' | 'transitions' | 'miscellaneous'
+  | 'expression' | 'custom';
+
+/** Maps category to the folder name under Mixamo/Animations/ */
+export const CATEGORY_FOLDER_MAP: Record<AnimationCategory, string> = {
+  'standing-idle': '01-Standing-Idle',
+  'sitting-idle': '02-Sitting-Idle',
+  'walking': '03-Walking',
+  'running': '04-Running',
+  'sneaking-crouching': '05-Sneaking-Crouching',
+  'jumping-falling': '06-Jumping-Falling',
+  'turning-strafing': '07-Turning-Strafing',
+  'dance-hiphop': '08-Dance-HipHop',
+  'dance-breakdance': '09-Dance-Breakdance',
+  'dance-capoeira': '10-Dance-Capoeira',
+  'dance-other': '11-Dance-Other',
+  'waving-greeting': '12-Waving-Greeting',
+  'talking-gestures': '13-Talking-Gestures',
+  'clapping-reactions': '14-Clapping-Reactions',
+  'bowing-kneeling': '15-Bowing-Kneeling',
+  'looking-head': '16-Looking-Head',
+  'sword-shield': '17-Sword-Shield',
+  'rifle-pistol': '18-Rifle-Pistol',
+  'boxing-martial-arts': '19-Boxing-MartialArts',
+  'melee-unarmed': '20-Melee-Unarmed',
+  'hit-reactions-death': '21-Hit-Reactions-Death',
+  'zombie': '22-Zombie',
+  'soccer': '23-Soccer',
+  'sports-exercise': '24-Sports-Exercise',
+  'climbing-parkour': '25-Climbing-Parkour',
+  'magic-fantasy': '26-Magic-Fantasy',
+  'object-interaction': '27-Object-Interaction',
+  'female-specific': '28-Female-Specific',
+  'transitions': '29-Transitions',
+  'miscellaneous': '30-Miscellaneous',
+  'expression': '00-Expression',
+  'custom': '00-Custom',
+};
+
 export interface AnimationPreset {
   id: string;
   name: string;
-  category: 'idle' | 'walk' | 'dance' | 'gesture' | 'expression' | 'custom';
+  category: AnimationCategory;
   /** Duration in seconds */
   duration: number;
   /** Whether animation loops */
@@ -45,7 +98,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'proc_idle_breathing',
     name: 'Idle Breathing',
-    category: 'idle',
+    category: 'standing-idle',
     duration: 4.0,
     loop: true,
     glbUrl: '',
@@ -58,7 +111,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'proc_head_nod',
     name: 'Head Nod',
-    category: 'gesture',
+    category: 'talking-gestures',
     duration: 1.5,
     loop: false,
     glbUrl: '',
@@ -71,7 +124,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'proc_head_shake',
     name: 'Head Shake',
-    category: 'gesture',
+    category: 'talking-gestures',
     duration: 1.8,
     loop: false,
     glbUrl: '',
@@ -84,7 +137,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'proc_look_around',
     name: 'Look Around',
-    category: 'idle',
+    category: 'standing-idle',
     duration: 4.0,
     loop: true,
     glbUrl: '',
@@ -112,7 +165,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_idle_relaxed',
     name: 'Relaxed Idle',
-    category: 'idle',
+    category: 'standing-idle',
     duration: 6.0,
     loop: true,
     glbUrl: REQUIRES_CDN_UPLOAD,
@@ -123,7 +176,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_idle_weight_shift',
     name: 'Weight Shift',
-    category: 'idle',
+    category: 'standing-idle',
     duration: 3.5,
     loop: true,
     glbUrl: REQUIRES_CDN_UPLOAD,
@@ -134,7 +187,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_idle_happy',
     name: 'Happy Idle',
-    category: 'idle',
+    category: 'standing-idle',
     duration: 5.0,
     loop: true,
     glbUrl: REQUIRES_CDN_UPLOAD,
@@ -147,7 +200,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_walk_casual',
     name: 'Casual Walk',
-    category: 'walk',
+    category: 'walking',
     duration: 1.2,
     loop: true,
     glbUrl: REQUIRES_CDN_UPLOAD,
@@ -158,7 +211,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_walk_confident',
     name: 'Confident Walk',
-    category: 'walk',
+    category: 'walking',
     duration: 1.0,
     loop: true,
     glbUrl: REQUIRES_CDN_UPLOAD,
@@ -169,7 +222,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_walk_sneak',
     name: 'Sneaking Walk',
-    category: 'walk',
+    category: 'sneaking-crouching',
     duration: 2.0,
     loop: true,
     glbUrl: REQUIRES_CDN_UPLOAD,
@@ -182,7 +235,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_dance_hip_hop',
     name: 'Hip Hop',
-    category: 'dance',
+    category: 'dance-other',
     duration: 4.0,
     loop: true,
     glbUrl: REQUIRES_CDN_UPLOAD,
@@ -193,7 +246,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_dance_salsa',
     name: 'Salsa',
-    category: 'dance',
+    category: 'dance-other',
     duration: 5.0,
     loop: true,
     glbUrl: REQUIRES_CDN_UPLOAD,
@@ -204,7 +257,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_dance_macarena',
     name: 'Macarena',
-    category: 'dance',
+    category: 'dance-other',
     duration: 4.5,
     loop: true,
     glbUrl: REQUIRES_CDN_UPLOAD,
@@ -217,7 +270,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_gesture_wave',
     name: 'Wave',
-    category: 'gesture',
+    category: 'waving-greeting',
     duration: 2.0,
     loop: false,
     glbUrl: REQUIRES_CDN_UPLOAD,
@@ -228,7 +281,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_gesture_thumbsup',
     name: 'Thumbs Up',
-    category: 'gesture',
+    category: 'talking-gestures',
     duration: 1.5,
     loop: false,
     glbUrl: REQUIRES_CDN_UPLOAD,
@@ -239,7 +292,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_gesture_clap',
     name: 'Clapping',
-    category: 'gesture',
+    category: 'clapping-reactions',
     duration: 2.5,
     loop: true,
     glbUrl: REQUIRES_CDN_UPLOAD,
@@ -250,7 +303,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_gesture_bow',
     name: 'Bow',
-    category: 'gesture',
+    category: 'bowing-kneeling',
     duration: 2.0,
     loop: false,
     glbUrl: REQUIRES_CDN_UPLOAD,
@@ -261,7 +314,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
   {
     id: 'mixamo_gesture_talking',
     name: 'Talking Gesture',
-    category: 'gesture',
+    category: 'talking-gestures',
     duration: 3.0,
     loop: true,
     glbUrl: REQUIRES_CDN_UPLOAD,

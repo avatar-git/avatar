@@ -82,7 +82,7 @@ export default function EyeColorSelector({ options = defaultOptions, selected: c
           onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const next = !heteroEnabled; setHeteroEnabled(next); onToggleHeterochromia?.(next); } }}
           className={`w-10 h-5 rounded-full relative transition-colors border ${heteroEnabled ? 'bg-[#8B5CF6]/20 border-[#8B5CF6]/30' : 'bg-[#222a3d] border-[#494454]/30'}`}
         >
-          <motion.div animate={{ x: heteroEnabled ? 20 : 2 }} transition={{ type: 'spring', stiffness: 500, damping: 30 }} className={`absolute top-1 w-3 h-3 rounded-full ${heteroEnabled ? 'bg-[#8B5CF6] shadow-[0_0_8px_rgba(139,92,246,0.8)]' : 'bg-[#958ea0]/40'}`} />
+          <motion.div animate={{ x: heteroEnabled ? 20 : 2 }} transition={{ type: 'spring', stiffness: 500, damping: 30 }} className={`absolute top-1 w-3 h-3 rounded-full ${heteroEnabled ? 'bg-[#8B5CF6] shadow-[0_0_8px_rgba(139,92,246,0.8)]' : 'bg-[#A89DB4]/40'}`} />
         </motion.div>
       </div>
     </section>

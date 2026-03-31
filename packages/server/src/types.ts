@@ -2,11 +2,22 @@
  * Core types for the server-side identity reconstruction pipeline.
  */
 
+/** All supported avatar capture methods for the method-aware pipeline. */
+export type CaptureMethod =
+  | 'quick_selfie'
+  | 'standard_3view'
+  | 'ultra_360'
+  | 'video'
+  | 'live_stream'
+  | 'text_to_avatar';
+
 export interface CaptureSession {
   id: string;
   userId: string;
   tier: 'QUICK' | 'STANDARD' | 'ULTRA' | 'SERVER';
-  inputMode: 'SINGLE_PHOTO' | 'THREE_PHOTOS' | 'MULTI_FRAME';
+  inputMode: 'SINGLE_PHOTO' | 'THREE_PHOTOS' | 'MULTI_FRAME' | 'VIDEO' | 'LIVE_STREAM' | 'TEXT_DESCRIPTION';
+  /** Method-aware capture classification for the Mistral semantic QA layer. */
+  captureMethod?: CaptureMethod;
   imageCount: number;
   status: 'UPLOADING' | 'ANALYZING' | 'READY' | 'EXPIRED';
   /** Browser-computed alignment metadata per image */

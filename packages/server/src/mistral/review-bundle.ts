@@ -84,6 +84,8 @@ export function runHardRules(
 export interface CaptureReviewBundle {
   sessionId: string;
   tier: 'QUICK' | 'STANDARD' | 'ULTRA' | 'SERVER';
+  /** Method-aware capture classification for trust scalar selection. */
+  captureMethod?: import('../types').CaptureMethod;
   viewCount: number;
   frontalCount: number;
   avgQuality: number;
@@ -92,11 +94,20 @@ export interface CaptureReviewBundle {
   arcfaceSimilarityMean: number;
   hardRuleResult: HardRuleResult;
   packageSchemaVersion: string;
+  /** Expression recording summary (when expression was captured alongside photos). */
+  expressionRecording?: {
+    frameCount: number;
+    meanConfidence: number;
+    expressionVariance: number;
+    dominantExpression: string;
+  };
 }
 
 export interface ReconstructionReviewBundle {
   jobId: string;
   tier: string;
+  /** Method-aware capture classification. */
+  captureMethod?: import('../types').CaptureMethod;
   shapeConsistency: number;
   arcfaceSimilarity: number;
   landmarkStability: number;
@@ -104,6 +115,20 @@ export interface ReconstructionReviewBundle {
   textureCoverage: number;
   viewCount: number;
   perRegionConfidence: Record<string, number>;
+  /** Per-region reliability for method-aware Mistral QA output. */
+  regionReliability?: {
+    jaw: number;
+    cheeks: number;
+    forehead: number;
+    nose: number;
+    eyes: number;
+    lips: number;
+    hairline: number;
+  };
+  /** Shape confidence from multi-view or ML [0, 1]. */
+  shapeConfidence?: number;
+  /** Expression confidence from recording analysis [0, 1]. */
+  expressionConfidence?: number;
   hardRuleResult: HardRuleResult;
   packageSchemaVersion: string;
 }

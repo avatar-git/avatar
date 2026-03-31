@@ -96,7 +96,7 @@ const EMOTIONS: EmotionDef[] = [
   {
     name: 'Sad',
     angle: 225,
-    color: '#958ea0',
+    color: '#A89DB4',
     emoji: '😢',
     blendshapes: {
       browInnerUp: 0.6,
@@ -458,7 +458,7 @@ export const ExpressionWheel: React.FC<ExpressionWheelProps> = ({
                 x={ex}
                 y={ey + nodeRadius + 14}
                 textAnchor="middle"
-                fill={isActive ? emotion.color : '#958ea0'}
+                fill={isActive ? emotion.color : '#A89DB4'}
                 fontSize={10}
                 fontFamily="'Inter', sans-serif"
                 fontWeight={isActive ? 600 : 400}

@@ -128,7 +128,7 @@ export default function ClothingSelector({
             </svg>
           </div>
           <span className={`text-[8px] font-[Inter] uppercase tracking-wider ${
-            !equipped[activeSlot] ? 'text-[#d0bcff]' : 'text-[#958ea0]'
+            !equipped[activeSlot] ? 'text-[#d0bcff]' : 'text-[#A89DB4]'
           }`}>
             None
           </span>
@@ -159,7 +159,7 @@ export default function ClothingSelector({
                 style={{ background: item.gradient }}
               />
               <span className={`text-[8px] font-[Inter] uppercase tracking-wider transition-colors ${
-                isEquipped ? 'text-[#d0bcff]' : 'text-[#958ea0]'
+                isEquipped ? 'text-[#d0bcff]' : 'text-[#A89DB4]'
               }`}>
                 {item.name}
               </span>

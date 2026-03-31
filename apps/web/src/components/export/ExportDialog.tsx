@@ -110,6 +110,18 @@ export default function ExportDialog({
   }, [onClose]);
 
   const dialogRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+
+  // Capture the element that had focus when the dialog opens, so we can
+  // return focus to it when the dialog closes.
+  useEffect(() => {
+    if (isOpen) {
+      triggerRef.current = document.activeElement as HTMLElement | null;
+    } else if (triggerRef.current) {
+      triggerRef.current.focus();
+      triggerRef.current = null;
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -195,7 +207,7 @@ export default function ExportDialog({
                 )}
 
                 {/* Technical Overlay */}
-                <div className="absolute bottom-4 left-4 font-[Inter] text-[10px] tracking-[0.1em] text-[#958ea0] flex flex-col gap-1">
+                <div className="absolute bottom-4 left-4 font-[Inter] text-[10px] tracking-[0.1em] text-[#A89DB4] flex flex-col gap-1">
                   <div className="flex items-center gap-2 bg-[#2d3448]/50 px-2 py-1 rounded-[0.125rem]">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#8B5CF6] animate-pulse" />
                     <span>LOD_0 ACTIVE</span>
@@ -212,10 +224,10 @@ export default function ExportDialog({
                 {[
                   { label: 'File Size', value: fileSize, color: '' },
                   { label: 'ARKit Weights', value: String(blendshapes), color: 'text-[#d0bcff]' },
-                  { label: 'Skeleton', value: joints > 0 ? `${joints} joints` : 'None', color: 'text-[#958ea0]' },
+                  { label: 'Skeleton', value: joints > 0 ? `${joints} joints` : 'None', color: 'text-[#A89DB4]' },
                 ].map((stat) => (
                   <div key={stat.label} className="text-center">
-                    <p className="font-[Inter] text-[10px] uppercase text-[#958ea0] tracking-widest mb-1">{stat.label}</p>
+                    <p className="font-[Inter] text-[10px] uppercase text-[#A89DB4] tracking-widest mb-1">{stat.label}</p>
                     <p className={`font-[Manrope] font-bold text-lg ${stat.color}`}>{stat.value}</p>
                   </div>
                 ))}
@@ -226,7 +238,7 @@ export default function ExportDialog({
             <div className="w-full md:w-[420px] p-8 flex flex-col gap-8 bg-[#131b2e]/20 overflow-y-auto">
               {/* Format Selection */}
               <section>
-                <h3 className="font-[Manrope] text-xs font-bold uppercase tracking-widest text-[#958ea0] mb-4">Format Selection</h3>
+                <h3 className="font-[Manrope] text-xs font-bold uppercase tracking-widest text-[#A89DB4] mb-4">Format Selection</h3>
                 <div className="flex flex-col gap-3">
                   {formats.map((fmt) => {
                     const isActive = selectedFormat === fmt.id;
@@ -238,26 +250,26 @@ export default function ExportDialog({
                         onClick={() => !isUnavailable && setSelectedFormat(fmt.id)}
                         className={`p-4 rounded-[0.25rem] flex items-center justify-between transition-all ${
                           isUnavailable
-                            ? 'border border-[#958ea0]/10 opacity-50 cursor-not-allowed'
+                            ? 'border border-[#A89DB4]/10 opacity-50 cursor-not-allowed'
                             : isActive
                               ? 'border border-[#F59E0B]/50 bg-[#2d3448]/30 shadow-[0_0_15px_rgba(249,189,34,0.1)] cursor-pointer'
-                              : 'border border-[#958ea0]/20 hover:bg-[#222a3d]/50 cursor-pointer'
+                              : 'border border-[#A89DB4]/20 hover:bg-[#222a3d]/50 cursor-pointer'
                         }`}
                       >
                         <div className="flex items-center gap-3">
-                          <div className={`w-2 h-2 rounded-full ${isActive ? 'bg-[#F59E0B] shadow-[0_0_8px_rgba(249,189,34,0.6)]' : 'bg-[#958ea0]/40'}`} />
+                          <div className={`w-2 h-2 rounded-full ${isActive ? 'bg-[#F59E0B] shadow-[0_0_8px_rgba(249,189,34,0.6)]' : 'bg-[#A89DB4]/40'}`} />
                           <div className="text-left">
                             <p className="font-[Manrope] font-bold text-sm">
                               {fmt.label}
                               {fmt.recommended && <span className="text-[10px] font-normal text-[#F59E0B] ml-2 font-[Inter]">RECOMMENDED</span>}
                             </p>
-                            <p className="text-[11px] text-[#958ea0] font-[Inter]">{fmt.description}</p>
+                            <p className="text-[11px] text-[#A89DB4] font-[Inter]">{fmt.description}</p>
                           </div>
                         </div>
                         {isActive ? (
                           <svg width="20" height="20" viewBox="0 0 24 24" fill="#F59E0B"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
                         ) : (
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#958ea0" strokeWidth="2"><circle cx="12" cy="12" r="10"/></svg>
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A89DB4" strokeWidth="2"><circle cx="12" cy="12" r="10"/></svg>
                         )}
                       </motion.button>
                     );
@@ -267,7 +279,7 @@ export default function ExportDialog({
 
               {/* Quality Level */}
               <section>
-                <h3 className="font-[Manrope] text-xs font-bold uppercase tracking-widest text-[#958ea0] mb-4">Quality Level</h3>
+                <h3 className="font-[Manrope] text-xs font-bold uppercase tracking-widest text-[#A89DB4] mb-4">Quality Level</h3>
                 <div className="flex flex-wrap gap-2">
                   {qualities.map((q) => {
                     const isActive = selectedQuality === q.id;
@@ -278,7 +290,7 @@ export default function ExportDialog({
                         className={`px-3 py-1.5 rounded-full font-[Inter] text-[10px] uppercase transition-all ${
                           isActive
                             ? 'bg-[#F59E0B]/10 text-[#F59E0B] border border-[#F59E0B]/50 shadow-[0_0_10px_rgba(249,189,34,0.2)] font-bold'
-                            : 'border border-[#958ea0]/20 text-[#958ea0] hover:bg-[#222a3d]'
+                            : 'border border-[#A89DB4]/20 text-[#A89DB4] hover:bg-[#222a3d]'
                         }`}
                       >
                         {q.label}
@@ -290,13 +302,13 @@ export default function ExportDialog({
 
               {/* Toggles */}
               <section>
-                <h3 className="font-[Manrope] text-xs font-bold uppercase tracking-widest text-[#958ea0] mb-4">Inclusion Toggles</h3>
+                <h3 className="font-[Manrope] text-xs font-bold uppercase tracking-widest text-[#A89DB4] mb-4">Inclusion Toggles</h3>
                 <div className="space-y-3">
                   {toggles.map((toggle) => {
                     const isComingSoon = toggle.id === 'draco';
                     return (
                       <div key={toggle.id} className={`flex items-center justify-between group ${isComingSoon ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
-                        <span id={`toggle-label-${toggle.id}`} className={`font-[Inter] text-xs ${toggle.enabled ? 'text-[#cbc3d7]' : 'text-[#958ea0] italic'}`}>{toggle.label}</span>
+                        <span id={`toggle-label-${toggle.id}`} className={`font-[Inter] text-xs ${toggle.enabled ? 'text-[#cbc3d7]' : 'text-[#A89DB4] italic'}`}>{toggle.label}</span>
                         <motion.div
                           role="switch"
                           tabIndex={isComingSoon ? -1 : 0}
@@ -311,7 +323,7 @@ export default function ExportDialog({
                           <motion.div
                             animate={{ x: toggle.enabled ? 20 : 2 }}
                             transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                            className={`absolute top-1 w-3 h-3 rounded-full ${toggle.enabled ? 'bg-[#8B5CF6] shadow-[0_0_8px_rgba(208,188,255,0.8)]' : 'bg-[#958ea0]/40'}`}
+                            className={`absolute top-1 w-3 h-3 rounded-full ${toggle.enabled ? 'bg-[#8B5CF6] shadow-[0_0_8px_rgba(208,188,255,0.8)]' : 'bg-[#A89DB4]/40'}`}
                           />
                         </motion.div>
                       </div>
@@ -322,7 +334,7 @@ export default function ExportDialog({
 
               {/* Target Platform */}
               <section>
-                <h3 className="font-[Manrope] text-xs font-bold uppercase tracking-widest text-[#958ea0] mb-4">Target Platform</h3>
+                <h3 className="font-[Manrope] text-xs font-bold uppercase tracking-widest text-[#A89DB4] mb-4">Target Platform</h3>
                 <div className="grid grid-cols-3 gap-2">
                   {platforms.map((p) => {
                     const isActive = selectedPlatform === p.id;
@@ -333,7 +345,7 @@ export default function ExportDialog({
                         className={`p-2 rounded-[0.25rem] flex flex-col items-center gap-1 transition-all ${
                           isActive
                             ? 'bg-[#8B5CF6]/10 border border-[#8B5CF6]/40 text-[#d0bcff]'
-                            : 'border border-[#958ea0]/20 hover:bg-[#222a3d] text-[#cbc3d7]'
+                            : 'border border-[#A89DB4]/20 hover:bg-[#222a3d] text-[#cbc3d7]'
                         }`}
                       >
                         {p.icon}

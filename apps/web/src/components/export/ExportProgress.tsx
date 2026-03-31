@@ -83,7 +83,7 @@ export default function ExportProgress({
           <h2 className="font-[Manrope] text-lg font-extrabold tracking-tight text-[#dae2fc]">
             {stageLabels[state]}
           </h2>
-          <p className="text-[10px] font-[Inter] uppercase tracking-widest text-[#958ea0] mt-1">
+          <p className="text-[10px] font-[Inter] uppercase tracking-widest text-[#A89DB4] mt-1">
             {format} Format &middot; {fileSize}
           </p>
         </div>
@@ -165,7 +165,7 @@ export default function ExportProgress({
           </div>
           <div>
             <p className="font-[Manrope] text-sm font-bold text-[#dae2fc]">{fileName}</p>
-            <p className="text-[10px] font-[Inter] text-[#958ea0] uppercase tracking-widest">{fileSize} &middot; {format}</p>
+            <p className="text-[10px] font-[Inter] text-[#A89DB4] uppercase tracking-widest">{fileSize} &middot; {format}</p>
           </div>
         </div>
       </div>

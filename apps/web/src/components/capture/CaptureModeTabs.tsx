@@ -4,12 +4,12 @@ import { useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import { useTranslation } from "@/lib/i18n";
 
-export type CaptureModeId = "quick" | "standard" | "ultra" | "video" | "live";
+export type CaptureModeId = "quick" | "standard" | "ultra" | "video" | "live" | "text";
 
 interface CaptureMode {
   id: CaptureModeId;
-  labelKey: "capture.quick" | "capture.standard" | "capture.ultra" | "capture.video" | "capture.live";
-  descKey: "capture.quickDesc" | "capture.standardDesc" | "capture.ultraDesc" | "capture.videoDesc" | "capture.liveDesc";
+  labelKey: "capture.quick" | "capture.standard" | "capture.ultra" | "capture.video" | "capture.live" | "capture.text";
+  descKey: "capture.quickDesc" | "capture.standardDesc" | "capture.ultraDesc" | "capture.videoDesc" | "capture.liveDesc" | "capture.textDesc";
   icon: string;
   tier: string;
   accentColor: string;
@@ -22,6 +22,7 @@ const MODES: CaptureMode[] = [
   { id: "ultra", labelKey: "capture.ultra", descKey: "capture.ultraDesc", icon: "🎯", tier: "24 angles · HD texture", accentColor: "text-violet-400", glowColor: "shadow-violet-500/20" },
   { id: "video", labelKey: "capture.video", descKey: "capture.videoDesc", icon: "🎬", tier: "5-10s video", accentColor: "text-amber-400", glowColor: "shadow-amber-500/20" },
   { id: "live", labelKey: "capture.live", descKey: "capture.liveDesc", icon: "🔴", tier: "Live tracking", accentColor: "text-red-400", glowColor: "shadow-red-500/20" },
+  { id: "text", labelKey: "capture.text", descKey: "capture.textDesc", icon: "💬", tier: "Text description", accentColor: "text-emerald-400", glowColor: "shadow-emerald-500/20" },
 ];
 
 interface Props {

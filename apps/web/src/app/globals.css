@@ -19,7 +19,7 @@
   /* Text */
   --color-text-primary: #F1F5F9;
   --color-text-secondary: #94A3B8;
-  --color-text-muted: #7C8CA2;
+  --color-text-muted: #8E9AB2;
 
   /* Accents */
   --color-accent-primary: #6366F1;
@@ -554,7 +554,11 @@ html {
   .animate-fade-in-up,
   .animate-scale-in,
   .animate-reveal-up,
-  .animate-gradient {
+  .animate-gradient,
+  .animate-spin-slow,
+  .animate-pulse-glow,
+  .animate-segment-pulse,
+  .animate-gaussian-glow {
     animation: none !important;
   }
 

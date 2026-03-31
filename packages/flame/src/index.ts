@@ -31,3 +31,22 @@ export {
   type RefinementConfig,
   type RefinementResult,
 } from "./residual-refinement";
+export {
+  computeEffectiveConfig,
+  mapCaptureModeToMethod,
+  METHOD_TRUST_TABLE,
+  DEFAULT_METHOD_INPUT,
+  type CaptureMethod,
+  type MethodTrustConfig,
+  type MethodAwareStabilizationInput,
+  type MethodAwareConfig,
+} from "./method-policy";
+export {
+  ExpressionRecordingBuffer,
+  findBestNeutralFrame,
+  computeExpressionConfidence,
+  summarizeRecording,
+  type ExpressionFrame,
+  type ExpressionRecording,
+  type ExpressionRecordingSummary,
+} from "./expression-recording";

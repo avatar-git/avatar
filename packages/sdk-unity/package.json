@@ -6,7 +6,7 @@
   "unity": "2021.3",
   "dependencies": {
     "com.unity.cloud.gltfast": "0.0.1-security",
-    "com.unity.nuget.newtonsoft-json": "3.2.1"
+    "com.unity.nuget.newtonsoft-json": "0.0.1-security"
   },
   "keywords": ["avatar", "3d", "face", "metahuman", "glb", "gltf"],
   "author": {

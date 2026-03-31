@@ -124,7 +124,7 @@ export default function HairStyleSelector({
 
               {/* Label */}
               <span className={`text-[8px] font-[Inter] uppercase tracking-wider transition-colors ${
-                isSelected ? 'text-[#d0bcff]' : 'text-[#958ea0]'
+                isSelected ? 'text-[#d0bcff]' : 'text-[#A89DB4]'
               }`}>
                 {style.name}
               </span>
@@ -143,7 +143,7 @@ export default function HairStyleSelector({
       </div>
 
       {filtered.length === 0 && (
-        <p className="text-[10px] font-[Inter] text-[#958ea0] text-center py-6 uppercase tracking-widest">
+        <p className="text-[10px] font-[Inter] text-[#A89DB4] text-center py-6 uppercase tracking-widest">
           No styles in this category
         </p>
       )}

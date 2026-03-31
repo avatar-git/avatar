@@ -127,13 +127,189 @@ Keep all other parameters unchanged.
 
 Output the complete updated parameter set in the same JSON schema as the original.`;
 
+// ---------------------------------------------------------------------------
+// Method-aware capture review prompts
+// ---------------------------------------------------------------------------
+
+const METHOD_CAPTURE_PROMPTS: Record<string, string> = {
+  quick_selfie: `Review this SINGLE SELFIE capture session. This is the weakest evidence mode (trust τ=0.25).
+
+Key concerns for single selfie:
+- Only 1 view available — geometry is underdetermined
+- Shape confidence will be low — recommend stronger stabilization
+- Symmetry should be strongly enforced (single-view bias)
+- Jawline and side profile unreliable from front-only view
+- Evaluate: image quality, face detection confidence, landmark clarity, pose angle
+
+Output semantic QA JSON with conservative confidence values.`,
+
+  standard_3view: `Review this STANDARD 3-VIEW capture session (front + left + right). Trust τ=0.55.
+
+Key concerns:
+- Cross-view landmark consistency is critical
+- Shape confidence improves with 3 views but still moderate
+- Jawline and nose profile should be evaluable from side views
+- Check for consistent identity across views (ArcFace)
+- Evaluate: viewCount, frontalCount, avgQuality, cross-view consistency
+
+Output semantic QA JSON with moderate confidence values.`,
+
+  ultra_360: `Review this ULTRA 360° capture session (12-24 angles). Trust τ=0.90.
+
+This is the best evidence mode:
+- Full angular coverage allows minimal regularization
+- Asymmetry can be trusted — reduce symmetry enforcement
+- Local detail preservation should be maximized
+- Check: angular completeness, per-frame quality, fused identity consistency
+- Shape convergence across views should be tight
+
+Output semantic QA JSON with high confidence values.`,
+
+  video: `Review this VIDEO capture session (5-10s guided video). Trust τ=0.65.
+
+Key concerns:
+- Temporal evidence provides multiple angles but with blur/motion risks
+- Evaluate: keyframe quality distribution, temporal pose coverage, blur level
+- Selected keyframes should span multiple yaw angles
+- Outlier frames with motion blur should be rejected
+- Check: frame quality variance, pose coverage, DECA coefficient stability
+
+Output semantic QA JSON reflecting temporal evidence quality.`,
+
+  live_stream: `Review this LIVE STREAMING capture session. Trust τ=0.60 (dynamic).
+
+Key concerns:
+- Real-time capture with latency sensitivity
+- Rolling window statistics determine quality
+- Check: current angular coverage, drift indicators, frame acceptance rate
+- May need to guide user for better angles if coverage is incomplete
+- Evaluate: live quality stability, pose coverage gaps, confidence trends
+
+Output semantic QA JSON with dynamic trust weighting.`,
+};
+
+// ---------------------------------------------------------------------------
+// Text-to-avatar semantic priors prompt
+// ---------------------------------------------------------------------------
+
+export const TEXT_TO_AVATAR_PRIORS_PROMPT = `You are a semantic face descriptor system for text-to-avatar creation.
+
+CRITICAL RULES:
+1. You MUST output ONLY strict JSON following the schema below.
+2. You MUST NOT output FLAME coefficients, vertices, or any geometry.
+3. You output SEMANTIC DESCRIPTORS that a downstream system maps to geometry.
+4. All numeric values must be bounded [0.0, 1.0] unless otherwise specified.
+5. Be conservative — text descriptions are inherently ambiguous.
+
+OUTPUT SCHEMA:
+{
+  "capture_method": "text_to_avatar",
+  "semantic_face_class": "oval" | "round" | "square" | "heart" | "oblong" | "diamond" | "triangular",
+  "identity_specificity": 0.0-1.0,
+  "symmetry_bias": 0.0-1.0,
+  "stabilization_strength": 0.0-1.0,
+  "region_emphasis": {
+    "jaw": 0.0-1.0,
+    "cheeks": 0.0-1.0,
+    "forehead": 0.0-1.0,
+    "nose": 0.0-1.0,
+    "eyes": 0.0-1.0,
+    "lips": 0.0-1.0
+  },
+  "semantic_shape_hints": {
+    "jaw": { "direction": "wider"|"narrower"|"taller"|"shorter"|"rounder"|"angular"|"neutral", "magnitude": 0.0-1.0 },
+    "cheeks": { ... },
+    "forehead": { ... },
+    "nose": { ... },
+    "eyes": { ... },
+    "lips": { ... },
+    "brow": { ... },
+    "chin": { ... }
+  },
+  "style_hints": {
+    "aesthetic": "realistic"|"stylized"|"cartoon"|...,
+    "proportions": "realistic"|"slightly_stylized"|...,
+    "age_range": "child"|"teen"|"young_adult"|"adult"|"middle_aged"|"elderly",
+    "gender_presentation": "masculine"|"feminine"|"androgynous"
+  },
+  "recommended_policy": {
+    "use_neutral_display_pose": true,
+    "allow_jaw_for_display": false,
+    "tighten_shape_clamp": true,
+    "tighten_expression_clamp": true,
+    "request_more_views": false
+  },
+  "notes": "Brief explanation of interpretation"
+}
+
+Guidelines:
+- identity_specificity: 0.0 = very generic, 1.0 = highly specific (rare for text)
+- stabilization_strength: should be HIGH (0.7-0.95) because text has no image evidence
+- symmetry_bias: should be HIGH (0.7-0.9) because no asymmetry evidence exists
+- region_emphasis: how much each region matters based on the description
+- semantic_shape_hints: qualitative direction + magnitude for each region
+- Only include semantic_shape_hints for regions the user actually described`;
+
+// ---------------------------------------------------------------------------
+// Method-aware semantic QA system prompt
+// ---------------------------------------------------------------------------
+
+export const METHOD_AWARE_QA_SYSTEM_PROMPT = `You are a semantic quality assurance system for 3D avatar reconstruction.
+
+CRITICAL RULES:
+1. You output ONLY strict JSON following the MistralSemanticQAOutput schema.
+2. You do NOT generate geometry, vertices, FLAME coefficients, or mesh data.
+3. You estimate semantic confidence and constraint guidance ONLY.
+4. All confidence/bias scores must be bounded [0.0, 1.0].
+5. Every assessment must reference specific metric values from the input.
+6. No markdown, no explanations outside the JSON schema.
+
+OUTPUT SCHEMA:
+{
+  "capture_method": "<method>",
+  "evidence_confidence": 0.0-1.0,
+  "shape_confidence": 0.0-1.0,
+  "expression_confidence": 0.0-1.0,
+  "pose_confidence": 0.0-1.0,
+  "symmetry_bias": 0.0-1.0,
+  "stabilization_strength": 0.0-1.0,
+  "region_reliability": {
+    "jaw": 0.0-1.0, "cheeks": 0.0-1.0, "forehead": 0.0-1.0,
+    "nose": 0.0-1.0, "eyes": 0.0-1.0, "lips": 0.0-1.0, "hairline": 0.0-1.0
+  },
+  "recommended_policy": {
+    "use_neutral_display_pose": bool,
+    "allow_jaw_for_display": bool,
+    "tighten_shape_clamp": bool,
+    "tighten_expression_clamp": bool,
+    "request_more_views": bool
+  },
+  "notes": "Brief rationale (max 500 chars)"
+}`;
+
 /**
  * Build the Mistral messages array for a review stage.
+ *
+ * When `captureMethod` is provided, uses method-specific prompts and
+ * the method-aware system prompt for semantic QA output.
  */
 export function buildReviewMessages(
   stage: 'capture' | 'reconstruction' | 'postConform',
   metricsJson: string,
+  captureMethod?: string,
 ): Array<{ role: 'system' | 'user'; content: string }> {
+  // Method-aware path: use semantic QA system prompt + method-specific capture prompt
+  if (captureMethod && stage === 'capture' && METHOD_CAPTURE_PROMPTS[captureMethod]) {
+    return [
+      { role: 'system' as const, content: METHOD_AWARE_QA_SYSTEM_PROMPT },
+      {
+        role: 'user' as const,
+        content: `${METHOD_CAPTURE_PROMPTS[captureMethod]}\n\n## Metrics\n\`\`\`json\n${metricsJson}\n\`\`\``,
+      },
+    ];
+  }
+
+  // Legacy path: original prompts
   const stagePrompts = {
     capture: CAPTURE_REVIEW_PROMPT,
     reconstruction: RECONSTRUCTION_REVIEW_PROMPT,

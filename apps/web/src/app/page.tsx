@@ -24,8 +24,12 @@ import ThreePhotoCapture from "@/components/capture/ThreePhotoCapture";
 import UltraCapture360 from "@/components/capture/UltraCapture360";
 import VideoCapture from "@/components/capture/VideoCapture";
 import LiveCameraCapture from "@/components/capture/LiveCameraCapture";
+import DescriptionCapture from "@/components/capture/DescriptionCapture";
+import QRCaptureFlow from "@/components/capture/QRCaptureFlow";
 import LanguageSelector from "@/components/ui/LanguageSelector";
 import { useAvatarPipeline, type CaptureMode, type FaceTrackingFrame } from "@/hooks/useAvatarPipeline";
+import { useExpressionRecording } from "@/hooks/useExpressionRecording";
+import { mapCaptureModeToMethod } from "@morphaze/flame";
 import BodyProportionSliders from "@/components/editor/BodyProportionSliders";
 
 const AvatarViewport = lazy(() => import("@/components/AvatarViewport"));
@@ -278,10 +282,15 @@ function AvatarApp() {
   const { dir } = useI18n();
   const [appState, setAppState] = useState<AppState>("hero");
   const [captureMode, setCaptureMode] = useState<CaptureModeId>("quick");
+  const [showQRCapture, setShowQRCapture] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // ML Pipeline hook — manages the full photo→avatar flow
   const pipeline = useAvatarPipeline();
+
+  // Expression recording — captures ARKit blendshape time series alongside photo/video capture
+  const captureMethod = mapCaptureModeToMethod(captureMode);
+  const expressionRecording = useExpressionRecording(captureMethod);
 
   /**
    * Handle photo capture from any mode (Quick/Standard/Ultra).
@@ -289,6 +298,17 @@ function AvatarApp() {
    */
   const handleCapture = useCallback(
     async (data: ImageData | ImageData[]) => {
+      // Stop expression recording and capture the result
+      const exprResult = expressionRecording.isRecording
+        ? expressionRecording.stopRecording()
+        : null;
+      if (exprResult) {
+        console.log(
+          `[Morphaze] Expression recording captured: ${exprResult.frames.length} frames, ` +
+          `bestNeutralIndex=${exprResult.bestNeutralIndex}`
+        );
+      }
+
       setAppState("processing");
 
       // Use first photo for now (Quick mode = 1 photo, Standard = frontal, Ultra = best frame)
@@ -307,7 +327,7 @@ function AvatarApp() {
 
       setAppState("reveal");
     },
-    [captureMode, pipeline]
+    [captureMode, pipeline, expressionRecording]
   );
 
   const handleRetake = useCallback(() => {
@@ -323,6 +343,18 @@ function AvatarApp() {
   const handleRevealComplete = useCallback(() => {
     setAppState("editor");
   }, []);
+
+  // Start/stop expression recording when entering/leaving capture state
+  useEffect(() => {
+    if (appState === "capture") {
+      expressionRecording.startRecording().catch((err) => {
+        console.warn("[Morphaze] Expression recording failed to start:", err);
+      });
+    } else if (expressionRecording.isRecording) {
+      expressionRecording.stopRecording();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appState]);
 
   // Keyboard shortcuts for undo/redo
   useEffect(() => {
@@ -442,7 +474,7 @@ function AvatarApp() {
                     transition={{ delay: 0.25, duration: 0.7 }}
                     className="text-lg sm:text-xl text-slate-400 max-w-2xl leading-relaxed"
                   >
-                    Create detailed 3D avatars from a single selfie.
+                    Create 3D face meshes from your photos.
                     <br className="hidden sm:block" />
                     Browser-native. Privacy-first. FLAME-based mesh generation.
                   </motion.p>
@@ -1506,9 +1538,61 @@ function AvatarApp() {
                     />
                   </motion.div>
                 )}
+                {captureMode === "text" && (
+                  <motion.div key="t" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                    <DescriptionCapture
+                      apiKey={process.env.NEXT_PUBLIC_MORPHAZE_API_KEY ?? ""}
+                      projectId={process.env.NEXT_PUBLIC_MORPHAZE_PROJECT_ID ?? "default"}
+                      onAvatarReady={(_glbUrl, _jobId) => {
+                        setAppState("editor");
+                      }}
+                    />
+                  </motion.div>
+                )}
               </AnimatePresence>
+
+              {/* Capture from Phone — QR bridge */}
+              {captureMode !== "text" && (
+                <button
+                  onClick={() => setShowQRCapture(true)}
+                  className="mt-2 px-5 py-2.5 rounded-full text-sm text-slate-300 bg-white/5 hover:bg-white/10 border border-white/10 transition-all duration-200"
+                >
+                  Capture from Phone
+                </button>
+              )}
             </motion.div>
           )}
+
+          {/* QR Capture overlay */}
+          <AnimatePresence>
+            {showQRCapture && (
+              <motion.div
+                key="qr-overlay"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm"
+              >
+                <motion.div
+                  initial={{ scale: 0.95, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.95, opacity: 0 }}
+                  className="relative w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#0a0e1a] p-6"
+                >
+                  <QRCaptureFlow
+                    captureMethod={captureMode}
+                    onCapture={(frames) => {
+                      setShowQRCapture(false);
+                      if (frames.length > 0) {
+                        handleCapture(frames);
+                      }
+                    }}
+                    onCancel={() => setShowQRCapture(false)}
+                  />
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* ═══ PROCESSING STATE ═══ */}
           {appState === "processing" && (

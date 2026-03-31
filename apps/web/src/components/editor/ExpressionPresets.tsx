@@ -82,7 +82,7 @@ export default function ExpressionPresets({
                 {preset.emoji}
               </span>
               <span className={`text-[7px] font-[Inter] uppercase tracking-wider transition-colors leading-tight ${
-                isActive ? 'text-[#d0bcff]' : 'text-[#958ea0]'
+                isActive ? 'text-[#d0bcff]' : 'text-[#A89DB4]'
               }`}>
                 {preset.name}
               </span>

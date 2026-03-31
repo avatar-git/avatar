@@ -349,6 +349,16 @@ async function computeFLAMEMeshDirect(
     }
 
     shapeParamsAreReal = true;
+
+    // Clamp shape/expression PCA coefficients to [-3, +3] standard deviations.
+    // FLAME PCA space: coefficients outside ±3σ produce non-physiological geometry.
+    const clampPCA = (arr: Float32Array, maxSigma: number) => {
+      for (let i = 0; i < arr.length; i++) {
+        arr[i] = Math.max(-maxSigma, Math.min(maxSigma, arr[i]));
+      }
+    };
+    clampPCA(shapeParams, 3.0);
+    clampPCA(exprParams, 3.0);
     // Use DECA's predicted camera for accurate texture projection
     cameraParams = {
       scale: onnxResult.camera[0],
@@ -393,15 +403,22 @@ async function computeFLAMEMeshDirect(
   });
   const verticesForProjection = restPoseMesh.vertices;
 
-  // 3b. Full posed mesh for viewport rendering (includes global rotation + jaw LBS)
+  // 3b. Neutral-pose mesh for viewport rendering
+  //    Use zeroed global_rot so the head is upright in the editor, but keep jaw
+  //    expression so the mouth shape from the photo is preserved.
+  const viewportPose = new Float32Array(6);
+  // Keep jaw rotation (indices 3-5) from DECA for expression, zero global rotation (0-2)
+  viewportPose[3] = poseParams[3]; // jaw_x
+  viewportPose[4] = poseParams[4]; // jaw_y
+  viewportPose[5] = poseParams[5]; // jaw_z
   const flameMesh = flameModel.forward({
     shape: shapeParams,
     expression: exprParams,
-    pose: poseParams,
+    pose: viewportPose,
     camera: new Float32Array([cameraParams.scale, cameraParams.tx, cameraParams.ty]),
     light: new Float32Array(27),
   });
-  const vertices = flameMesh.vertices; // Float32Array(5023*3) with full pose applied
+  const vertices = flameMesh.vertices; // Float32Array(5023*3) — neutral orientation, jaw expression preserved
 
   // 5. Get faces from FLAME model (already validated by FLAMEModel)
   const faces = flameMesh.faces instanceof Uint32Array

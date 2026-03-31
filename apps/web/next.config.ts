@@ -17,11 +17,6 @@ const nextConfig: NextConfig = {
       path: false,
       crypto: false,
     };
-    // Enable Web Workers
-    config.module.rules.push({
-      test: /\.worker\.ts$/,
-      use: { loader: "worker-loader" },
-    });
     return config;
   },
   // Headers for SharedArrayBuffer (required for WASM threads) + security headers

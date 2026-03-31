@@ -69,6 +69,8 @@ type TranslationKeys = {
   "capture.videoDesc": string;
   "capture.live": string;
   "capture.liveDesc": string;
+  "capture.text": string;
+  "capture.textDesc": string;
   // Editor
   "editor.body": string;
   "editor.hair": string;
@@ -156,6 +158,8 @@ const translations: Record<Locale, TranslationKeys> = {
     "capture.videoDesc": "Record a short video for multi-view capture",
     "capture.live": "Live",
     "capture.liveDesc": "Real-time face tracking and expression mirror",
+    "capture.text": "Text",
+    "capture.textDesc": "Describe your avatar in words",
     "editor.body": "Body",
     "editor.hair": "Hair",
     "editor.face": "Face",
@@ -236,6 +240,8 @@ const translations: Record<Locale, TranslationKeys> = {
     "capture.videoDesc": "سجل فيديو قصير للالتقاط متعدد الزوايا",
     "capture.live": "مباشر",
     "capture.liveDesc": "تتبع الوجه في الوقت الحقيقي ومرآة التعبيرات",
+    "capture.text": "نص",
+    "capture.textDesc": "صف شكل الأفاتار بالكلمات",
     "editor.body": "الجسم",
     "editor.hair": "الشعر",
     "editor.face": "الوجه",

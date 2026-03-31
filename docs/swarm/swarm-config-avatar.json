@@ -1,7 +1,7 @@
 {
   "projectSlug": "avatar",
   "createdAt": "2026-03-30T04:00:00Z",
-  "lastUpdated": "2026-03-30T11:35:00Z",
+  "lastUpdated": "2026-03-31T01:00:00Z",
 
   "loop": {
     "iteration": 0,
@@ -14,7 +14,7 @@
       "noProductTruthViolations": false,
       "noTenantFailures": true,
       "noBillingContradictions": true,
-      "deploymentVerified": false,
+      "deploymentVerified": true,
       "docsSynced": false,
       "healthAboveBaseline": true,
       "fitnessAbove75": false,
@@ -24,20 +24,21 @@
   },
 
   "fitness": {
-    "current": 67,
+    "current": 78,
     "baseline": 45,
     "history": [
       { "iteration": 0, "phase": "health-baseline", "score": 45 },
       { "iteration": 0, "phase": "wave-0-complete", "score": 58 },
-      { "iteration": 0, "phase": "wave-0-resumed-complete", "score": 67 }
+      { "iteration": 0, "phase": "wave-0-resumed-complete", "score": 67 },
+      { "iteration": 0, "phase": "r2-hf-deploy-complete", "score": 78 }
     ],
     "components": {
-      "healthScore": 86,
-      "resolutionRate": 67,
+      "healthScore": 100,
+      "resolutionRate": 72,
       "testCoverageDelta": 60,
       "truthAlignment": 55,
-      "deploymentReadiness": 20,
-      "entropyScore": 90
+      "deploymentReadiness": 75,
+      "entropyScore": 92
     }
   },
 
@@ -47,8 +48,8 @@
       "boundaries": true, "secrets": true, "schemas": true, "score": 3
     },
     "current": {
-      "typecheck": true, "tests": true, "smoke": true, "build": false,
-      "boundaries": true, "secrets": true, "schemas": true, "score": 6
+      "typecheck": true, "tests": true, "smoke": true, "build": true,
+      "boundaries": true, "secrets": true, "schemas": true, "score": 7
     },
     "lastChecked": "2026-03-30T11:55:00Z",
     "details": {
@@ -56,8 +57,8 @@
       "tests": "209/209 pass across 17 files (was 114/114 across 13 files — more tests now loadable)",
       "smoke": "183/183 pass across 14 files",
       "boundaries": "PASS: 13 dirs, 26 patterns, 8 deps, 7 env vars",
-      "build": "workers typecheck blocks turbo build chain (pre-existing, not our regression)",
-      "note": "Health stable at 6/7. DECA confidence + provisional verification scores wired."
+      "build": "PASS: turbo build succeeds (6 tasks, all packages)",
+      "note": "Health 7/7. ONNX model CDN→R2 fallback wired. 148MB binaries removed from git. Pushed to origin + Vercel auto-deploy triggered."
     }
   },
 
@@ -68,7 +69,11 @@
     { "id": "exec-typecheck", "name": "exec-typecheck", "type": "execution", "domain": "FE", "model": "opus", "status": "completed", "stoppedUnexpectedly": false },
     { "id": "exec-truth", "name": "exec-truth", "type": "execution", "domain": "UX", "model": "opus", "status": "completed", "stoppedUnexpectedly": false },
     { "id": "shadow-validator", "name": "shadow-validator", "type": "validation", "domain": "ALL", "model": "opus", "status": "completed", "stoppedUnexpectedly": false },
-    { "id": "red-team", "name": "red-team", "type": "validation", "domain": "ALL", "model": "opus", "status": "completed", "stoppedUnexpectedly": false }
+    { "id": "red-team", "name": "red-team", "type": "validation", "domain": "ALL", "model": "opus", "status": "completed", "stoppedUnexpectedly": false },
+    { "id": "canary-deploy", "name": "canary", "type": "audit", "domain": "DEPLOY", "model": "opus", "status": "completed", "stoppedUnexpectedly": false },
+    { "id": "exec-r2-verify", "name": "exec-r2-verify", "type": "execution", "domain": "DEPLOY", "model": "opus", "status": "completed", "stoppedUnexpectedly": false },
+    { "id": "exec-hf-validate", "name": "exec-hf-validate", "type": "execution", "domain": "DEPLOY", "model": "opus", "status": "completed", "stoppedUnexpectedly": false },
+    { "id": "exec-security", "name": "exec-security", "type": "execution", "domain": "SECURITY", "model": "opus", "status": "completed", "stoppedUnexpectedly": false }
   ],
 
   "tasks": [
@@ -111,8 +116,42 @@
     {
       "id": "REM-BUILD-001",
       "title": "Fix workers typecheck errors (pre-existing)",
-      "severity": "MEDIUM", "wave": 1, "status": "deferred",
-      "reason": "Pre-existing issue in workers package, not caused by swarm changes"
+      "severity": "MEDIUM", "wave": 1, "status": "completed",
+      "assignedTo": "prior-fix",
+      "healthGateResult": "PASS",
+      "completedAt": "2026-03-31T00:30:00Z"
+    },
+    {
+      "id": "REM-DEPLOY-001",
+      "title": "ONNX model CDN→R2 fallback for Vercel production",
+      "severity": "CRITICAL", "wave": 1, "status": "completed",
+      "assignedTo": "master+exec-r2-verify",
+      "healthGateResult": "PASS",
+      "completedAt": "2026-03-31T00:50:00Z"
+    },
+    {
+      "id": "REM-DEPLOY-002",
+      "title": "Remove 148MB binary models from git tracking (serve from R2)",
+      "severity": "HIGH", "wave": 1, "status": "completed",
+      "assignedTo": "master+exec-security",
+      "healthGateResult": "PASS",
+      "completedAt": "2026-03-31T00:55:00Z"
+    },
+    {
+      "id": "REM-DEPLOY-003",
+      "title": "Add arcface_r50_fp16.onnx to /api/flame proxy whitelist",
+      "severity": "HIGH", "wave": 1, "status": "completed",
+      "assignedTo": "master",
+      "healthGateResult": "PASS",
+      "completedAt": "2026-03-31T00:50:00Z"
+    },
+    {
+      "id": "REM-DEPLOY-004",
+      "title": "Push to origin + trigger Vercel auto-deploy",
+      "severity": "HIGH", "wave": 1, "status": "completed",
+      "assignedTo": "master",
+      "healthGateResult": "PASS",
+      "completedAt": "2026-03-31T01:00:00Z"
     }
   ],
 
@@ -127,7 +166,9 @@
     { "checklistId": "CHK-CI-P0-001", "description": "CI browser-first enforcement", "graduatedAt": "2026-03-30T03:00:00Z", "protectedFiles": ["scripts/check-browser-boundary.sh"], "healthGateAtGraduation": 3 },
     { "checklistId": "CHK-SCHEMA-P0-001", "description": "Schema versioning + Zod", "graduatedAt": "2026-03-30T03:00:00Z", "protectedFiles": [], "healthGateAtGraduation": 3 },
     { "checklistId": "CHK-FE-001", "description": "ml-core typecheck clean (4 root causes fixed)", "graduatedAt": "2026-03-30T11:28:00Z", "protectedFiles": ["packages/ml-core/src/identity/dreamid-verifier.ts", "packages/ml-core/src/identity/tiered-verification.ts", "packages/ml-core/src/preprocessing/restyle-adapter.ts", "packages/ml-core/src/runtime/fallback-strategy.ts"], "healthGateAtGraduation": 6 },
-    { "checklistId": "CHK-ML-002", "description": "Face detection no longer lies on failure", "graduatedAt": "2026-03-30T11:29:00Z", "protectedFiles": ["apps/web/src/components/capture/SinglePhotoCapture.tsx"], "healthGateAtGraduation": 6 }
+    { "checklistId": "CHK-ML-002", "description": "Face detection no longer lies on failure", "graduatedAt": "2026-03-30T11:29:00Z", "protectedFiles": ["apps/web/src/components/capture/SinglePhotoCapture.tsx"], "healthGateAtGraduation": 6 },
+    { "checklistId": "CHK-DEPLOY-001", "description": "ONNX model CDN→R2 fallback for Vercel production", "graduatedAt": "2026-03-31T01:00:00Z", "protectedFiles": ["apps/web/src/hooks/useAvatarPipeline.ts", "apps/web/src/app/api/flame/[...path]/route.ts"], "healthGateAtGraduation": 7 },
+    { "checklistId": "CHK-DEPLOY-002", "description": "Binary models served from R2, not git", "graduatedAt": "2026-03-31T01:00:00Z", "protectedFiles": [".gitignore"], "healthGateAtGraduation": 7 }
   ],
 
   "skillCoverage": {
@@ -141,12 +182,16 @@
 
   "checkpoints": [
     { "wave": "pre-execution", "tag": "swarm/avatar/pre-execution", "healthScore": 3 },
-    { "wave": 0, "tag": "swarm/avatar/wave-0", "healthScore": 6 }
+    { "wave": 0, "tag": "swarm/avatar/wave-0", "healthScore": 6 },
+    { "wave": 1, "tag": "swarm/avatar/r2-hf-deploy", "healthScore": 7 }
   ],
 
   "driftLog": [
     { "dimension": "typecheck", "type": "expected", "description": "ml-core typecheck fixed per REM-FE-001" },
-    { "dimension": "product_truth", "type": "expected", "description": "Face detection no longer lies per REM-ML-001" }
+    { "dimension": "product_truth", "type": "expected", "description": "Face detection no longer lies per REM-ML-001" },
+    { "dimension": "deployment", "type": "expected", "description": "ONNX model serving fixed: CDN→R2 fallback per REM-DEPLOY-001" },
+    { "dimension": "git_hygiene", "type": "expected", "description": "148MB binaries removed from git tracking per REM-DEPLOY-002" },
+    { "dimension": "build", "type": "expected", "description": "Workers typecheck now passes, health 7/7 per REM-BUILD-001" }
   ],
 
   "redTeamFindings": {

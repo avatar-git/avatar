@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { Metadata } from "next";
+
+// Note: metadata must be in a separate layout.tsx or generated via generateMetadata
+// in a server component. This page is "use client" for the FAQ accordion.
 
 const PLANS = [
   {

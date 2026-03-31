@@ -1,0 +1,104 @@
+{
+  "slug": "ml-pipeline-wiring",
+  "project": "Morphaze — ML Pipeline DECA→FLAME Wiring",
+  "parentSlug": "ux-excellence",
+  "created": "2026-03-30T12:00:00Z",
+  "lastUpdated": "2026-03-31T00:00:00Z",
+
+  "loop": {
+    "iteration": 1,
+    "phase": "closed",
+    "status": "iteration-1-complete",
+    "closureGate": {
+      "noCriticals": true,
+      "healthAboveBaseline": true,
+      "shadowValidatorClear": true,
+      "redTeamClear": true,
+      "deploymentHealthVerified": true,
+      "modelProxyWorking": true
+    },
+    "closureVerdict": "CLOSED_DEPLOYMENT_VERIFIED",
+    "commits": ["83315fe", "bf3b88c", "bfc4d37", "28434f4"]
+  },
+
+  "changes": {
+    "useAvatarPipeline.ts": [
+      "Replaced inline blendshape math with FLAMELoader + FLAMEModel.forward()",
+      "Fixed column-major indexing bug in shapedirs/exprdirs (main generation path)",
+      "Fixed column-major indexing bug in recomputeVertices() (slider fast-path) [P0-1]",
+      "Added rest-pose mesh computation for texture projection",
+      "Removed redundant Rodrigues rotation (FLAMEModel handles it)",
+      "Added jaw LBS, pose correctives, joint regression via FLAMEModel"
+    ],
+    "page.tsx": [
+      "Removed fake avatar bypass: non-ImageData capture now aborts instead of running DECA on skin-tone placeholder [P0-2]"
+    ],
+    "apps/web/public/models/flame/": [
+      "Deployed 34 FLAME binary files (shapedirs, exprdirs, v_template, faces, lbs_weights, masks, texture PCA, etc.)",
+      "Excluded tex_tex_dir.bin (600MB) via .gitignore — use tex_tex_dir_128x128_50.bin for browser"
+    ],
+    "CaptureModeTabs.tsx": "Fixed type compatibility (CaptureModeId → string)",
+    "bvh-exporter.ts": "Fixed EulerOrder type cast",
+    "gif-generator.ts": "Fixed Blob/unknown type",
+    "pdf-report.ts": "Fixed jsPDF type",
+    "AudioVisualizer.tsx": "Fixed Uint8Array<ArrayBuffer> cast",
+    "avatar/package.json": "Removed circular workers dependency"
+  },
+
+  "agents": [
+    { "name": "scan-deca", "status": "complete", "type": "investigation" },
+    { "name": "shadow-validator", "status": "complete", "type": "validation", "result": "6/7 PASS, 1 PARTIAL → resolved" },
+    { "name": "red-team", "status": "complete", "type": "adversarial", "result": "2 P0 found → both closed" }
+  ],
+
+  "keyFindings": {
+    "decaModelExists": true,
+    "decaModelPath": "apps/web/public/models/deca_coarse_fp16.onnx",
+    "decaModelSize": "6.4MB",
+    "arcfaceModelExists": true,
+    "blendshapeIndexingBugFixed": true,
+    "recomputeVerticesIndexingBugFixed": true,
+    "fakeAvatarBypassRemoved": true,
+    "flameLBSSkinningAdded": true,
+    "restPoseForTextureProjection": true,
+    "flameBinaryFilesDeployed": true,
+    "flameBinaryPath": "apps/web/public/models/flame/"
+  },
+
+  "resolvedInIteration1": [
+    "Multi-photo FLAME cache: shapedirs/exprdirs now loaded in all 3 non-quick capture paths",
+    "ONNX inference timeout: 30s via withTimeout() for DECA and ArcFace",
+    "GDPR API key deletion: scoped to userId (was orgId, deleted all org keys)",
+    "Billing double-emission: in-process dedup map with 24h TTL, 10k max size",
+    "Pricing truth: Free=50 avatars/$0, Pro=50/$800 (matches DEFAULT_PLANS backend)",
+    "FLAMELoader CDN probe: falls back to /api/flame/ proxy when /models/flame/ 404s",
+    "ONNX models uploaded to R2: arcface (87MB) + deca (6.4MB) via S3 CopyObject",
+    ".nvmrc files committed (CI was failing with 'file does not exist')"
+  ],
+  "deploymentHealth": {
+    "vercel": {
+      "status": "healthy",
+      "pages": ["/ 200", "/editor 200", "/dashboard 200"],
+      "flameProxy": "all bin files 200",
+      "onnxProxy": ["deca 200 6.4MB", "tddfa 200 13MB", "arcface 200 87MB"],
+      "lastVerified": "2026-03-31"
+    },
+    "r2": {
+      "status": "healthy",
+      "flamePrefix": "29 files under flame/",
+      "modelsPrefix": ["models/tddfa_mb1.onnx", "models/deca_coarse_fp16.onnx", "models/arcface_r50_fp16.onnx"],
+      "lastVerified": "2026-03-31"
+    },
+    "hfSpace": {
+      "status": "error-503",
+      "url": "https://prodya-avatar-avatar-restyle.hf.space/",
+      "cause": "Missing pretrained weights (restyle_psp_ffhq_encode.pt, GFPGANv1.4.pth)",
+      "impact": "Optional preprocessing fallback only — core pipeline unaffected",
+      "action": "Requires HF credentials to fix; deferred"
+    }
+  },
+  "deferredToNextIteration": [
+    "17 orphaned components not wired to main shell (ux-excellence wave 3-4)",
+    "HF Space error: missing pretrained weights for ReStyle/GFPGAN (optional service)"
+  ]
+}

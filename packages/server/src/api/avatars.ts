@@ -13,6 +13,7 @@
  */
 
 import { Router } from 'express';
+import { listKeys, deleteKey, downloadBuffer, uploadBuffer } from '../lib/r2';
 
 const router = Router();
 
@@ -272,8 +273,13 @@ router.delete('/avatars/:id', async (req, res) => {
   // Delete avatar
   await prisma.avatar.delete({ where: { id } });
 
-  // TODO: Also delete R2 assets for this avatar
-  // await deleteR2Prefix(`packages/${id}/`);
+  // Best-effort R2 cleanup — failure must not block the DB delete response
+  try {
+    const r2Keys = await listKeys(`packages/${id}/`);
+    await Promise.all(r2Keys.map((key) => deleteKey(key)));
+  } catch (r2Err) {
+    console.warn(`[avatars] R2 cleanup failed for avatar ${id} — assets may leak:`, r2Err);
+  }
 
   res.json({ id, deleted: true, deletedAt: new Date().toISOString() });
 });
@@ -306,7 +312,24 @@ router.post('/avatars/:id/duplicate', async (req, res) => {
     },
   });
 
-  // TODO: Also clone R2 assets (copy objects to new prefix)
+  // Best-effort R2 asset copy — failure must not block the clone response
+  try {
+    const sourceKeys = await listKeys(`packages/${id}/`);
+    await Promise.all(
+      sourceKeys.map(async (srcKey) => {
+        const data = await downloadBuffer(srcKey);
+        if (data) {
+          const destKey = srcKey.replace(`packages/${id}/`, `packages/${cloned.id}/`);
+          await uploadBuffer(destKey, data);
+        }
+      }),
+    );
+  } catch (r2Err) {
+    console.warn(
+      `[avatars] R2 asset copy failed for clone ${id} -> ${cloned.id} — clone has no R2 assets:`,
+      r2Err,
+    );
+  }
 
   res.status(201).json({
     id: cloned.id,

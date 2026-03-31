@@ -207,6 +207,8 @@ export class AvatarPipeline {
     });
 
     // Step 3: Texture generation (ML Worker)
+    // Pass mesh UVs, faces, and face landmarks so the worker can run
+    // real UV-space texture projection instead of a flat skin-tone stub.
     const textureResult = await this.postToWorker(this.mlWorker!, {
       type: "generate-texture",
       photo: {
@@ -216,6 +218,12 @@ export class AvatarPipeline {
       },
       flameParams: {
         camera: mlResult.camera,
+      },
+      meshData: {
+        uvs: meshResult.uvs,
+        faces: meshResult.faces,
+        landmarks: mlResult.landmarks ?? null,
+        landmarkCount: mlResult.landmarkCount ?? 0,
       },
     });
 

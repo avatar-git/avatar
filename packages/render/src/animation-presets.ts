@@ -25,14 +25,20 @@ export interface AnimationPreset {
   skeletonType: 'mixamo' | 'flame' | 'custom';
   /** Tags for search */
   tags: string[];
+  /** Whether this animation is currently available (has working implementation or CDN asset) */
+  available: boolean;
   /** Whether this is a procedural animation (generated at runtime) */
   procedural?: boolean;
   /** Procedural animation type key (used with createProceduralAnimation) */
   proceduralType?: 'idle' | 'nod' | 'shake' | 'look-around' | 'thinking';
 }
 
-/** Marker for animations that don't have GLB files yet */
-const PLACEHOLDER = '';
+/**
+ * Mixamo GLB animations require CDN-hosted .glb files that have not been
+ * uploaded yet.  Until the files are exported from Mixamo, converted to
+ * GLB, and uploaded to the CDN / R2, these entries remain unavailable.
+ */
+const REQUIRES_CDN_UPLOAD = '';
 
 export const ANIMATION_PRESETS: AnimationPreset[] = [
   // ── Procedural Animations (work immediately) ─────────────────────────
@@ -45,6 +51,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     glbUrl: '',
     skeletonType: 'custom',
     tags: ['idle', 'breathing', 'subtle', 'procedural', 'default'],
+    available: true,
     procedural: true,
     proceduralType: 'idle',
   },
@@ -57,6 +64,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     glbUrl: '',
     skeletonType: 'custom',
     tags: ['nod', 'yes', 'agree', 'procedural', 'head'],
+    available: true,
     procedural: true,
     proceduralType: 'nod',
   },
@@ -69,6 +77,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     glbUrl: '',
     skeletonType: 'custom',
     tags: ['shake', 'no', 'disagree', 'procedural', 'head'],
+    available: true,
     procedural: true,
     proceduralType: 'shake',
   },
@@ -81,6 +90,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     glbUrl: '',
     skeletonType: 'custom',
     tags: ['look', 'saccade', 'eyes', 'procedural', 'idle'],
+    available: true,
     procedural: true,
     proceduralType: 'look-around',
   },
@@ -93,6 +103,7 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     glbUrl: '',
     skeletonType: 'custom',
     tags: ['think', 'ponder', 'head-tilt', 'procedural', 'expression'],
+    available: true,
     procedural: true,
     proceduralType: 'thinking',
   },
@@ -104,9 +115,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'idle',
     duration: 6.0,
     loop: true,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['idle', 'relaxed', 'standing', 'casual'],
+    available: false,
   },
   {
     id: 'mixamo_idle_weight_shift',
@@ -114,9 +126,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'idle',
     duration: 3.5,
     loop: true,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['idle', 'weight', 'shift', 'standing'],
+    available: false,
   },
   {
     id: 'mixamo_idle_happy',
@@ -124,9 +137,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'idle',
     duration: 5.0,
     loop: true,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['idle', 'happy', 'cheerful', 'standing'],
+    available: false,
   },
 
   // ── Mixamo Walk Animations ────────────────────────────────────────────
@@ -136,9 +150,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'walk',
     duration: 1.2,
     loop: true,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['walk', 'casual', 'locomotion'],
+    available: false,
   },
   {
     id: 'mixamo_walk_confident',
@@ -146,9 +161,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'walk',
     duration: 1.0,
     loop: true,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['walk', 'confident', 'strut', 'locomotion'],
+    available: false,
   },
   {
     id: 'mixamo_walk_sneak',
@@ -156,9 +172,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'walk',
     duration: 2.0,
     loop: true,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['walk', 'sneak', 'stealth', 'locomotion'],
+    available: false,
   },
 
   // ── Mixamo Dance Animations ───────────────────────────────────────────
@@ -168,9 +185,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'dance',
     duration: 4.0,
     loop: true,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['dance', 'hip-hop', 'urban', 'energetic'],
+    available: false,
   },
   {
     id: 'mixamo_dance_salsa',
@@ -178,9 +196,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'dance',
     duration: 5.0,
     loop: true,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['dance', 'salsa', 'latin', 'partner'],
+    available: false,
   },
   {
     id: 'mixamo_dance_macarena',
@@ -188,9 +207,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'dance',
     duration: 4.5,
     loop: true,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['dance', 'macarena', 'party', 'fun'],
+    available: false,
   },
 
   // ── Mixamo Gesture Animations ─────────────────────────────────────────
@@ -200,9 +220,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'gesture',
     duration: 2.0,
     loop: false,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['gesture', 'wave', 'greeting', 'hello'],
+    available: false,
   },
   {
     id: 'mixamo_gesture_thumbsup',
@@ -210,9 +231,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'gesture',
     duration: 1.5,
     loop: false,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['gesture', 'thumbs-up', 'approval', 'positive'],
+    available: false,
   },
   {
     id: 'mixamo_gesture_clap',
@@ -220,9 +242,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'gesture',
     duration: 2.5,
     loop: true,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['gesture', 'clap', 'applause', 'celebration'],
+    available: false,
   },
   {
     id: 'mixamo_gesture_bow',
@@ -230,9 +253,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'gesture',
     duration: 2.0,
     loop: false,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['gesture', 'bow', 'greeting', 'formal'],
+    available: false,
   },
   {
     id: 'mixamo_gesture_talking',
@@ -240,9 +264,10 @@ export const ANIMATION_PRESETS: AnimationPreset[] = [
     category: 'gesture',
     duration: 3.0,
     loop: true,
-    glbUrl: PLACEHOLDER,
+    glbUrl: REQUIRES_CDN_UPLOAD,
     skeletonType: 'mixamo',
     tags: ['gesture', 'talk', 'speaking', 'conversation'],
+    available: false,
   },
 ];
 
@@ -263,9 +288,14 @@ export function getProceduralAnimations(): AnimationPreset[] {
   return ANIMATION_PRESETS.filter((p) => p.procedural === true);
 }
 
-/** Get only Mixamo animations (those requiring GLB files). */
+/** Get only Mixamo animations (those requiring GLB files — currently all unavailable). */
 export function getMixamoAnimations(): AnimationPreset[] {
   return ANIMATION_PRESETS.filter((p) => p.skeletonType === 'mixamo');
+}
+
+/** Get only animations that are currently available and usable. */
+export function getAvailableAnimations(): AnimationPreset[] {
+  return ANIMATION_PRESETS.filter((p) => p.available);
 }
 
 /** Search presets by tag. */

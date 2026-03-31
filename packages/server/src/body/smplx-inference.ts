@@ -33,6 +33,8 @@ export interface BodySliderParams {
 }
 
 export interface BodyResult {
+  /** Whether body inference is available. */
+  available: true;
   /** SMPL-X body vertices (10,475 × 3). */
   vertices: Float32Array;
   /** Joint positions (55 × 3). */
@@ -41,6 +43,13 @@ export interface BodyResult {
   shapeBetas: Float32Array;
   /** Height in meters (for scale normalization). */
   heightMeters: number;
+}
+
+export interface BodyResultUnavailable {
+  available: false;
+  reason: string;
+  /** SMPL-X shape betas are still returned — the math is valid even without inference. */
+  shapeBetas: Float32Array;
 }
 
 // ---------------------------------------------------------------------------
@@ -92,22 +101,39 @@ export function slidersToBetas(params: BodySliderParams): Float32Array {
 /**
  * Run SMPL-X body forward pass.
  *
- * In production: calls ONNX Runtime with smplx_body.onnx.
- * Here: returns placeholder vertex array (actual inference on GPU server).
+ * BLOCKED: The SMPL-X ONNX model (smplx_body.onnx) has not been exported yet.
+ * See scripts/export/ for the ONNX export pipeline — SMPL-X is not included.
+ *
+ * When the model is available:
+ *   1. Export via scripts/export/run_export.py with a new smplx exporter
+ *   2. Upload to R2 at models/smplx_body.onnx
+ *   3. Register in configs/models/model_registry.json
+ *   4. Replace the unavailable branch below with real ONNX inference
+ *
+ * The slidersToBetas() mapping above is real math and works independently.
  */
-export async function inferBody(betas: Float32Array): Promise<BodyResult> {
-  // Production:
+export async function inferBody(betas: Float32Array): Promise<BodyResult | BodyResultUnavailable> {
+  // TODO: When smplx_body.onnx is exported and deployed, enable this:
   // const session = await getSession('smplx_body');
   // const result = session.run({ betas: new ort.Tensor('float32', betas, [1, 10]) });
-  // return { vertices: result.vertices.data, joints: result.joints.data, ... };
+  // return {
+  //   available: true,
+  //   vertices: result.vertices.data,
+  //   joints: result.joints.data,
+  //   shapeBetas: betas,
+  //   heightMeters: 1.7 + betas[0] * 0.1,
+  // };
 
-  const heightMeters = 1.7 + betas[0] * 0.1; // Approximate
+  console.warn(
+    '[SMPL-X] inferBody() called but SMPL-X ONNX model is not exported. ' +
+    'Body inference unavailable. See scripts/export/ to add SMPL-X exporter.',
+  );
 
   return {
-    vertices: new Float32Array(10475 * 3), // Placeholder
-    joints: new Float32Array(55 * 3),       // Placeholder
+    available: false,
+    reason: 'SMPL-X ONNX model not exported — body inference requires smplx_body.onnx. ' +
+            'Slider-to-beta mapping (slidersToBetas) is functional independently.',
     shapeBetas: betas,
-    heightMeters,
   };
 }
 

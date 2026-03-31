@@ -12,9 +12,11 @@
  * Used between the processing and editor states.
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { motion, AnimatePresence, useMotionValue, useTransform, animate } from "framer-motion";
 import type { AvatarResult } from "@/hooks/useAvatarPipeline";
+
+const AvatarViewport = lazy(() => import("@/components/AvatarViewport"));
 
 interface AvatarRevealProps {
   result: AvatarResult;
@@ -149,29 +151,37 @@ export default function AvatarReveal({ result, verificationScore, onComplete }: 
               transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
               className="relative"
             >
-              {/* Avatar preview container */}
+              {/* Avatar preview container — renders real FLAME mesh via AvatarViewport */}
               <div
-                className="w-64 h-64 sm:w-80 sm:h-80 rounded-2xl overflow-hidden border border-white/10 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center"
+                className="w-64 h-64 sm:w-80 sm:h-80 rounded-2xl overflow-hidden border border-white/10 bg-slate-900/80 backdrop-blur-sm"
                 style={{
                   boxShadow: `0 0 80px ${scoreColor}15, 0 0 160px rgba(99,102,241,0.08)`,
                 }}
               >
-                {/* 3D viewport placeholder — in production, render the actual mesh */}
-                <div className="w-full h-full bg-gradient-to-b from-slate-800/50 to-slate-900/80 flex items-center justify-center">
-                  <svg
-                    width="80"
-                    height="80"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="rgba(99,102,241,0.4)"
-                    strokeWidth="0.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+                {result.vertices && result.faces ? (
+                  <Suspense
+                    fallback={
+                      <div className="w-full h-full flex items-center justify-center">
+                        <div className="w-8 h-8 border-2 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
+                      </div>
+                    }
                   >
-                    <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
-                    <circle cx="12" cy="7" r="4" />
-                  </svg>
-                </div>
+                    <AvatarViewport
+                      vertices={result.vertices}
+                      faces={result.faces}
+                      uvs={result.uvs}
+                      texture={result.texture}
+                      textureWidth={result.textureWidth}
+                      textureHeight={result.textureHeight}
+                      normalMap={result.normalMap}
+                      aoMap={result.aoMap}
+                    />
+                  </Suspense>
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <div className="w-8 h-8 border-2 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
+                  </div>
+                )}
               </div>
 
               {/* Score badge */}

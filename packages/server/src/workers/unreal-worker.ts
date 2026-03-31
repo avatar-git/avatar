@@ -88,8 +88,27 @@ export class UnrealWorkerQueue {
   private stateMachines = new Map<string, ReviewStateMachine>();
   private orchestrator: MistralOrchestrator;
 
+  /**
+   * When true, all Unreal methods use simulated responses.
+   * Set to false when UNREAL_WORKER_URL is configured and pointing at a real UE5 headless worker.
+   */
+  readonly devMode: boolean;
+  private readonly ue5WorkerUrl: string | null;
+
   constructor(orchestrator?: MistralOrchestrator) {
     this.orchestrator = orchestrator ?? new MistralOrchestrator();
+    this.ue5WorkerUrl = process.env.UNREAL_WORKER_URL ?? null;
+    this.devMode = !this.ue5WorkerUrl;
+
+    if (this.devMode) {
+      console.warn(
+        '[UnrealWorker] DEV MODE ACTIVE: No UNREAL_WORKER_URL configured. ' +
+        'All conform operations will use simulated responses. ' +
+        'Set UNREAL_WORKER_URL env var to connect to a real UE5 headless worker.',
+      );
+    } else {
+      console.log(`[UnrealWorker] Production mode: UE5 worker at ${this.ue5WorkerUrl}`);
+    }
   }
 
   /**
@@ -284,19 +303,26 @@ export class UnrealWorkerQueue {
 
       // --- Step 4: Compute post-conform metrics ---
       job.status = 'VALIDATING';
-      const postConformLandmarks = conformOutput.landmarks68 ?? this.generateMockLandmarks68();
+      const postConformLandmarks = conformOutput.landmarks68 ?? this.generateSimulatedLandmarks68();
       const regionDrift = job.preConformLandmarks68
         ? computeRegionDrift(job.preConformLandmarks68, postConformLandmarks)
-        : computeRegionDrift(this.generateMockLandmarks68(), postConformLandmarks);
+        : computeRegionDrift(this.generateSimulatedLandmarks68(), postConformLandmarks);
 
-      const identitySimilarity = {
-        frontal: 0.92 + Math.random() * 0.06,
-        left45: 0.88 + Math.random() * 0.08,
-        right45: 0.87 + Math.random() * 0.08,
-        mean: 0,
-      };
-      identitySimilarity.mean =
-        (identitySimilarity.frontal + identitySimilarity.left45 + identitySimilarity.right45) / 3;
+      // In dev mode, identity similarity is unknown — use zeros to signal unavailability
+      // rather than fabricated high scores that would mislead the Mistral reviewer.
+      // In production, these come from the real likeness evaluator (ArcFace on real renders).
+      const identitySimilarity = this.devMode
+        ? { frontal: 0, left45: 0, right45: 0, mean: 0 }
+        : { frontal: 0, left45: 0, right45: 0, mean: 0 }; // TODO: wire to real likeness evaluator
+      if (!this.devMode) {
+        // When real UE5 renders are available, run the likeness evaluator here
+        // const likenessResult = await evaluateLikeness({ ... });
+        // identitySimilarity.frontal = likenessResult.arcfaceSimilarity.frontal;
+        // identitySimilarity.left45 = likenessResult.arcfaceSimilarity.left45;
+        // identitySimilarity.right45 = likenessResult.arcfaceSimilarity.right45;
+        // identitySimilarity.mean = likenessResult.arcfaceSimilarity.mean;
+        console.warn('[UnrealWorker] Real likeness evaluation not yet wired — identity similarity zeroed.');
+      }
 
       const validationResult: ConformValidationResult = {
         conformJobId,
@@ -415,30 +441,69 @@ export class UnrealWorkerQueue {
   }
 
   // ============================================================
-  // Private Helpers (placeholders for real Unreal integration)
+  // Private Helpers — Real UE5 calls when available, simulated in dev mode
   // ============================================================
 
   /**
    * Download the identity package from R2/storage.
-   * Placeholder: simulates a short download delay.
+   * Dev mode: simulates a short download delay.
+   * Production: downloads from Cloudflare R2 / S3.
    */
-  private async downloadPackage(_url: string): Promise<void> {
-    // In production: download from Cloudflare R2 / S3
+  private async downloadPackage(url: string): Promise<void> {
+    if (!this.devMode) {
+      // Real download from R2/S3
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Failed to download package from ${url}: ${response.status} ${response.statusText}`);
+      }
+      // In production: stream to local temp dir for UE5 worker consumption
+      // For now we consume the response to confirm reachability
+      await response.arrayBuffer();
+      return;
+    }
+
+    console.warn('[UnrealWorker] DEV MODE: Using simulated downloadPackage. Set UNREAL_WORKER_URL to enable real conform.');
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 
   /**
    * Run the actual MetaHuman conform via external Unreal worker.
-   * Placeholder: returns simulated success with realistic diagnostics.
+   * Dev mode: returns simulated success with realistic diagnostics.
+   * Production: POST to UE5 sidecar HTTP API.
    */
   private async runUnrealConform(
     job: ConformJob,
   ): Promise<{ landmarks68: number[][]; conformDiagnostics: ConformResult['conformDiagnostics'] }> {
-    // In production: POST to Unreal sidecar HTTP API or push to job queue
+    if (!this.devMode) {
+      // Real UE5 conform via HTTP sidecar
+      const response = await fetch(`${this.ue5WorkerUrl}/api/conform`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jobId: job.jobId,
+          conformJobId: job.id,
+          packageUrl: job.packageUrl,
+          templateId: job.templateId,
+        }),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => 'unknown');
+        throw new Error(`UE5 conform failed (${response.status}): ${errText.slice(0, 500)}`);
+      }
+
+      const result = await response.json() as {
+        landmarks68: number[][];
+        conformDiagnostics: ConformResult['conformDiagnostics'];
+      };
+      return result;
+    }
+
+    console.warn('[UnrealWorker] DEV MODE: Using simulated runUnrealConform. Set UNREAL_WORKER_URL to enable real conform.');
     await new Promise((resolve) => setTimeout(resolve, 10));
 
     return {
-      landmarks68: this.generateMockLandmarks68(),
+      landmarks68: this.generateSimulatedLandmarks68(),
       conformDiagnostics: {
         meshVertexCount: 28_147,
         degenerateFaces: 0,
@@ -452,12 +517,34 @@ export class UnrealWorkerQueue {
 
   /**
    * Generate canonical validation renders from the conformed MetaHuman.
-   * Placeholder: returns mock render URLs.
+   * Dev mode: returns simulated render URLs (storage.example.com).
+   * Production: POST to UE5 sidecar render endpoint.
    */
   private async generateValidationRenders(
     conformJobId: string,
     templateId: string,
   ): Promise<CanonicalRenderPack> {
+    if (!this.devMode) {
+      // Real render generation via UE5 sidecar
+      const response = await fetch(`${this.ue5WorkerUrl}/api/render`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conformJobId,
+          templateId,
+          presets: CANONICAL_RENDER_PRESETS,
+        }),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => 'unknown');
+        throw new Error(`UE5 render generation failed (${response.status}): ${errText.slice(0, 500)}`);
+      }
+
+      return await response.json() as CanonicalRenderPack;
+    }
+
+    console.warn('[UnrealWorker] DEV MODE: Using simulated generateValidationRenders. Set UNREAL_WORKER_URL to enable real conform.');
     await new Promise((resolve) => setTimeout(resolve, 10));
 
     const baseUrl = `https://storage.example.com/conform/${conformJobId}/renders`;
@@ -471,15 +558,15 @@ export class UnrealWorkerQueue {
         albedoOnly: `${baseUrl}/albedo_only.png`,
       },
       renderRecipeVersion: CANONICAL_RENDER_PRESETS.version,
-      renderSettingsHash: `sha256:${templateId}_${conformJobId}_renders`,
+      renderSettingsHash: `sha256:${templateId}_${conformJobId}_renders_simulated`,
     };
   }
 
   /**
-   * Generate mock FLAME 68 landmarks with slight variation.
-   * In production: extracted from the conformed MetaHuman mesh.
+   * Generate simulated FLAME 68 landmarks with slight variation.
+   * Only used in dev mode — in production, landmarks come from the UE5 conform result.
    */
-  private generateMockLandmarks68(): number[][] {
+  private generateSimulatedLandmarks68(): number[][] {
     const landmarks: number[][] = [];
     for (let i = 0; i < 68; i++) {
       landmarks.push([

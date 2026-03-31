@@ -37,8 +37,8 @@ export interface TrackerFrame {
   pose: Float32Array;
   /** Camera: [scale, tx, ty] (per-frame) */
   camera: Float32Array;
-  /** Tracking confidence [0, 1] */
-  confidence: number;
+  /** Tracking confidence [0, 1], or null when no confidence signal is available */
+  confidence: number | null;
 }
 
 export interface TrackingConfig {
@@ -102,8 +102,8 @@ export class MetricalTrackerAdapter {
     for (let i = 0; i < maxFrames; i += this.config.frameSkip) {
       const input = new Tensor("float32", frames[i], [1, 3, 224, 224]);
       const result = await this.sessionManager.run(this.encoderUrl, { input });
-      const key = Object.keys(result)[0];
-      const params = result[key].data as Float32Array;
+      const outputKeys = Object.keys(result);
+      const params = result[outputKeys[0]].data as Float32Array;
 
       // Decompose (DECA layout: shape(100) + tex(50) + exp(50) + pose(6) + cam(3) + ...)
       const shape = params.slice(0, 100);
@@ -134,13 +134,28 @@ export class MetricalTrackerAdapter {
 
       prevParams = params;
 
+      // Confidence: use detection_confidence output if model provides it,
+      // otherwise null. The DECA/SMIRK encoder outputs only a params tensor —
+      // no landmark predictions or detection scores are available, so we cannot
+      // compute reprojection error. A real confidence score requires either:
+      //   (a) a model that outputs predicted_landmarks alongside params, or
+      //   (b) a separate face detection step that provides a detection score.
+      let confidence: number | null = null;
+      if (outputKeys.length > 1) {
+        // Some models output a confidence/score tensor as a second output
+        const secondOutput = result[outputKeys[1]].data as Float32Array;
+        if (secondOutput.length === 1) {
+          confidence = Math.max(0, Math.min(1, secondOutput[0]));
+        }
+      }
+
       results.push({
         frameIdx: i,
         shape: sharedShape,
         expression: smoothedExpr,
         pose: smoothedPose,
         camera,
-        confidence: 1.0, // TODO: compute from landmark reprojection error
+        confidence,
       });
     }
 

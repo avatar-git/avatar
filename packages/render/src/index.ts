@@ -83,6 +83,7 @@ export {
   getAnimationsByCategory,
   getProceduralAnimations,
   getMixamoAnimations,
+  getAvailableAnimations,
   searchAnimationsByTag,
   type AnimationPreset,
 } from "./animation-presets";

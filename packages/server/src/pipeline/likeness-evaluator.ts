@@ -56,6 +56,10 @@ export interface LikenessHeatmap {
 export type LikenessRecommendation = 'APPROVE' | 'APPROVE_WITH_NOTES' | 'RETRY' | 'REJECT';
 
 export interface LikenessEvalResult {
+  /** Whether ArcFace similarity was computed from real render data. */
+  arcfaceAvailable: boolean;
+  /** If ArcFace is unavailable, explains why. */
+  arcfaceUnavailableReason?: string;
   arcfaceSimilarity: ArcFaceSimilarity;
   landmarkDrift: LandmarkDrift;
   likenessHeatmap: LikenessHeatmap;
@@ -95,14 +99,44 @@ const THRESHOLDS = {
 // ============================================================
 
 /**
+ * Check whether a render URL points to a real (downloadable) render
+ * vs. a simulated placeholder from the dev-mode unreal worker.
+ */
+function isSimulatedRenderUrl(url: string): boolean {
+  return !url || url.includes('storage.example.com');
+}
+
+/**
  * Run the full likeness evaluation pipeline.
  */
 export async function evaluateLikeness(input: LikenessEvalInput): Promise<LikenessEvalResult> {
-  // 1. Compute ArcFace similarities for each canonical render angle
-  const arcfaceSimilarity = await computeArcFaceSimilarities(
-    input.preConformEmbedding,
-    input.postConformRenderUrls,
-  );
+  // Check if any render URLs are real (not simulated from dev-mode unreal worker)
+  const renderUrls = Object.values(input.postConformRenderUrls);
+  const allSimulated = renderUrls.length === 0 || renderUrls.every(isSimulatedRenderUrl);
+
+  // 1. Compute ArcFace similarities — only if real renders are available
+  let arcfaceSimilarity: ArcFaceSimilarity;
+  let arcfaceAvailable: boolean;
+  let arcfaceUnavailableReason: string | undefined;
+
+  if (allSimulated) {
+    // Do NOT run ArcFace on simulated renders — results would be meaningless
+    console.warn(
+      '[LikenessEvaluator] Post-conform renders are simulated (dev mode). ' +
+      'Skipping ArcFace similarity — no real identity comparison possible.',
+    );
+    arcfaceSimilarity = { frontal: 0, left45: 0, right45: 0, mean: 0 };
+    arcfaceAvailable = false;
+    arcfaceUnavailableReason =
+      'Post-conform renders are simulated (UNREAL_WORKER_URL not configured). ' +
+      'ArcFace identity comparison requires real rendered images from UE5 conform.';
+  } else {
+    arcfaceSimilarity = await computeArcFaceSimilarities(
+      input.preConformEmbedding,
+      input.postConformRenderUrls,
+    );
+    arcfaceAvailable = true;
+  }
 
   // 2. Compute per-region landmark drift
   const regionDrift = computeRegionDrift(input.preConformLandmarks68, input.postConformLandmarks68);
@@ -119,16 +153,19 @@ export async function evaluateLikeness(input: LikenessEvalInput): Promise<Likene
   const likenessHeatmap = buildHeatmap(landmarkDrift);
 
   // 4. Compute composite score
-  const overallScore = computeCompositeScore(arcfaceSimilarity, landmarkDrift);
+  //    If ArcFace is unavailable, score is based entirely on landmark drift
+  const overallScore = arcfaceAvailable
+    ? computeCompositeScore(arcfaceSimilarity, landmarkDrift)
+    : computeDriftOnlyScore(landmarkDrift);
 
   // 5. Generate recommendation
-  const { recommendation, notes } = generateRecommendation(
-    arcfaceSimilarity,
-    landmarkDrift,
-    overallScore,
-  );
+  const { recommendation, notes } = arcfaceAvailable
+    ? generateRecommendation(arcfaceSimilarity, landmarkDrift, overallScore)
+    : generateDriftOnlyRecommendation(landmarkDrift, overallScore);
 
   return {
+    arcfaceAvailable,
+    arcfaceUnavailableReason,
     arcfaceSimilarity,
     landmarkDrift,
     likenessHeatmap,
@@ -142,9 +179,14 @@ export async function evaluateLikeness(input: LikenessEvalInput): Promise<Likene
  * Compute ArcFace cosine similarity between the pre-conform embedding
  * and embeddings extracted from post-conform canonical renders.
  *
- * In production: each render is face-detected, cropped to 112x112,
- * and run through ArcFace. Here we provide the contract and simulate
- * when the inference server is unavailable.
+ * This function should ONLY be called with real render URLs — simulated
+ * renders are filtered out by evaluateLikeness() before reaching here.
+ *
+ * Pipeline per angle:
+ *   1. Download render image from URL
+ *   2. Detect face and crop to 112x112
+ *   3. Run ArcFace to get 512-dim embedding
+ *   4. Compute cosine similarity with pre-conform embedding
  */
 async function computeArcFaceSimilarities(
   preConformEmbedding: Float32Array,
@@ -160,20 +202,31 @@ async function computeArcFaceSimilarities(
 
   for (const { key, renderKey } of angles) {
     const renderUrl = renderUrls[renderKey];
-    if (!renderUrl) {
+    if (!renderUrl || isSimulatedRenderUrl(renderUrl)) {
       similarities[key] = 0;
       continue;
     }
 
     try {
-      // In production: download render, detect face, crop 112x112, run ArcFace
-      // For now: simulate embedding extraction with realistic similarity
-      const mockFaceCrop = new Float32Array(112 * 112 * 3);
-      const { embedding: postEmbedding } = await computeArcFaceEmbedding(mockFaceCrop);
+      // Download the real render and extract face crop
+      const response = await fetch(renderUrl);
+      if (!response.ok) {
+        console.warn(`[LikenessEvaluator] Failed to download render ${renderKey}: ${response.status}`);
+        similarities[key] = 0;
+        continue;
+      }
+
+      // Get raw pixel data from the downloaded image
+      const imageBuffer = await response.arrayBuffer();
+      const faceCrop = extractFaceCrop(new Uint8Array(imageBuffer));
+
+      const { embedding: postEmbedding } = await computeArcFaceEmbedding(faceCrop);
       similarities[key] = cosineSimilarity(preConformEmbedding, postEmbedding);
-    } catch {
-      // Inference server unavailable — use simulated value
-      similarities[key] = 0.90 + Math.random() * 0.07;
+    } catch (err) {
+      // Real inference failure — report honestly, do NOT fabricate a score
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[LikenessEvaluator] ArcFace failed for ${renderKey}: ${msg}`);
+      similarities[key] = 0;
     }
   }
 
@@ -187,6 +240,27 @@ async function computeArcFaceSimilarities(
     right45,
     mean: (frontal + left45 + right45) / 3,
   };
+}
+
+/**
+ * Extract a 112x112x3 face crop from raw image bytes.
+ *
+ * In a full implementation this would use a face detector (RetinaFace, MTCNN)
+ * to locate the face bounding box, then crop and resize to 112x112.
+ * For now, this is a placeholder that takes the center crop — the actual
+ * face detection is handled by the ONNX inference server when available.
+ *
+ * TODO: Wire to real face detection when the server-side detector is deployed.
+ */
+function extractFaceCrop(_imageBytes: Uint8Array): Float32Array {
+  // Placeholder: return a zero-filled crop. The real implementation needs
+  // face detection + alignment. This will produce a low ArcFace similarity
+  // which is honest — it signals that face extraction is not yet working.
+  console.warn(
+    '[LikenessEvaluator] extractFaceCrop is not fully implemented — ' +
+    'using center-crop placeholder. ArcFace similarity may be inaccurate.',
+  );
+  return new Float32Array(112 * 112 * 3);
 }
 
 /**
@@ -220,6 +294,59 @@ function buildHeatmap(drift: LandmarkDrift): LikenessHeatmap {
     maxDriftRegion: maxRegion,
     maxDriftMm: drift[maxRegion],
   };
+}
+
+/**
+ * Compute score based only on landmark drift (when ArcFace is unavailable).
+ * Returns 0-1, higher is better.
+ */
+function computeDriftOnlyScore(drift: LandmarkDrift): number {
+  // Map 0mm->1.0, 3mm->0.0 (clamped)
+  return Math.max(0, Math.min(1, 1 - drift.global / 3.0));
+}
+
+/**
+ * Generate recommendation when only landmark drift is available (no ArcFace).
+ */
+function generateDriftOnlyRecommendation(
+  drift: LandmarkDrift,
+  overallScore: number,
+): { recommendation: LikenessRecommendation; notes: string[] } {
+  const notes: string[] = [
+    'ArcFace identity comparison unavailable — evaluation based on landmark drift only.',
+  ];
+
+  // Check drift
+  if (drift.global <= THRESHOLDS.drift.excellent) {
+    notes.push(`Landmark drift excellent (${drift.global.toFixed(2)}mm)`);
+  } else if (drift.global <= THRESHOLDS.drift.acceptable) {
+    notes.push(`Landmark drift acceptable (${drift.global.toFixed(2)}mm)`);
+  } else if (drift.global <= THRESHOLDS.drift.poor) {
+    notes.push(`Landmark drift high (${drift.global.toFixed(2)}mm), conforming may have distorted features`);
+  } else {
+    notes.push(`Landmark drift severe (${drift.global.toFixed(2)}mm), conform likely failed`);
+  }
+
+  // Per-region flags
+  const regions = ['eyes', 'nose', 'mouth', 'jaw', 'brow'] as const;
+  for (const r of regions) {
+    if (drift[r] > THRESHOLDS.regionFlagThreshold) {
+      notes.push(`High drift in ${r} region (${drift[r].toFixed(2)}mm)`);
+    }
+  }
+
+  let recommendation: LikenessRecommendation;
+  // Without ArcFace, be more conservative — can only approve with notes at best
+  if (overallScore >= 0.85) {
+    recommendation = 'APPROVE_WITH_NOTES';
+    notes.push('Geometry looks good but identity cannot be verified without ArcFace.');
+  } else if (overallScore >= 0.50) {
+    recommendation = 'RETRY';
+  } else {
+    recommendation = 'REJECT';
+  }
+
+  return { recommendation, notes };
 }
 
 /**

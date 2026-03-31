@@ -11,8 +11,8 @@
  */
 
 import { Router, Request, Response } from 'express';
-import crypto from 'crypto';
 import { jobStore } from '../lib/job-store.js';
+import { textToFlameParams, type TextToFlameResult } from '../pipeline/text-to-flame.js';
 
 export const generateRouter = Router();
 
@@ -172,8 +172,40 @@ generateRouter.get('/status/:jobId', async (req: Request, res: Response) => {
 });
 
 // ---------------------------------------------------------------------------
-// Pipeline stubs (integrate with FLAME + Mistral in production)
+// Pipeline — wired to Mistral text-to-FLAME when MISTRAL_API_KEY is set
 // ---------------------------------------------------------------------------
+
+/**
+ * Convert Mistral's TextToFlameResult into our FlameParams format.
+ */
+function flameResultToParams(result: TextToFlameResult): FlameParams {
+  return {
+    shape100: Array.from(result.shapeParams),
+    expression50: Array.from(result.expressionParams),
+    pose6: Array.from(result.poseParams),
+    skinToneRGB: parseSkinToneToRGB(result.textureHints.skinTone),
+  };
+}
+
+/**
+ * Map Mistral's skin tone descriptor to an approximate RGB triple.
+ * This is a rough mapping — real texture generation uses the full pipeline.
+ */
+function parseSkinToneToRGB(skinTone: string): [number, number, number] {
+  const toneMap: Record<string, [number, number, number]> = {
+    'very light': [255, 224, 196],
+    'light':      [245, 211, 180],
+    'fair':       [235, 198, 165],
+    'medium':     [210, 170, 140],
+    'olive':      [195, 165, 130],
+    'tan':        [180, 140, 110],
+    'brown':      [150, 110, 80],
+    'dark':       [120, 85, 60],
+    'very dark':  [80, 55, 35],
+  };
+  const key = skinTone.toLowerCase().trim();
+  return toneMap[key] ?? [200, 170, 150]; // default medium
+}
 
 async function processDescriptionPipeline(
   jobId: string,
@@ -181,43 +213,127 @@ async function processDescriptionPipeline(
 ): Promise<void> {
   await jobStore.update(jobId, { status: 'PROCESSING' });
 
-  // Placeholder until Mistral + FLAME pipeline services are connected
-  const completedData: GenerateJobData = {
-    description: input.description,
-    style: input.style ?? 'realistic',
-    flameParams: {
-      shape100: Array(100).fill(0),
-      expression50: Array(50).fill(0),
-      pose6: [0, 0, 0, 0, 0, 0],
-      skinToneRGB: [200, 170, 150],
-    },
-    glbUrl: `https://assets.morphaze.com/avatars/${jobId}.glb`,
-  };
+  const mistralApiKey = process.env.MISTRAL_API_KEY ?? '';
 
-  await jobStore.update(jobId, {
-    status: 'COMPLETED',
-    progress: 100,
-    data: completedData as Record<string, unknown>,
-  });
+  if (!mistralApiKey) {
+    // Honest failure: Mistral is required for text-to-avatar generation
+    await jobStore.update(jobId, {
+      status: 'FAILED',
+      error: 'MISTRAL_API_KEY not configured — text-to-avatar generation requires Mistral AI. ' +
+             'Set the MISTRAL_API_KEY environment variable to enable this feature.',
+      data: {
+        description: input.description,
+        style: input.style ?? 'realistic',
+      },
+    });
+    return;
+  }
+
+  try {
+    // Call Mistral to convert text description into FLAME parameters
+    await jobStore.update(jobId, { progress: 10 });
+
+    const flameResult = await textToFlameParams(
+      input.description,
+      input.style ?? 'realistic',
+      mistralApiKey,
+    );
+
+    await jobStore.update(jobId, { progress: 50 });
+
+    const flameParams = flameResultToParams(flameResult);
+
+    // GLB generation requires a FLAME forward pass + texture + packaging.
+    // That pipeline lives in reconstruct.ts and uses photo input, not text.
+    // For text-to-avatar, GLB generation is not yet wired — return params only.
+    const completedData: GenerateJobData = {
+      description: input.description,
+      style: input.style ?? 'realistic',
+      flameParams,
+      glbUrl: null as unknown as string | undefined,
+      mistralConfidence: flameResult.confidence,
+      mistralReasoning: flameResult.reasoning,
+      textureHints: flameResult.textureHints,
+    };
+
+    await jobStore.update(jobId, {
+      status: 'COMPLETED',
+      progress: 100,
+      data: completedData as Record<string, unknown>,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await jobStore.update(jobId, {
+      status: 'FAILED',
+      error: `Text-to-FLAME pipeline failed: ${message}`,
+      data: {
+        description: input.description,
+        style: input.style ?? 'realistic',
+      },
+    });
+  }
 }
 
 async function processRefinementPipeline(
   jobId: string,
-  _input: RefineBody,
-  _existingParams: FlameParams,
+  input: RefineBody,
+  existingParams: FlameParams,
 ): Promise<void> {
   await jobStore.update(jobId, { status: 'PROCESSING' });
 
-  // Placeholder until Mistral refinement is connected
-  const record = await jobStore.get(jobId);
-  const currentData = (record?.data ?? {}) as GenerateJobData;
+  const mistralApiKey = process.env.MISTRAL_API_KEY ?? '';
 
-  await jobStore.update(jobId, {
-    status: 'COMPLETED',
-    progress: 100,
-    data: {
-      ...currentData,
-      glbUrl: `https://assets.morphaze.com/avatars/${jobId}.glb`,
-    },
-  });
+  if (!mistralApiKey) {
+    // Honest failure: Mistral is required for refinement
+    await jobStore.update(jobId, {
+      status: 'FAILED',
+      error: 'MISTRAL_API_KEY not configured — avatar refinement requires Mistral AI. ' +
+             'Set the MISTRAL_API_KEY environment variable to enable this feature.',
+    });
+    return;
+  }
+
+  try {
+    const record = await jobStore.get(jobId);
+    const currentData = (record?.data ?? {}) as GenerateJobData;
+
+    // Build a refinement prompt that includes the existing parameters as context
+    const refinementDescription =
+      `Refine the following avatar: Original description: "${currentData.description}". ` +
+      `Current shape params (first 10): [${existingParams.shape100.slice(0, 10).join(', ')}]. ` +
+      `Refinement request: "${input.refinement}". ` +
+      `Adjust the FLAME parameters to reflect the refinement while preserving the base identity.`;
+
+    await jobStore.update(jobId, { progress: 10 });
+
+    const flameResult = await textToFlameParams(
+      refinementDescription,
+      currentData.style ?? 'realistic',
+      mistralApiKey,
+    );
+
+    await jobStore.update(jobId, { progress: 50 });
+
+    const flameParams = flameResultToParams(flameResult);
+
+    await jobStore.update(jobId, {
+      status: 'COMPLETED',
+      progress: 100,
+      data: {
+        ...currentData,
+        flameParams,
+        glbUrl: null as unknown as string | undefined,
+        mistralConfidence: flameResult.confidence,
+        mistralReasoning: flameResult.reasoning,
+        textureHints: flameResult.textureHints,
+        refinedFrom: input.jobId,
+      } as Record<string, unknown>,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await jobStore.update(jobId, {
+      status: 'FAILED',
+      error: `Refinement pipeline failed: ${message}`,
+    });
+  }
 }

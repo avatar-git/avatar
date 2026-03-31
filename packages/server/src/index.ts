@@ -81,6 +81,7 @@ export { avatarsRouter } from './api/avatars.js';
 export { assetsRouter } from './api/assets/upload.js';
 export { configRouter } from './api/config.js';
 export { slidersToBetas, inferBody, mergeHeadAndBody } from './body/smplx-inference.js';
+export type { BodyResult, BodyResultUnavailable, BodySliderParams } from './body/smplx-inference.js';
 export { privatizeFLAMEShape } from './privacy/dp-avatar.js';
 export { validateMixamoCompatibility, getMixamoMappingMetadata } from './export/mixamo-rig.js';
 

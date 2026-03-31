@@ -3,7 +3,7 @@
 /**
  * LiveCameraCapture — Real-time face tracking with expression mirroring
  *
- * Persistent webcam feed that tracks face in real-time.
+ * Persistent webcam feed that tracks face in real-time using MediaPipe FaceLandmarker.
  * Shows blendshape indicators, FPS counter, and tracking confidence.
  * Supports "Mirror Mode" for live avatar expression mirroring.
  * "Record" captures a session of face tracking data for playback.
@@ -12,8 +12,9 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import CaptureQualityIndicator from "./CaptureQualityIndicator";
+import { useFaceTracking } from "@/hooks/useFaceTracking";
 
-/** Simulated blendshape values (52 ARKit blendshapes reduced to key indicators). */
+/** Key blendshape indicators extracted from the full 52 ARKit set. */
 interface BlendshapeIndicators {
   browUp: number;
   browDown: number;
@@ -63,107 +64,74 @@ const BLENDSHAPE_CONFIG: { key: keyof BlendshapeIndicators; label: string; color
   { key: "cheekPuff", label: "Cheek", color: "bg-pink-400" },
 ];
 
+/**
+ * Map the full 52-blendshape ARKit record from MediaPipe to our 8 key indicators.
+ * MediaPipe uses camelCase ARKit names (e.g. "browInnerUp", "eyeBlinkLeft").
+ */
+function mapToIndicators(raw: Record<string, number>): BlendshapeIndicators {
+  return {
+    browUp: raw["browInnerUp"] ?? raw["browOuterUpLeft"] ?? 0,
+    browDown: raw["browDownLeft"] ?? raw["browDownRight"] ?? 0,
+    eyeBlinkL: raw["eyeBlinkLeft"] ?? 0,
+    eyeBlinkR: raw["eyeBlinkRight"] ?? 0,
+    mouthOpen: raw["mouthOpen"] ?? 0,
+    mouthSmile: Math.max(raw["mouthSmileLeft"] ?? 0, raw["mouthSmileRight"] ?? 0),
+    jawOpen: raw["jawOpen"] ?? 0,
+    cheekPuff: Math.max(raw["cheekPuff"] ?? 0, (raw["cheekSquintLeft"] ?? 0 + (raw["cheekSquintRight"] ?? 0)) / 2),
+  };
+}
+
 export default function LiveCameraCapture({ onSessionRecorded, onLiveFrame }: Props) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const rafRef = useRef<number>(0);
-  const streamRef = useRef<MediaStream | null>(null);
-  const fpsFramesRef = useRef<number[]>([]);
+  const tracking = useFaceTracking();
   const sessionFramesRef = useRef<TrackingFrame[]>([]);
 
-  const [error, setError] = useState<string | null>(null);
   const [mirrorMode, setMirrorMode] = useState(true);
   const [isRecording, setIsRecording] = useState(false);
-  const [fps, setFps] = useState(0);
-  const [confidence, setConfidence] = useState(0);
-  const [blendshapes, setBlendshapes] = useState<BlendshapeIndicators>(DEFAULT_BLENDSHAPES);
   const [recordedFrameCount, setRecordedFrameCount] = useState(0);
-  const [trackingReady, setTrackingReady] = useState(false);
+  const [initError, setInitError] = useState<string | null>(null);
 
-  // Start webcam
+  // Derive indicator blendshapes from the full ARKit set
+  const blendshapes = useMemo<BlendshapeIndicators>(() => {
+    if (!tracking.currentFrame) return DEFAULT_BLENDSHAPES;
+    return mapToIndicators(tracking.currentFrame.blendshapes);
+  }, [tracking.currentFrame]);
+
+  const confidence = tracking.currentFrame?.confidence ?? 0;
+  const fps = tracking.fps;
+
+  // Start tracking on mount, stop on unmount
   useEffect(() => {
-    let stream: MediaStream | null = null;
-    const start = async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
-          audio: false,
-        });
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-          // Start tracking loop after stream is ready
-          setTrackingReady(true);
-        }
-      } catch {
-        setError("Camera access required for live face tracking.");
-      }
-    };
-    start();
+    tracking.start().catch(() => {
+      setInitError("Failed to initialize face tracking. Check camera permissions and browser support.");
+    });
     return () => {
-      stream?.getTracks().forEach((t) => t.stop());
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      tracking.stop();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Real-time tracking loop using requestAnimationFrame
+  // Feed live frames to the onLiveFrame callback and handle recording
   useEffect(() => {
-    if (!trackingReady) return;
+    if (!tracking.currentFrame) return;
 
-    const trackingLoop = () => {
-      const now = performance.now();
-
-      // FPS calculation
-      fpsFramesRef.current.push(now);
-      // Keep only frames from the last second
-      fpsFramesRef.current = fpsFramesRef.current.filter((t) => now - t < 1000);
-      setFps(fpsFramesRef.current.length);
-
-      // Face tracking placeholder:
-      // Real implementation would use MediaPipe FaceMesh or similar here.
-      // For now, generate simulated data based on time to demonstrate the UI.
-      const t = now / 1000;
-      const simulatedConfidence = 0.85 + Math.sin(t * 0.5) * 0.1;
-      setConfidence(Math.max(0, Math.min(1, simulatedConfidence)));
-
-      const simulatedBlendshapes: BlendshapeIndicators = {
-        browUp: Math.max(0, Math.sin(t * 1.2) * 0.5 + 0.2),
-        browDown: Math.max(0, Math.cos(t * 0.8) * 0.3),
-        eyeBlinkL: Math.max(0, Math.sin(t * 3.0) > 0.95 ? 1 : 0),
-        eyeBlinkR: Math.max(0, Math.sin(t * 3.0 + 0.1) > 0.95 ? 1 : 0),
-        mouthOpen: Math.max(0, Math.sin(t * 1.5) * 0.4 + 0.1),
-        mouthSmile: Math.max(0, Math.cos(t * 0.7) * 0.6 + 0.2),
-        jawOpen: Math.max(0, Math.sin(t * 1.5) * 0.3),
-        cheekPuff: Math.max(0, Math.sin(t * 0.4) * 0.2),
-      };
-      setBlendshapes(simulatedBlendshapes);
-
-      const frame: TrackingFrame = {
-        timestamp: now,
-        blendshapes: simulatedBlendshapes,
-        confidence: simulatedConfidence,
-      };
-
-      // Send live frame for avatar mirroring
-      if (mirrorMode && onLiveFrame) {
-        onLiveFrame(frame);
-      }
-
-      // Record frame if session recording is active
-      if (isRecording) {
-        sessionFramesRef.current.push(frame);
-        setRecordedFrameCount(sessionFramesRef.current.length);
-      }
-
-      rafRef.current = requestAnimationFrame(trackingLoop);
+    const indicators = mapToIndicators(tracking.currentFrame.blendshapes);
+    const frame: TrackingFrame = {
+      timestamp: tracking.currentFrame.timestamp,
+      blendshapes: indicators,
+      confidence: tracking.currentFrame.confidence,
     };
 
-    rafRef.current = requestAnimationFrame(trackingLoop);
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-  }, [trackingReady, mirrorMode, isRecording, onLiveFrame]);
+    // Send live frame for avatar mirroring
+    if (mirrorMode && onLiveFrame) {
+      onLiveFrame(frame);
+    }
+
+    // Record frame if session recording is active
+    if (isRecording) {
+      sessionFramesRef.current.push(frame);
+      setRecordedFrameCount(sessionFramesRef.current.length);
+    }
+  }, [tracking.currentFrame, mirrorMode, isRecording, onLiveFrame]);
 
   const startRecording = useCallback(() => {
     sessionFramesRef.current = [];
@@ -177,7 +145,7 @@ export default function LiveCameraCapture({ onSessionRecorded, onLiveFrame }: Pr
     if (onSessionRecorded && frames.length > 0) {
       // Capture a snapshot from the live video feed for texture projection
       let bestPhoto: ImageData;
-      const video = videoRef.current;
+      const video = tracking.videoRef.current;
       if (video && video.videoWidth > 0 && video.videoHeight > 0) {
         const snapCanvas = document.createElement("canvas");
         snapCanvas.width = video.videoWidth;
@@ -194,7 +162,7 @@ export default function LiveCameraCapture({ onSessionRecorded, onLiveFrame }: Pr
       }
       onSessionRecorded(frames, bestPhoto);
     }
-  }, [onSessionRecorded]);
+  }, [onSessionRecorded, tracking.videoRef]);
 
   // Confidence color
   const confidenceColor =
@@ -223,41 +191,57 @@ export default function LiveCameraCapture({ onSessionRecorded, onLiveFrame }: Pr
     return { blurScore, lightingScore, angleScore };
   }, [fps, confidence, blendshapes.eyeBlinkL, blendshapes.eyeBlinkR]);
 
-  if (error) {
+  // Error states: init error, tracking error, or camera permission denied
+  const displayError = initError || tracking.error;
+
+  if (displayError) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-12">
         <div className="glass-panel px-6 py-4 rounded-xl text-amber-400 text-sm text-center max-w-sm">
-          {error}
+          {displayError}
         </div>
+        <button
+          onClick={() => {
+            setInitError(null);
+            tracking.start().catch(() => {
+              setInitError("Failed to initialize face tracking. Check camera permissions and browser support.");
+            });
+          }}
+          className="px-4 py-2 rounded-full text-sm font-medium text-white bg-indigo-500 hover:bg-indigo-400 transition-all"
+        >
+          Retry
+        </button>
       </div>
     );
   }
 
   return (
     <div className="flex flex-col items-center gap-6 py-6">
-      {/* Coming Soon badge — tracking is simulated */}
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30"
-      >
-        <span className="text-xs font-medium text-amber-400">
-          Coming Soon: Real face tracking (MediaPipe integration in progress)
-        </span>
-      </motion.div>
+      {/* Tracking status indicator */}
+      {!tracking.isTracking && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/30"
+        >
+          <div className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
+          <span className="text-xs font-medium text-indigo-300">
+            Initializing MediaPipe face tracking...
+          </span>
+        </motion.div>
+      )}
 
       {/* Main layout: video + blendshapes side by side on larger screens */}
       <div className="flex flex-col sm:flex-row gap-4 items-start">
         {/* Video feed */}
         <div className="relative w-80 h-60 sm:w-96 sm:h-72 rounded-2xl overflow-hidden border border-white/10 bg-slate-900">
           <video
-            ref={videoRef}
+            ref={tracking.videoRef}
             autoPlay
             playsInline
             muted
             className={`w-full h-full object-cover ${mirrorMode ? "scale-x-[-1]" : ""}`}
           />
-          <canvas ref={canvasRef} className="hidden" />
 
           {/* Face tracking overlay — center guide */}
           <div className="absolute inset-0 pointer-events-none">

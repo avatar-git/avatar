@@ -306,7 +306,7 @@ export async function reconstructFromVideo(
       faceDetectionRate: ((frameSelection.totalAnalyzed - frameSelection.rejected) / Math.max(frameSelection.totalAnalyzed, 1)) * 100,
       poseVariety,
       averageSharpness: Math.min(avgSharpness / 100, 1),
-      lightingConsistency: 15, // Placeholder — real value needs per-frame brightness stddev
+      lightingConsistency: computeFrameBrightnessStdDev(frameSelection.frames.map((f) => f.crop224)),
       identityConsistency: identitySim,
     });
 
@@ -419,6 +419,42 @@ function computeParamStdDev(params: Float32Array[]): number {
   }
 
   return Math.sqrt(totalVariance / dim);
+}
+
+/**
+ * Compute per-frame mean brightness standard deviation from CHW crop tensors.
+ *
+ * Each crop is a Float32Array in CHW layout (3 x H x W), values in [0, 1].
+ * Brightness per frame = mean of (0.299*R + 0.587*G + 0.114*B) across pixels.
+ * Returns the population standard deviation of per-frame brightness values,
+ * scaled to 0-100 range to match the VideoQualityAssessment thresholds.
+ */
+function computeFrameBrightnessStdDev(crops: Float32Array[]): number {
+  if (crops.length < 2) return 0;
+
+  const perFrameBrightness: number[] = [];
+  for (const crop of crops) {
+    // CHW: channel 0 = R, channel 1 = G, channel 2 = B
+    // Each channel has H*W pixels
+    const channelSize = crop.length / 3;
+    let totalLuma = 0;
+    for (let px = 0; px < channelSize; px++) {
+      const r = crop[px];                     // R channel
+      const g = crop[channelSize + px];       // G channel
+      const b = crop[2 * channelSize + px];   // B channel
+      totalLuma += 0.299 * r + 0.587 * g + 0.114 * b;
+    }
+    perFrameBrightness.push(totalLuma / channelSize);
+  }
+
+  // Population standard deviation
+  const mean = perFrameBrightness.reduce((a, b) => a + b, 0) / perFrameBrightness.length;
+  const variance =
+    perFrameBrightness.reduce((sum, v) => sum + (v - mean) ** 2, 0) / perFrameBrightness.length;
+
+  // Scale to 0-100: crop values are in [0,1], so stddev is at most ~0.5.
+  // Multiply by 200 so that stddev=0.25 (very inconsistent) maps to ~50.
+  return Math.sqrt(variance) * 200;
 }
 
 /** Compute mean per-dimension range across parameter arrays. */

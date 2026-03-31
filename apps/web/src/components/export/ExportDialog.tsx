@@ -9,6 +9,8 @@ interface ExportFormat {
   description: string;
   size: string;
   recommended?: boolean;
+  /** Whether this format is currently functional (false = coming soon / blocked) */
+  available?: boolean;
 }
 
 interface QualityLevel {
@@ -44,9 +46,9 @@ interface ExportDialogProps {
 }
 
 const defaultFormats: ExportFormat[] = [
-  { id: 'glb', label: 'GLB', description: 'Standard Web3D', size: 'Calculated on export', recommended: true },
-  { id: 'vrm', label: 'VRM', description: 'Coming Soon', size: '—' },
-  { id: 'fbx', label: 'FBX', description: 'Coming Soon', size: '—' },
+  { id: 'glb', label: 'GLB', description: 'Standard Web3D', size: 'Calculated on export', recommended: true, available: true },
+  { id: 'vrm', label: 'VRM', description: 'VRM 1.0 (VTuber / VSeeFace)', size: 'Calculated on export', available: true },
+  { id: 'fbx', label: 'FBX', description: 'Requires server-side Blender', size: '—', available: false },
 ];
 
 const defaultQualities: QualityLevel[] = [
@@ -68,9 +70,11 @@ const defaultPlatforms: TargetPlatform[] = [
 const defaultToggles: ExportToggle[] = [
   { id: 'blendshapes', label: '52 ARKit Weights (metadata)', enabled: true },
   { id: 'idle-anim', label: 'Idle Animation', enabled: true },
-  // Draco compression is not yet wired to an actual DRACOExporter backend.
-  // Displaying as "Coming Soon" to be honest about current capabilities.
-  { id: 'draco', label: 'Draco Compression (Coming Soon)', enabled: false },
+  // Draco mesh compression (KHR_draco_mesh_compression) requires server-side
+  // encoding via gltf-pipeline or glTF-Transform.  Three.js only ships a
+  // DRACOLoader (decoder), not an encoder.  The server pipeline in
+  // packages/server/src/api/deep-stack.ts already supports draco_level.
+  { id: 'draco', label: 'Draco Compression (requires server-side processing)', enabled: false },
 ];
 
 export default function ExportDialog({
@@ -226,14 +230,14 @@ export default function ExportDialog({
                 <div className="flex flex-col gap-3">
                   {formats.map((fmt) => {
                     const isActive = selectedFormat === fmt.id;
-                    const isComingSoon = fmt.description === 'Coming Soon';
+                    const isUnavailable = fmt.available === false;
                     return (
                       <motion.button
                         key={fmt.id}
-                        whileTap={isComingSoon ? undefined : { scale: 0.98 }}
-                        onClick={() => !isComingSoon && setSelectedFormat(fmt.id)}
+                        whileTap={isUnavailable ? undefined : { scale: 0.98 }}
+                        onClick={() => !isUnavailable && setSelectedFormat(fmt.id)}
                         className={`p-4 rounded-[0.25rem] flex items-center justify-between transition-all ${
-                          isComingSoon
+                          isUnavailable
                             ? 'border border-[#958ea0]/10 opacity-50 cursor-not-allowed'
                             : isActive
                               ? 'border border-[#F59E0B]/50 bg-[#2d3448]/30 shadow-[0_0_15px_rgba(249,189,34,0.1)] cursor-pointer'

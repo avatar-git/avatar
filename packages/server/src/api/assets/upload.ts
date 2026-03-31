@@ -11,6 +11,13 @@
 
 import { Router } from 'express';
 import { randomBytes } from 'crypto';
+import {
+  getUploadUrl,
+  getDownloadUrl,
+  listKeys,
+  exists,
+  deleteKey,
+} from '../../lib/r2.js';
 
 const router = Router();
 
@@ -70,17 +77,24 @@ router.post('/assets/upload', async (req, res) => {
 
   if (mode === 'presigned') {
     // Mode B: Return pre-signed URL for direct R2 upload
-    // Production: const url = await getUploadUrl(r2Key, 'model/gltf-binary', 3600);
-    const uploadUrl = `https://r2-placeholder.morphaze.com/upload/${r2Key}`;
+    try {
+      const uploadUrl = await getUploadUrl(r2Key, 'model/gltf-binary', 3600);
 
-    res.status(200).json({
-      id: assetId,
-      uploadUrl,
-      r2Key,
-      expiresIn: 3600,
-      maxSize: MAX_ASSET_SIZE,
-      acceptedFormats: VALID_EXTENSIONS,
-    });
+      res.status(200).json({
+        id: assetId,
+        uploadUrl,
+        r2Key,
+        expiresIn: 3600,
+        maxSize: MAX_ASSET_SIZE,
+        acceptedFormats: VALID_EXTENSIONS,
+      });
+    } catch (err) {
+      console.error('[assets/upload] Failed to generate presigned upload URL:', err);
+      res.status(503).json({
+        code: 'storage_unavailable',
+        message: 'Unable to generate upload URL. R2 storage may be misconfigured.',
+      });
+    }
     return;
   }
 
@@ -106,27 +120,117 @@ router.post('/assets/upload', async (req, res) => {
 /** GET /v1/assets — List org's asset library. */
 router.get('/assets', async (req, res) => {
   const orgId = req.ctx?.orgId;
-  const slot = req.query.slot as string | undefined;
 
-  // Production: prisma.asset.findMany({ where: { orgId, ...(slot ? { slot } : {}) }, orderBy: { createdAt: 'desc' } })
-  const assets: AssetMetadata[] = [];
+  if (!orgId || orgId === 'anonymous') {
+    res.status(401).json({ code: 'unauthorized', message: 'Authentication required to list assets' });
+    return;
+  }
 
-  res.json({
-    assets,
-    total: assets.length,
-    orgId,
-  });
+  try {
+    const prefix = `${orgId}/assets/`;
+    const keys = await listKeys(prefix);
+
+    // Group by asset ID (keys are {orgId}/assets/{assetId}/model.glb)
+    const assetIds = new Set<string>();
+    for (const key of keys) {
+      const parts = key.split('/');
+      const assetsIdx = parts.indexOf('assets');
+      if (assetsIdx >= 0 && parts[assetsIdx + 1]) {
+        assetIds.add(parts[assetsIdx + 1]);
+      }
+    }
+
+    const assets = Array.from(assetIds).map((id) => ({
+      id,
+      orgId,
+      r2Prefix: `${orgId}/assets/${id}/`,
+    }));
+
+    res.json({
+      assets,
+      total: assets.length,
+      orgId,
+    });
+  } catch (err) {
+    console.error('[assets/list] Failed to list assets from R2:', err);
+    res.status(503).json({
+      code: 'storage_unavailable',
+      message: 'Unable to list assets. R2 storage may be misconfigured.',
+    });
+  }
 });
 
 /** GET /v1/assets/:id — Get single asset detail. */
 router.get('/assets/:id', async (req, res) => {
-  res.status(404).json({ code: 'asset_not_found', message: `Asset ${req.params.id} not found` });
+  const orgId = req.ctx?.orgId;
+  const assetId = req.params.id;
+
+  if (!orgId || orgId === 'anonymous') {
+    res.status(401).json({ code: 'unauthorized', message: 'Authentication required' });
+    return;
+  }
+
+  try {
+    const r2Key = `${orgId}/assets/${assetId}/model.glb`;
+    const found = await exists(r2Key);
+
+    if (!found) {
+      res.status(404).json({ code: 'asset_not_found', message: `Asset ${assetId} not found` });
+      return;
+    }
+
+    const downloadUrl = await getDownloadUrl(r2Key);
+
+    res.json({
+      id: assetId,
+      orgId,
+      r2Key,
+      downloadUrl,
+      status: 'ready',
+    });
+  } catch (err) {
+    console.error(`[assets/get] Failed to fetch asset ${assetId}:`, err);
+    res.status(503).json({
+      code: 'storage_unavailable',
+      message: 'Unable to retrieve asset. R2 storage may be misconfigured.',
+    });
+  }
 });
 
 /** DELETE /v1/assets/:id — Remove asset from library. */
 router.delete('/assets/:id', async (req, res) => {
-  // Production: delete from R2 + DB
-  res.json({ id: req.params.id, deleted: true });
+  const orgId = req.ctx?.orgId;
+  const assetId = req.params.id;
+
+  if (!orgId || orgId === 'anonymous') {
+    res.status(401).json({ code: 'unauthorized', message: 'Authentication required' });
+    return;
+  }
+
+  try {
+    const r2Key = `${orgId}/assets/${assetId}/model.glb`;
+    const found = await exists(r2Key);
+
+    if (!found) {
+      res.status(404).json({ code: 'asset_not_found', message: `Asset ${assetId} not found` });
+      return;
+    }
+
+    // Delete all files under this asset prefix
+    const prefix = `${orgId}/assets/${assetId}/`;
+    const keys = await listKeys(prefix);
+    for (const key of keys) {
+      await deleteKey(key);
+    }
+
+    res.json({ id: assetId, deleted: true, keysRemoved: keys.length });
+  } catch (err) {
+    console.error(`[assets/delete] Failed to delete asset ${assetId}:`, err);
+    res.status(503).json({
+      code: 'storage_unavailable',
+      message: 'Unable to delete asset. R2 storage may be misconfigured.',
+    });
+  }
 });
 
 /** POST /v1/avatars/:avatarId/equip — Assign an asset to an avatar slot. */
@@ -139,17 +243,20 @@ router.post('/avatars/:avatarId/equip', async (req, res) => {
     return;
   }
 
-  // Production:
-  // 1. Validate asset exists and belongs to org
-  // 2. Validate slot is valid
-  // 3. Update avatar.clothingIds[slot] = assetId
-  // 4. If assetId is null, unequip
+  const validSlots = ['top', 'bottom', 'fullbody', 'shoes', 'accessory', 'hair'];
+  if (!validSlots.includes(slot)) {
+    res.status(400).json({ code: 'invalid_slot', message: `slot must be one of: ${validSlots.join(', ')}` });
+    return;
+  }
 
-  res.json({
+  // Equip requires a persistence layer (database) to store avatar-asset bindings.
+  // Until a database is wired, return 503 to avoid silently discarding the operation.
+  res.status(503).json({
+    code: 'not_implemented',
+    message: 'Avatar equip requires a persistence layer (database) which is not yet configured.',
     avatarId,
     slot,
     assetId: assetId ?? null,
-    equipped: assetId !== null && assetId !== undefined,
   });
 });
 

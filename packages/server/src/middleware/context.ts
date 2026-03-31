@@ -56,8 +56,9 @@ export function contextMiddleware(req: Request, res: Response, next: NextFunctio
   // Geo extraction (consent-gated for EU)
   const hasConsent = ctx.analyticsConsent;
 
-  // Note: actual geo extraction requires MaxMind — for now, stub the country
-  // from Cloudflare header (CF-IPCountry) or X-Forwarded-For geo lookup
+  // Geo is extracted from Cloudflare headers (CF-IPCountry, cf-region, cf-city, cf-timezone).
+  // These are real values injected by Cloudflare on every request when deployed behind CF.
+  // No MaxMind or IP lookup is needed — Cloudflare provides this natively.
   const cfCountry = req.headers['cf-ipcountry'] as string;
   if (cfCountry) {
     const isEU = isEUCountry(cfCountry);

@@ -55,3 +55,13 @@ export {
   type SemanticRegion,
   type RegionDefinition,
 } from "./semantic-regions";
+export {
+  FaceParser,
+  FACE_PARSE_CLASSES,
+  SKIN_CLASSES,
+  FACE_FEATURE_CLASSES,
+  HAIR_CLASSES,
+  OCCLUSION_CLASSES,
+  type FaceParseClass,
+  type FaceParseResult,
+} from "./preprocessing/face-parser";

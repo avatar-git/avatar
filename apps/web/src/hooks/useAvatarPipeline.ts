@@ -56,6 +56,10 @@ export interface AvatarResult {
   verificationProvisional: boolean;
   /** H-4: True if texture projection coverage was below 10% (likely bad camera params). */
   lowTextureCoverage?: boolean;
+  /** Semantic region source: 'bisenet' (real) or 'approximate' (position-based) */
+  semanticSource?: 'bisenet' | 'approximate';
+  /** BiSeNet face parse result (19-class segmentation map, if available) */
+  faceParseResult?: import("@morphaze/ml-core").FaceParseResult | null;
 }
 
 export type PipelineStatus =
@@ -461,6 +465,26 @@ async function computeFLAMEMeshDirect(
   const texSize = mode === "ultra" ? 2048 : mode === "standard" ? 2048 : 1024;
   const texture = projectTextureUV(photo, texSize, verticesForProjection, faces, uvs, cameraParams);
 
+  // ISP-PRM Phase 4: Real BiSeNet face parsing for semantic region masks.
+  // Non-blocking — if BiSeNet fails, the avatar still renders with approximate semantics.
+  let semanticSource: 'bisenet' | 'approximate' = 'approximate';
+  let faceParseResult: import("@morphaze/ml-core").FaceParseResult | null = null;
+  try {
+    faceParseResult = await runBiSeNetInference(photo);
+    semanticSource = 'bisenet';
+
+    // Log region coverage
+    const regionCoverage: Record<string, number> = {};
+    for (const [cls, mask] of faceParseResult.masks) {
+      const coverage = mask.reduce((sum, v) => sum + (v > 0 ? 1 : 0), 0) / mask.length;
+      if (coverage > 0.001) regionCoverage[cls] = Math.round(coverage * 100);
+    }
+    console.log(`[ISP-PRM] BiSeNet: real segmentation (${Object.keys(regionCoverage).length} regions)`, regionCoverage);
+  } catch (err) {
+    console.warn("[ISP-PRM] BiSeNet inference failed, using approximate semantic regions:", err);
+    semanticSource = 'approximate';
+  }
+
   // 8. Pose already applied by FLAMEModel.forward() — includes global rotation,
   //    jaw LBS, pose correctives, and joint regression. No manual Rodrigues needed.
 
@@ -527,6 +551,8 @@ async function computeFLAMEMeshDirect(
     verificationProvisional: true,
     // H-4 FIX: Flag low texture coverage so UI can warn user
     lowTextureCoverage: ((texture as Uint8Array & { coveragePercent?: number }).coveragePercent ?? 100) < 10,
+    semanticSource,
+    faceParseResult,
   };
 }
 
@@ -681,6 +707,40 @@ let _selfieEmbedding: Float32Array | null = null;
 
 const ARCFACE_MODEL_CDN = "/models/arcface_r50_fp16.onnx";
 const ARCFACE_MODEL_FALLBACK = "/api/flame/arcface_r50_fp16.onnx";
+
+const BISENET_MODEL_CDN = "/models/bisenet_face_parsing_fp16.onnx";
+const BISENET_MODEL_FALLBACK = "/api/flame/bisenet_face_parsing_fp16.onnx";
+
+// ---------------------------------------------------------------------------
+// BiSeNet Face Parser — Lazy-loaded for real semantic segmentation
+// ---------------------------------------------------------------------------
+
+let _faceParser: InstanceType<typeof import("@morphaze/ml-core").FaceParser> | null = null;
+let _faceParserLoadPromise: Promise<void> | null = null;
+
+/**
+ * Run BiSeNet face parsing inference on a photo.
+ * Returns a 19-class semantic segmentation map (512x512) with per-class binary masks.
+ *
+ * Lazy-loads the BiSeNet ONNX model (~26MB FP16) on first call.
+ * Uses the same ONNXSessionManager as DECA/ArcFace for EP reuse.
+ */
+async function runBiSeNetInference(photo: ImageData): Promise<import("@morphaze/ml-core").FaceParseResult> {
+  // Lazy load FaceParser
+  if (!_faceParserLoadPromise) {
+    _faceParserLoadPromise = (async () => {
+      const { FaceParser, ONNXSessionManager } = await import("@morphaze/ml-core");
+      const sm = _onnxSessionManager ?? new ONNXSessionManager();
+      const bisenetUrl = await resolveONNXModelUrl(BISENET_MODEL_CDN, BISENET_MODEL_FALLBACK);
+      _faceParser = new FaceParser(sm, bisenetUrl);
+      await _faceParser.load();
+      console.log("[ISP-PRM] BiSeNet face parser loaded (19-class, 512\u00d7512)");
+    })();
+  }
+  await _faceParserLoadPromise;
+  if (!_faceParser) throw new Error("BiSeNet face parser failed to initialize");
+  return _faceParser.parse(photo);
+}
 
 /**
  * Compute identity embedding from a face crop using ArcFace.

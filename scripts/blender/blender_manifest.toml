@@ -1,0 +1,25 @@
+# Morphaze MetaHuman Automation Stack — Blender 4.2+ Extension Manifest
+# This file is required for distribution on the Blender Extension Platform.
+# The legacy bl_info dict in the .py file is kept for backward compatibility.
+
+schema_version = "1.0.0"
+
+id = "morphaze_metahuman_stack"
+version = "1.0.0"
+name = "Morphaze MetaHuman Automation Stack"
+tagline = "UE 5.7.4 MetaHuman import, Mixamo retarget, LLM scene assembly, GLB export"
+maintainer = "Morphaze <team@morphaze.com>"
+type = "add-on"
+
+# Minimum Blender version required
+blender_version_min = "4.2.0"
+
+# License (SPDX identifier)
+license = ["SPDX:MIT"]
+
+# Categories for the Extension Platform
+tags = ["Animation", "Import-Export", "Rigging"]
+
+# Wheels (Python packages) — installed automatically
+# [build.generated.wheels]
+# anthropic = "anthropic"  # Optional: for LLM scene assembly

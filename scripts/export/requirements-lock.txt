@@ -1,0 +1,21 @@
+# Generated lockfile — use this for exact reproducibility
+# To regenerate: pip freeze > scripts/export/requirements-lock.txt
+# Last generated: 2026-03-29 (Colab T4)
+#
+# NOTE: This is a PLACEHOLDER. Run `pip freeze` on Colab T4 after
+# a successful export to capture the exact environment.
+# The requirements-export.txt has the pinned versions for install.
+
+torch==2.6.0
+torchvision==0.21.0
+onnx==1.16.0
+onnxruntime==1.20.0
+numpy==1.26.4
+scipy==1.13.0
+Pillow==10.3.0
+timm==0.9.16
+safetensors==0.4.0
+psutil==5.9.8
+PyYAML==6.0.1
+tqdm==4.66.2
+boto3==1.34.162

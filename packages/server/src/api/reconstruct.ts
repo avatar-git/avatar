@@ -18,7 +18,8 @@ import { fuseIdentity, type FusionInput, type FusionResult } from '../pipeline/i
 import { assemblePackage, type PackageInput } from '../pipeline/package-assembly.js';
 import { emitUsageEvent, checkAvatarQuota, type UsageEvent } from '../billing/usage-events.js';
 import { emitJobEvent } from './stream.js';
-import { runHardRules } from '../mistral/review-bundle.js';
+import { runHardRules, type ReconstructionReviewBundle } from '../mistral/review-bundle.js';
+import { MistralOrchestrator } from '../mistral/orchestrator.js';
 import { isMistralEnabled } from '../lib/deployment-mode.js';
 import { workerQueue } from './conform.js';
 import { generateDefaultTexture } from '../pipeline/texture-projection.js';
@@ -35,6 +36,13 @@ import {
   type VideoFrame,
   type VideoReconstructionConfig,
 } from '../pipeline/video-reconstruction.js';
+
+// Singleton orchestrator for Mistral QA reviews (lazy — only allocates if Mistral is enabled)
+let _orchestrator: MistralOrchestrator | undefined;
+function getOrchestrator(): MistralOrchestrator {
+  if (!_orchestrator) _orchestrator = new MistralOrchestrator();
+  return _orchestrator;
+}
 
 export const reconstructRouter = Router();
 
@@ -675,13 +683,91 @@ async function runPipeline(
     return;
   }
 
-  // Hard rules passed — if Mistral enabled, would call orchestrator here
+  // Hard rules passed — run Mistral soft review if enabled
   if (isMistralEnabled()) {
-    // In production: call orchestrator.reviewIdentityPackage(bundle)
-    // For now: auto-approve if hard rules pass
-    job.qaPreConformStatus = 'PASSED';
-    job.qaPreConformReasonCode = 'LIKENESS_CONFIRMED';
-    job.qaPreConformSummary = `Identity reconstruction meets quality thresholds (consistency=${fusionResult.metrics.shapeConsistency.toFixed(3)}, similarity=${fusionResult.metrics.arcfaceSimilarity.toFixed(3)})`;
+    try {
+      const reviewBundle: ReconstructionReviewBundle = {
+        jobId: job.id,
+        tier: job.outputTier,
+        shapeConsistency: fusionResult.metrics.shapeConsistency,
+        arcfaceSimilarity: fusionResult.metrics.arcfaceSimilarity,
+        landmarkStability: fusionResult.metrics.landmarkStability,
+        expressionNeutrality: fusionResult.metrics.expressionNeutrality,
+        textureCoverage: fusionResult.metrics.textureCoverage,
+        viewCount: fusionResult.metrics.usableViewCount,
+        perRegionConfidence: fusionResult.metrics.perRegionConfidence,
+        hardRuleResult: hardRuleResult,
+        packageSchemaVersion: '1.0',
+      };
+
+      const orchestrator = getOrchestrator();
+      const { decision } = await orchestrator.reviewIdentityPackage(reviewBundle);
+
+      if (decision.decision === 'approve') {
+        job.qaPreConformStatus = 'PASSED';
+        job.qaPreConformReasonCode = decision.reasonCodes[0] ?? 'LIKENESS_CONFIRMED';
+        job.qaPreConformSummary = decision.developerSummary;
+      } else if (decision.decision === 'reject') {
+        job.qaPreConformStatus = 'FAILED';
+        job.qaPreConformReasonCode = decision.reasonCodes[0] ?? 'MISTRAL_REJECTED';
+        job.qaPreConformSummary = decision.developerSummary;
+        updateStep('Quality Review', 'failed');
+        job.status = 'QA_PRECHECK_FAILED';
+        job.progress = 75;
+        job.errorCode = 'MISTRAL_REJECTED';
+        job.errorMessage = decision.developerSummary;
+        metrics.incrementCounter('reconstruction_failed', { reason: 'qa_mistral_reject', tier: job.outputTier });
+        await reconstructionStore.update(job.id, {
+          status: job.status,
+          progress: job.progress,
+          steps: job.steps,
+          qaPreConformStatus: job.qaPreConformStatus,
+          qaPreConformReasonCode: job.qaPreConformReasonCode,
+          qaPreConformSummary: job.qaPreConformSummary,
+          errorCode: job.errorCode,
+          errorMessage: job.errorMessage,
+        });
+        return;
+      } else if (decision.decision === 'retry') {
+        job.qaPreConformStatus = 'FAILED';
+        job.qaPreConformReasonCode = decision.reasonCodes[0] ?? 'MISTRAL_RETRY';
+        job.qaPreConformSummary = decision.developerSummary;
+        updateStep('Quality Review', 'failed');
+        job.status = job.retryCount < 2 ? 'FAILED_RETRYABLE' : 'FAILED';
+        job.retryCount++;
+        job.progress = 75;
+        if (job.status === 'FAILED') {
+          job.errorCode = 'RECONSTRUCTION_UNSTABLE';
+          job.errorMessage = decision.developerSummary;
+        }
+        metrics.incrementCounter('reconstruction_failed', { reason: 'qa_mistral_retry', tier: job.outputTier });
+        await reconstructionStore.update(job.id, {
+          status: job.status,
+          progress: job.progress,
+          steps: job.steps,
+          qaPreConformStatus: job.qaPreConformStatus,
+          qaPreConformReasonCode: job.qaPreConformReasonCode,
+          qaPreConformSummary: job.qaPreConformSummary,
+          retryCount: job.retryCount,
+          errorCode: job.errorCode,
+          errorMessage: job.errorMessage,
+        });
+        return;
+      } else {
+        // manual_review — treat as passed but flag for human attention
+        job.qaPreConformStatus = 'PASSED';
+        job.qaPreConformReasonCode = 'NEEDS_MANUAL_REVIEW';
+        job.qaPreConformSummary = decision.developerSummary;
+      }
+
+      console.log(`[RECON] Mistral QA for job ${job.id}: ${decision.decision} (${decision.reasonCodes.join(', ')})`);
+    } catch (err) {
+      // Graceful degradation: if Mistral call fails, fall back to auto-approve
+      console.warn(`[RECON] Mistral QA failed for job ${job.id}, falling back to auto-approve:`, err);
+      job.qaPreConformStatus = 'PASSED';
+      job.qaPreConformReasonCode = 'FALLBACK_APPROVE';
+      job.qaPreConformSummary = `Mistral QA unavailable — auto-approved after hard rule pass (consistency=${fusionResult.metrics.shapeConsistency.toFixed(3)}, similarity=${fusionResult.metrics.arcfaceSimilarity.toFixed(3)})`;
+    }
   } else {
     job.qaPreConformStatus = 'PASSED';
     job.qaPreConformReasonCode = 'AUTO_APPROVED';

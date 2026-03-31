@@ -23,13 +23,17 @@ export function ExportDialog({ avatarId, onExport, onClose }: ExportDialogProps)
   const [selected, setSelected] = useState('glb');
   const [exporting, setExporting] = useState(false);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const handleExport = useCallback(async () => {
     setExporting(true);
+    setError(null);
     try {
       const url = await onExport(selected);
       setDownloadUrl(url);
     } catch (err) {
+      const message = err instanceof Error ? err.message : 'Export failed. Please try again.';
+      setError(message);
       console.error('Export failed:', err);
     } finally {
       setExporting(false);
@@ -73,6 +77,10 @@ export function ExportDialog({ avatarId, onExport, onClose }: ExportDialogProps)
           </label>
         </div>
 
+        {error && (
+          <p style={styles.error}>{error}</p>
+        )}
+
         <div style={styles.actions}>
           <button onClick={onClose} style={styles.cancelBtn}>Cancel</button>
           {downloadUrl ? (
@@ -111,4 +119,5 @@ const styles: Record<string, React.CSSProperties> = {
   cancelBtn: { padding: '10px 20px', borderRadius: 8, border: '1px solid #333', background: 'transparent', color: '#888', cursor: 'pointer' },
   exportBtn: { padding: '10px 24px', borderRadius: 8, border: 'none', background: '#7c3aed', color: '#fff', cursor: 'pointer', fontWeight: 600 },
   downloadBtn: { padding: '10px 24px', borderRadius: 8, border: 'none', background: '#22c55e', color: '#fff', cursor: 'pointer', fontWeight: 600, textDecoration: 'none' },
+  error: { fontSize: 12, color: '#f87171', background: 'rgba(248,113,113,0.1)', padding: '8px 12px', borderRadius: 8, marginBottom: 12, border: '1px solid rgba(248,113,113,0.2)' },
 };

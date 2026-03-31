@@ -30,6 +30,8 @@ import BodyProportionSliders from "@/components/editor/BodyProportionSliders";
 
 const AvatarViewport = lazy(() => import("@/components/AvatarViewport"));
 const EditorLayout = lazy(() => import("@/components/editor/EditorLayout"));
+const ProcessingChoreography = lazy(() => import("@/components/ProcessingChoreography"));
+const AvatarReveal = lazy(() => import("@/components/AvatarReveal"));
 
 /**
  * Browser-native GLB export using Three.js GLTFExporter.
@@ -205,7 +207,7 @@ async function exportAvatarGLB(
   URL.revokeObjectURL(url);
 }
 
-type AppState = "hero" | "capture" | "processing" | "editor";
+type AppState = "hero" | "capture" | "processing" | "reveal" | "editor";
 
 /* ─── Scroll-animated section wrapper ─── */
 function ScrollSection({
@@ -303,7 +305,7 @@ function AvatarApp() {
       const pipelineTier: CaptureMode = captureMode === "video" ? "standard" : captureMode === "live" ? "quick" : captureMode as CaptureMode;
       await pipeline.processPhoto(photo, pipelineTier);
 
-      setAppState("editor");
+      setAppState("reveal");
     },
     [captureMode, pipeline]
   );
@@ -317,6 +319,10 @@ function AvatarApp() {
     pipeline.reset();
     setAppState("hero");
   }, [pipeline]);
+
+  const handleRevealComplete = useCallback(() => {
+    setAppState("editor");
+  }, []);
 
   // Keyboard shortcuts for undo/redo
   useEffect(() => {
@@ -1511,62 +1517,49 @@ function AvatarApp() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="flex flex-col items-center justify-center min-h-[70vh] gap-6"
             >
-              <div className="relative w-32 h-32">
-                {/* Circular progress */}
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                  <circle
-                    cx="50" cy="50" r="45"
-                    fill="none" stroke="#1e293b" strokeWidth="6"
-                  />
-                  <circle
-                    cx="50" cy="50" r="45"
-                    fill="none" stroke="url(#progress-gradient)" strokeWidth="6"
-                    strokeLinecap="round"
-                    strokeDasharray={`${pipeline.progress * 2.83} 283`}
-                    className="transition-all duration-300"
-                  />
-                  <defs>
-                    <linearGradient id="progress-gradient" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stopColor="#818cf8" />
-                      <stop offset="100%" stopColor="#06b6d4" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="text-2xl font-bold text-white">
-                    {Math.round(pipeline.progress)}%
-                  </span>
-                </div>
-              </div>
-
-              <div className="text-center space-y-2">
-                <p className="text-lg font-medium text-white">
-                  {pipeline.status === "detecting-face" && "Locating face region..."}
-                  {pipeline.status === "predicting-params" && "Fitting FLAME parameters..."}
-                  {pipeline.status === "building-mesh" && "Generating mesh from template..."}
-                  {pipeline.status === "generating-texture" && "Projecting photo texture..."}
-                  {pipeline.status === "verifying-identity" && "Finalizing avatar..."}
-                  {pipeline.status === "error" && "Error"}
-                </p>
-                <p className="text-sm text-slate-400">
-                  {captureMode === "quick" && "Quick mode — instant preview"}
-                  {captureMode === "standard" && "Standard mode — better quality"}
-                  {captureMode === "ultra" && "Ultra mode — maximum fidelity"}
-                  {captureMode === "video" && "Video mode — multi-view reconstruction"}
-                  {captureMode === "live" && "Live mode — real-time tracking"}
-                </p>
-              </div>
+              <Suspense
+                fallback={
+                  <div className="flex flex-col items-center justify-center min-h-[70vh] gap-6">
+                    <div className="w-12 h-12 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                  </div>
+                }
+              >
+                <ProcessingChoreography
+                  status={pipeline.status}
+                  progress={pipeline.progress}
+                  captureMode={captureMode}
+                />
+              </Suspense>
 
               {pipeline.status === "error" && (
-                <button
-                  onClick={handleRetake}
-                  className="px-6 py-2.5 rounded-full text-sm text-white bg-red-500/20 border border-red-500/30 hover:bg-red-500/30 transition-all"
-                >
-                  Try Again
-                </button>
+                <div className="flex justify-center mt-4">
+                  <button
+                    onClick={handleRetake}
+                    className="px-6 py-2.5 rounded-full text-sm text-white bg-red-500/20 border border-red-500/30 hover:bg-red-500/30 transition-all"
+                  >
+                    Try Again
+                  </button>
+                </div>
               )}
+            </motion.div>
+          )}
+
+          {/* ═══ REVEAL STATE — Cinematic avatar reveal transition ═══ */}
+          {appState === "reveal" && pipeline.result && (
+            <motion.div
+              key="reveal"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <Suspense fallback={<div className="fixed inset-0 bg-[#0a0e1a]" />}>
+                <AvatarReveal
+                  result={pipeline.result}
+                  verificationScore={pipeline.verificationScore}
+                  onComplete={handleRevealComplete}
+                />
+              </Suspense>
             </motion.div>
           )}
 
@@ -1583,6 +1576,7 @@ function AvatarApp() {
                   avatarName={`Avatar-${Math.abs(pipeline.result.vertices[0] * 1e4 | 0).toString(16).slice(-4).toUpperCase()}`}
                   avatarSubtitle={`${captureMode === "quick" ? "Quick" : captureMode === "standard" ? "Standard" : "Ultra"} • ${pipeline.executionOrigin?.includes("webgpu") ? "WebGPU" : pipeline.executionOrigin?.includes("wasm") ? "WASM" : "WebGL 2"}`}
                   onSave={() => exportAvatarGLB(pipeline.result!, (captureMode === "video" ? "standard" : captureMode === "live" ? "quick" : captureMode) as CaptureMode)}
+                  onExport={(_config) => exportAvatarGLB(pipeline.result!, (captureMode === "video" ? "standard" : captureMode === "live" ? "quick" : captureMode) as CaptureMode)}
                   viewport={
                     <div className="w-full h-full relative">
                       <Suspense fallback={
@@ -1597,6 +1591,8 @@ function AvatarApp() {
                           texture={pipeline.result.texture}
                           textureWidth={pipeline.result.textureWidth}
                           textureHeight={pipeline.result.textureHeight}
+                          normalMap={pipeline.result.normalMap}
+                          aoMap={pipeline.result.aoMap}
                         />
                       </Suspense>
                       <div className="absolute top-4 left-4 flex gap-2 pointer-events-none">

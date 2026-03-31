@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState, useCallback, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import CategoryNav from './CategoryNav';
 import BodyProportionSliders from './BodyProportionSliders';
@@ -15,6 +15,11 @@ import CameraPresets from './CameraPresets';
 import BodyCustomizationPanel from '../body/BodyCustomizationPanel';
 import SceneBuilderScreen from '../scene/SceneBuilderScreen';
 import AnimationLibraryScreen from '../animation/AnimationLibraryScreen';
+import ExportDialog from '../export/ExportDialog';
+import { ExpressionWheel } from './ExpressionWheel';
+import { FaceRegionSelector } from './FaceRegionSelector';
+import ViewportOverlay from './ViewportOverlay';
+import AISceneCopilot from '../scene/AISceneCopilot';
 
 interface EditorLayoutProps {
   sidebar?: ReactNode;
@@ -24,6 +29,8 @@ interface EditorLayoutProps {
   avatarSubtitle?: string;
   avatarImageUrl?: string;
   onSave?: () => void;
+  /** Called when the user triggers export from the Export category panel. */
+  onExport?: (config: { format: string; quality: string; platform: string }) => void;
 }
 
 /**
@@ -31,7 +38,7 @@ interface EditorLayoutProps {
  * Falls through to the `properties` prop when the category has
  * no built-in panel (e.g. a future Export dialog).
  */
-function CategoryPanel({ category, fallback }: { category: string; fallback?: ReactNode }) {
+function CategoryPanel({ category, fallback, onExport, onExportClose }: { category: string; fallback?: ReactNode; onExport?: (config: { format: string; quality: string; platform: string }) => void; onExportClose?: () => void }) {
   switch (category) {
     case 'body':
       return (
@@ -41,7 +48,18 @@ function CategoryPanel({ category, fallback }: { category: string; fallback?: Re
         </div>
       );
     case 'face':
-      return <FaceSliders />;
+      return (
+        <div className="flex flex-col gap-8">
+          <FaceRegionSelector />
+          <FaceSliders />
+          <div>
+            <h3 className="font-[Manrope] text-[10px] font-bold uppercase tracking-widest text-[#958ea0] mb-4">
+              Expression Wheel
+            </h3>
+            <ExpressionWheel size={260} />
+          </div>
+        </div>
+      );
     case 'hair':
       return (
         <div className="flex flex-col gap-8">
@@ -56,8 +74,29 @@ function CategoryPanel({ category, fallback }: { category: string; fallback?: Re
     case 'animation':
       return <AnimationLibraryScreen />;
     case 'scene':
-      return <SceneBuilderScreen />;
+      return (
+        <div className="flex flex-col gap-8">
+          <SceneBuilderScreen />
+          <div className="border-t border-[#494454]/20 pt-6">
+            <h3 className="font-[Manrope] text-[10px] font-bold uppercase tracking-widest text-[#958ea0] mb-3">
+              AI Scene Copilot
+            </h3>
+            <p className="text-[11px] text-[#958ea0] font-[Inter]">
+              Use the floating chat button in the bottom-right corner to describe a scene and let AI build it for you.
+            </p>
+          </div>
+        </div>
+      );
     case 'export':
+      if (onExport) {
+        return (
+          <ExportDialog
+            isOpen={true}
+            onExport={onExport}
+            onClose={onExportClose}
+          />
+        );
+      }
       return (
         fallback ?? (
           <div className="flex flex-col items-center justify-center py-12 gap-3">
@@ -85,8 +124,11 @@ export default function EditorLayout({
   avatarSubtitle = 'High-Poly Synthetic',
   avatarImageUrl,
   onSave,
+  onExport,
 }: EditorLayoutProps) {
   const [activeCategory, setActiveCategory] = useState('body');
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const handleCopilotToggle = useCallback(() => setCopilotOpen((prev) => !prev), []);
 
   return (
     <div className="relative h-screen flex bg-[#060e20] text-[#dae2fc] font-sans overflow-hidden selection:bg-purple-500/30">
@@ -169,6 +211,9 @@ export default function EditorLayout({
           <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ backgroundImage: 'linear-gradient(to right, rgba(203,195,215,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(203,195,215,0.05) 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
           <div className="absolute inset-0 bg-gradient-to-t from-[#060e20] via-transparent to-transparent opacity-80 pointer-events-none" />
 
+          {/* Viewport HUD overlay */}
+          <ViewportOverlay avatarImageUrl={avatarImageUrl} />
+
           {/* Camera presets overlay — bottom of viewport */}
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10">
             <CameraPresets />
@@ -183,7 +228,12 @@ export default function EditorLayout({
           animate={{ x: 0 }}
           className="fixed right-0 top-0 h-full w-[320px] bg-[#131b2e]/80 backdrop-blur-2xl z-40 p-8 pt-28 flex flex-col gap-8 overflow-y-auto scrollbar-thin scrollbar-thumb-[#494454] scrollbar-track-transparent"
         >
-          <CategoryPanel category={activeCategory} fallback={properties} />
+          <CategoryPanel
+            category={activeCategory}
+            fallback={properties}
+            onExport={onExport}
+            onExportClose={() => setActiveCategory('body')}
+          />
         </motion.aside>
       </main>
 
@@ -192,6 +242,12 @@ export default function EditorLayout({
         <div className="absolute top-1/4 -left-20 w-[600px] h-[600px] bg-[#8B5CF6]/5 blur-[120px] rounded-full" />
         <div className="absolute bottom-1/4 -right-20 w-[600px] h-[600px] bg-[#06B6D4]/5 blur-[120px] rounded-full" />
       </div>
+
+      {/* AI Scene Copilot — floating chat panel */}
+      <AISceneCopilot
+        isOpen={copilotOpen}
+        onToggle={handleCopilotToggle}
+      />
     </div>
   );
 }

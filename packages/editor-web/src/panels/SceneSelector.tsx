@@ -19,6 +19,8 @@ import {
   isGradientPreset,
 } from '@morphaze/render';
 
+export { SCENE_PRESETS as DEFAULT_SCENES };
+
 /** HDRI texture cache to avoid re-downloading */
 const hdriCache = new Map<string, unknown>();
 

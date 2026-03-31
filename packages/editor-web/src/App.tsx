@@ -6,7 +6,7 @@
  * PostMessage: communicates with parent SDK via useParentComms
  */
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { AvatarScene } from './scenes/AvatarScene';
 import { FaceSliders } from './panels/FaceSliders';
 import { BodySliders, DEFAULT_BODY, type BodyParams } from './panels/BodySliders';
@@ -22,6 +22,7 @@ import { FootwearSelector, DEFAULT_FOOTWEAR } from './panels/FootwearSelector';
 import { ExportDialog } from './export/ExportDialog';
 import { MirrorMode } from './panels/MirrorMode';
 import { useFaceTracking } from './hooks/useFaceTracking';
+import { AvatarExporter } from '@morphaze/avatar';
 
 type Tab = 'face' | 'body' | 'hair' | 'beard' | 'clothing' | 'shoes' | 'glasses' | 'animation' | 'scene' | 'mirror';
 
@@ -41,8 +42,13 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 export function App() {
   const [activeTab, setActiveTab] = useState<Tab>('face');
   const [showExport, setShowExport] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [glbUrl, setGlbUrl] = useState<string | null>(null);
   const [avatarId] = useState('editor_preview');
+
+  // Three.js scene ref for GLB export
+  const sceneRef = useRef<import('three').Scene | null>(null);
+  const exporterRef = useRef<AvatarExporter>(new AvatarExporter());
 
   // FLAME parameters (wired to viewport via AvatarScene)
   const [shapeParams, setShapeParams] = useState<number[]>(new Array(300).fill(0));
@@ -133,10 +139,52 @@ export function App() {
     setExprParams(newExpr);
   }, []);
 
-  const handleExport = useCallback(async (format: string) => {
-    console.log('Exporting as', format, { shapeParams, bodyParams, currentHairId, equippedItems });
-    return glbUrl ?? 'https://example.com/avatar.glb';
-  }, [glbUrl, shapeParams, bodyParams, currentHairId, equippedItems]);
+  const handleSceneReady = useCallback((scene: import('three').Scene) => {
+    sceneRef.current = scene;
+  }, []);
+
+  const handleExport = useCallback(async (format: string): Promise<string> => {
+    setExportError(null);
+
+    if (!sceneRef.current) {
+      const msg = 'No avatar scene available to export. Load an avatar first.';
+      setExportError(msg);
+      throw new Error(msg);
+    }
+
+    if (format !== 'glb') {
+      const msg = `Format "${format}" is not yet supported. Only GLB export is available.`;
+      setExportError(msg);
+      throw new Error(msg);
+    }
+
+    try {
+      const result = await exporterRef.current.exportGLB(sceneRef.current, {
+        format: 'glb',
+        includeMorphTargets: true,
+        includeSkeleton: true,
+      }, {
+        flameParams: {
+          shape: shapeParams,
+          expression: exprParams,
+          pose: [],
+        },
+        captureMode: 'editor',
+        shapeParamsAreReal: false,
+      });
+
+      // Trigger browser download
+      AvatarExporter.downloadBlob(result.data, result.filename, result.mimeType);
+
+      // Return an object URL so ExportDialog can show a download link
+      const blob = new Blob([result.data], { type: result.mimeType });
+      return URL.createObjectURL(blob);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Export failed unexpectedly.';
+      setExportError(msg);
+      throw err;
+    }
+  }, [shapeParams, exprParams]);
 
   return (
     <div style={styles.shell}>
@@ -236,8 +284,7 @@ export function App() {
             {activeTab === 'scene' && (
               <SceneSelector
                 currentSceneId={currentSceneId}
-                scenes={DEFAULT_SCENES}
-                onSelectScene={setCurrentSceneId}
+                onSceneChange={(e) => setCurrentSceneId(e.preset.id)}
               />
             )}
             {activeTab === 'mirror' && (
@@ -261,6 +308,7 @@ export function App() {
             exprParams={exprParams}
             activeAnimation={currentAnimId}
             activeSceneId={currentSceneId}
+            onSceneReady={handleSceneReady}
             faceTrackingBlendshapes={faceTracking.currentFrame?.blendshapes ?? null}
             faceTrackingHeadRotation={faceTracking.currentFrame?.headRotation ?? null}
           />

@@ -310,3 +310,7 @@ const styles: Record<string, React.CSSProperties> = {
   colorHex: { fontSize: 11, color: '#666' },
   info: { fontSize: 11, color: '#555', marginTop: 8 },
 };
+
+// Aliases for callers using the old names
+export type HairAsset = HairPreset;
+export const DEFAULT_HAIRS = DEFAULT_HAIR_PRESETS;

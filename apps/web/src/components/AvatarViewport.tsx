@@ -17,7 +17,7 @@
  */
 
 import { useRef, useMemo, useEffect, useState } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Environment } from "@react-three/drei";
 import * as THREE from "three";
 
@@ -251,6 +251,51 @@ function FLAMEMesh({
   );
 }
 
+/**
+ * PostProcessingController — Adds bloom post-processing to the landing page viewport.
+ * Dynamically imports PostProcessingPipeline from @morphaze/render to avoid
+ * bundling the pipeline when not needed. Graceful fallback on import failure.
+ */
+function PostProcessingController() {
+  const { gl, scene, camera } = useThree();
+  const pipelineRef = useRef<any>(null);
+
+  useEffect(() => {
+    let disposed = false;
+
+    import("@morphaze/render")
+      .then(async ({ PostProcessingPipeline }) => {
+        if (disposed) return;
+        const pp = new PostProcessingPipeline(
+          gl as unknown as THREE.WebGLRenderer,
+          scene,
+          camera as unknown as THREE.PerspectiveCamera,
+        );
+        await pp.initialize();
+        await pp.enableBloom({ strength: 0.3, threshold: 0.85 });
+        pipelineRef.current = pp;
+      })
+      .catch(() => {
+        // PostProcessingPipeline not available — graceful fallback.
+        console.debug("[AvatarViewport] PostProcessingPipeline not available, using default rendering");
+      });
+
+    return () => {
+      disposed = true;
+      pipelineRef.current?.dispose();
+      pipelineRef.current = null;
+    };
+  }, [gl, scene, camera]);
+
+  useFrame(() => {
+    if (pipelineRef.current) {
+      pipelineRef.current.render();
+    }
+  }, 1);
+
+  return null;
+}
+
 /** Hook to pause rendering when the browser tab is hidden (Page Visibility API). */
 function usePageVisibility() {
   const [visible, setVisible] = useState(true);
@@ -302,6 +347,7 @@ export default function AvatarViewport(props: AvatarViewportProps) {
         <directionalLight position={[-1, 0.5, -2]} intensity={0.4} color="#ffeedd" />
         <hemisphereLight args={["#b8c9e8", "#2d1f14", 0.5]} />
         <Environment preset="studio" />
+        <PostProcessingController />
         <FLAMEMesh {...props} />
         <OrbitControls
           enablePan={false}

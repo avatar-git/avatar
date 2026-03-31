@@ -369,10 +369,10 @@ export class ToolGateway {
         return { delivered: true, httpStatus: 200 };
 
       case 'assess_video_quality':
-        return executeAssessVideoQuality(input as Parameters<typeof executeAssessVideoQuality>[0]);
+        return { ...executeAssessVideoQuality(input as Parameters<typeof executeAssessVideoQuality>[0]) };
 
       case 'check_temporal_consistency':
-        return executeCheckTemporalConsistency(input as Parameters<typeof executeCheckTemporalConsistency>[0]);
+        return { ...executeCheckTemporalConsistency(input as Parameters<typeof executeCheckTemporalConsistency>[0]) };
 
       default:
         throw new Error(`No handler for tool: ${toolName}`);

@@ -24,6 +24,8 @@ interface AvatarSceneProps {
   blendshapes?: Record<string, number>;
   bodyParams?: { height: number; weight: number };
   onMeshLoaded?: (mesh: THREE.SkinnedMesh | null) => void;
+  /** Callback fired when the Three.js scene is available (for export). */
+  onSceneReady?: (scene: THREE.Scene) => void;
   /** FLAME shape parameters (300-dim PCA coefficients). Mapped to morph targets. */
   shapeParams?: number[];
   /** FLAME expression parameters (50-dim). Mapped to ARKit-compatible morph targets. */
@@ -119,6 +121,36 @@ function AvatarModel({ url, blendshapes, shapeParams, exprParams, onMeshLoaded }
         console.debug('[AvatarScene] IdleAnimator not available, skipping idle animation');
       });
 
+    // REM-WIRE-008: Upgrade avatar skin material to TSL HD shader on WebGPU devices.
+    // Falls back gracefully to the GLB-embedded material on WebGL devices.
+    const skinMesh = meshRef.current;
+    if (skinMesh) {
+      import('@morphaze/render')
+        .then(({ createSkinMaterial }) => {
+          const mat = Array.isArray(skinMesh.material) ? skinMesh.material[0] : skinMesh.material;
+          if (mat && 'map' in mat && (mat as any).map) {
+            const upgraded = createSkinMaterial({
+              diffuseMap: (mat as any).map,
+              normalMap: (mat as any).normalMap ?? undefined,
+              roughness: 0.65,
+              fresnelIntensity: 0.5,
+              useProceduralRoughnessVariation: true,
+              roughnessVariationStrength: 0.15,
+            });
+            if (Array.isArray(skinMesh.material)) {
+              skinMesh.material[0] = upgraded;
+            } else {
+              skinMesh.material = upgraded;
+            }
+            mat.dispose();
+          }
+        })
+        .catch(() => {
+          // TSL skin shader requires WebGPU — graceful fallback to GLB material.
+          console.debug('[AvatarScene] TSL skin shader not available (WebGL device), using embedded material');
+        });
+    }
+
     return () => {
       idleAnimatorRef.current = null;
     };
@@ -169,6 +201,20 @@ function AvatarModel({ url, blendshapes, shapeParams, exprParams, onMeshLoaded }
   return <primitive object={scene} scale={1} position={[0, -0.8, 0]} />;
 }
 
+/**
+ * SceneExposer — Passes the R3F scene reference to a parent callback.
+ * Must be rendered inside <Canvas> to access useThree().
+ */
+function SceneExposer({ onSceneReady }: { onSceneReady?: (scene: THREE.Scene) => void }) {
+  const { scene } = useThree();
+  useEffect(() => {
+    if (onSceneReady && scene) {
+      onSceneReady(scene);
+    }
+  }, [scene, onSceneReady]);
+  return null;
+}
+
 function LoadingFallback() {
   return (
     <mesh>
@@ -203,15 +249,15 @@ function SceneEnvironment({ activeSceneId }: { activeSceneId?: string }) {
     const preset = DEFAULT_SCENES.find((s) => s.id === activeSceneId);
     if (!preset) return;
 
-    if (preset.bgColor === 'transparent') {
+    if (preset.backgroundColor === 'transparent') {
       scene.background = null;
-    } else if (preset.bgColor) {
-      scene.background = new THREE.Color(preset.bgColor) as any;
+    } else if (preset.backgroundColor) {
+      scene.background = new THREE.Color(preset.backgroundColor) as any;
     }
 
     // Apply exposure/tone mapping if renderer supports it
-    if (preset.exposure !== undefined && 'toneMappingExposure' in gl) {
-      (gl as any).toneMappingExposure = preset.exposure;
+    if (preset.envIntensity !== undefined && 'toneMappingExposure' in gl) {
+      (gl as any).toneMappingExposure = preset.envIntensity;
     }
   }, [activeSceneId, scene, gl]);
 
@@ -432,6 +478,7 @@ export function AvatarScene({
   glbUrl,
   blendshapes,
   onMeshLoaded,
+  onSceneReady,
   shapeParams,
   exprParams,
   activeAnimation,
@@ -465,6 +512,9 @@ export function AvatarScene({
       style={{ background: '#1a1a1a' }}
       shadows
     >
+      {/* Expose scene ref to parent for export */}
+      <SceneExposer onSceneReady={onSceneReady} />
+
       {/* 3-point studio lighting */}
       <ambientLight intensity={0.3} />
       <directionalLight

@@ -49,18 +49,19 @@ The following MCP servers are configured for the 3D asset pipeline:
 
 Models are NOT served by Vercel directly. `apps/web/public/models/` is excluded via `.vercelignore`.
 
-The pipeline uses a CDN→R2 fallback pattern in `apps/web/src/hooks/useAvatarPipeline.ts`:
+The pipeline resolves ONNX models via Vercel rewrite → public R2:
 
 - **Local dev**: fetches from `/models/` (served from `apps/web/public/models/`)
-- **Vercel production**: `/models/` returns 404 → falls back to `/api/flame/<filename>` → authenticated R2 proxy
+- **Vercel production**: `/models/*` rewrite → `https://pub-9bc272cce2184b2693cf578dfb114d5c.r2.dev/models/*` (public R2)
+- **Fallback (belt-and-suspenders)**: `/api/flame/<filename>` → authenticated R2 proxy (still whitelisted)
 
-**Do NOT add `/models/*` as a Vercel rewrite** — the R2 bucket is private (requires AWS auth). The rewrite was intentionally removed.
+R2 public access is **enabled**. The public URL is `https://pub-9bc272cce2184b2693cf578dfb114d5c.r2.dev`.
 
 When adding new ONNX models:
 
-1. Add the filename to `ONNX_FILES` in `apps/web/src/app/api/flame/[...path]/route.ts`
-2. Use `resolveONNXModelUrl(cdnPath, fallbackPath)` in `useAvatarPipeline.ts`
-3. Upload the model file to R2 at `models/<filename>` using `scripts/upload_to_r2.sh`
+1. Upload the model file to R2 at `models/<filename>` using `scripts/upload_to_r2.sh`
+2. The `/models/*` Vercel rewrite will serve it automatically at production
+3. Optionally add to `ONNX_FILES` whitelist in `apps/web/src/app/api/flame/[...path]/route.ts` for fallback
 4. Do NOT commit `.onnx`, `.bin`, or `.npy` files to git — `apps/web/public/models/` is gitignored
 
 ### R2 bucket
@@ -70,22 +71,23 @@ When adding new ONNX models:
 - **Model path prefix**: `models/` (e.g. `models/deca_coarse_fp16.onnx`)
 - **FLAME path prefix**: `flame/` (e.g. `flame/v_template.bin`)
 - **Template path prefix**: `templates/` (served via Vercel rewrite `/templates/*`)
-- **Bucket access**: Private — use `packages/server/src/lib/r2.ts` for server-side ops, `/api/flame/` proxy for browser access
+- **Public URL**: `https://pub-9bc272cce2184b2693cf578dfb114d5c.r2.dev` (public access enabled)
+- **Bucket access**: Public read via managed domain; write uses `packages/server/src/lib/r2.ts` with S3 auth
 
 ### HF Space
 
-- **URL**: `https://prodya-avatar-avatar-restyle.hf.space/api/predict`
-- **What it runs**: ReStyle GAN + GFPGAN v1.4 (face restoration)
+- **URL**: `https://prodya-avatar-avatar-preprocess.hf.space/api/predict`
+- **What it runs**: ReStyle GAN + GFPGAN v2.0.0 (face restoration)
 - **Server integration**: `packages/server/src/lib/hf-space-client.ts`
 - **Env vars**: `HF_TOKEN`, `RESTYLE_ENDPOINT_URL`, `GFPGAN_ENDPOINT_URL`
-- **Cold start**: 30–60s on free tier — the client retries automatically
+- **Cold start**: 30–60s on free tier — the client retries automatically; keep-alive pings every 10 min via `.github/workflows/hf-keepalive.yml`
 - **Local code**: `scripts/hf_space/app.py` (v2.0.0)
 
 ### Vercel
 
 - **Build**: `pnpm turbo build --filter=@morphaze/avatar-web`
 - **Output**: `apps/web/.next`
-- **Active rewrites**: `/templates/*` → R2 only (no `/models/*` rewrite — bucket is private)
+- **Active rewrites**: `/models/*` and `/templates/*` → public R2 (`pub-9bc272cce2184b2693cf578dfb114d5c.r2.dev`)
 - **COEP/COOP headers**: set globally for SharedArrayBuffer / ONNX WASM
 
 ### Git rules for binary files
@@ -94,21 +96,19 @@ When adding new ONNX models:
 - `apps/web/public/models/` is gitignored — local models are for dev only, production reads from R2
 - `models/`, `export_runs/`, `notebooks/`, `reports/` are all gitignored
 
-### Pending platform actions (require human + Cloudflare/HF dashboard — NOT done yet)
+### Platform status (all actions complete)
 
-These are known gaps. Do NOT write code that assumes they are complete:
+#### R2 public access — ENABLED
 
-#### 1. R2 public bucket access — NOT enabled yet
+Public URL: `https://pub-9bc272cce2184b2693cf578dfb114d5c.r2.dev`. Vercel rewrites `/models/*` and `/templates/*` to this URL. The `/api/flame/` proxy remains as a fallback but is no longer the primary path.
 
-The R2 bucket is currently private. Once enabled (via Cloudflare dashboard → R2 → Public Access), a `pub-*.r2.dev` or `cdn.morphaze.com` URL will be available and the `/api/flame/` proxy can be retired. Until then, all browser model access MUST go through the `/api/flame/` proxy. Do not add a `/models/*` Vercel rewrite pointing to the S3 endpoint — it requires auth and will 400.
+#### HF Space — migrated to Prodya-Avatar/avatar-preprocess
 
-#### 2. HF Space org migration — NOT done yet
+New Space: `https://prodya-avatar-avatar-preprocess.hf.space`. Running ReStyle + GFPGAN v2.0.0. Old Space (`prodya-avatar-avatar-restyle`) is deprecated — do not use its URL.
 
-The Space is currently at `prodya/Avatar-restyle` → `https://prodya-avatar-avatar-restyle.hf.space`. It has NOT been migrated to `morphaze/avatar-preprocess`. Always use the `prodya-avatar-avatar-restyle.hf.space` URL in env vars and code until migration is confirmed. Do not change Space URLs without verifying the new Space is live first.
+#### HF Space keep-alive — ACTIVE
 
-#### 3. HF Space keep-alive — NOT set up yet
-
-The free-tier Space sleeps after inactivity (cold start: 30–60s). No automated ping is configured. The `hf-space-client.ts` already handles retries on 503. Do not assume the Space is warm. If adding latency-sensitive features that depend on the Space, note the cold-start risk in code comments.
+GitHub Actions workflow at `.github/workflows/hf-keepalive.yml` pings the Space every 10 minutes to prevent cold starts.
 
 ## Health Checks
 

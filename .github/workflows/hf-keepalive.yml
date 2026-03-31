@@ -12,7 +12,7 @@ jobs:
       - name: Ping HF Space
         run: |
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            https://prodya-avatar-avatar-restyle.hf.space/ \
+            https://prodya-avatar-avatar-preprocess.hf.space/ \
             --max-time 10 || echo "000")
           echo "Space status: $STATUS"
           # 200 = warm, 503 = sleeping/waking (normal), anything else = problem

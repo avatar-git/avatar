@@ -31,8 +31,12 @@
   ],
   "rewrites": [
     {
+      "source": "/models/:path*",
+      "destination": "https://pub-9bc272cce2184b2693cf578dfb114d5c.r2.dev/models/:path*"
+    },
+    {
       "source": "/templates/:path*",
-      "destination": "https://85cdf893d59c8aec887b692d10f046ee.r2.cloudflarestorage.com/avatar-studio-assets/templates/:path*"
+      "destination": "https://pub-9bc272cce2184b2693cf578dfb114d5c.r2.dev/templates/:path*"
     }
   ]
 }

@@ -40,3 +40,18 @@ export {
   type SPARKTrackingFrame,
   type TrackingCallback,
 } from "./tracking/spark-adapter";
+export {
+  computeIdentityMetrics,
+  cosineSimilarity,
+  DEFAULT_IDENTITY_CONFIG,
+  type IdentityMetrics,
+  type IdentityMetricsConfig,
+} from "./identity-metrics";
+export {
+  FACE_REGIONS,
+  buildApproximateRegionMap,
+  getRegionRefinementWeights,
+  getRegionSymmetryWeights,
+  type SemanticRegion,
+  type RegionDefinition,
+} from "./semantic-regions";

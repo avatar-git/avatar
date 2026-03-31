@@ -13,7 +13,7 @@
  */
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { rodrigues, mapToARKit52 } from "@morphaze/flame";
+import { rodrigues, mapToARKit52, stabilizeParams, type StabilizedParams } from "@morphaze/flame";
 import { getModelHash } from "@morphaze/avatar/src/model-hashes";
 import { runBrowserQualityCheck, type QualityResult } from "../lib/quality-check";
 export type { QualityResult } from "../lib/quality-check";
@@ -30,6 +30,13 @@ export interface FLAMEParams {
 
 export interface AvatarResult {
   flameParams: FLAMEParams;
+  /** Raw DECA regression outputs, preserved for diagnostics. NOT used for rendering.
+   *  Only populated when shapeParamsAreReal === true (i.e. ML inference succeeded). */
+  rawDECAParams?: {
+    shape: Float32Array;
+    expression: Float32Array;
+    pose: Float32Array;
+  };
   vertices: Float32Array;
   faces: Uint16Array | Uint32Array;
   uvs: Float32Array;
@@ -335,6 +342,8 @@ async function computeFLAMEMeshDirect(
   let shapeParamsAreReal = false;
   /** DECA reconstruction confidence. Used for provisional verification. */
   let decaFitConfidence = 0;
+  /** ISP-PRM stabilized parameters — always populated (either from DECA or from zeroed fallback). */
+  let stabilized: StabilizedParams;
 
   try {
     const onnxResult = await runDECAInference(photo);
@@ -350,15 +359,6 @@ async function computeFLAMEMeshDirect(
 
     shapeParamsAreReal = true;
 
-    // Clamp shape/expression PCA coefficients to [-3, +3] standard deviations.
-    // FLAME PCA space: coefficients outside ±3σ produce non-physiological geometry.
-    const clampPCA = (arr: Float32Array, maxSigma: number) => {
-      for (let i = 0; i < arr.length; i++) {
-        arr[i] = Math.max(-maxSigma, Math.min(maxSigma, arr[i]));
-      }
-    };
-    clampPCA(shapeParams, 3.0);
-    clampPCA(exprParams, 3.0);
     // Use DECA's predicted camera for accurate texture projection
     cameraParams = {
       scale: onnxResult.camera[0],
@@ -366,13 +366,27 @@ async function computeFLAMEMeshDirect(
       ty: onnxResult.camera[2],
     };
 
-    // [REM-UX-001] Compute provisional confidence from DECA shape params.
-    // The DECA encoder outputs PCA coefficients. Well-fitted faces have moderate
-    // magnitudes (within ~2 std devs). We derive a heuristic confidence:
+    // ISP-PRM Phase 1: stabilize raw DECA latent codes via soft-clamp + L2 norm cap.
+    // Replaces the previous inline hard-clamp to [-3, +3]. stabilizeParams uses
+    // scaled-tanh soft clamping (preserves gradients near zero) plus per-channel
+    // L2 norm caps, and zeroes global rotation for the display pose.
+    stabilized = stabilizeParams(shapeParams, exprParams, poseParams);
+
+    // ISP-PRM diagnostics — log stabilization summary for every inference
+    const diag = stabilized.diagnostics;
+    console.log(
+      `[ISP-PRM] Shape: norm ${diag.shape.rawNorm.toFixed(2)} → ${diag.shape.stabilizedNorm.toFixed(2)}` +
+      ` (${diag.shape.clampedCount} clamped, normCap=${diag.shape.normCapTriggered})` +
+      ` | Expr: norm ${diag.expression.rawNorm.toFixed(2)} → ${diag.expression.stabilizedNorm.toFixed(2)}` +
+      ` | Pose: globalZeroed=${diag.pose.globalRotZeroed}, jawClamped=${diag.pose.jawClamped}`
+    );
+
+    // [REM-UX-001] Compute provisional confidence from STABILIZED shape params.
+    // Uses stabilized (not raw) params so confidence reflects the geometry actually rendered.
+    // Well-fitted faces have moderate magnitudes (within ~2 std devs). Heuristic:
     //   confidence = 1 - (mean |shape_i| / 3)  clamped to [0, 1]
-    // This approximates how "typical" the predicted shape is within the PCA space.
-    const shapeNormSum = shapeParams.reduce((s, v) => s + Math.abs(v), 0);
-    const meanShapeNorm = shapeNormSum / shapeParams.length;
+    const shapeNormSum = stabilized.shape.reduce((s: number, v: number) => s + Math.abs(v), 0);
+    const meanShapeNorm = shapeNormSum / stabilized.shape.length;
     decaFitConfidence = Math.max(0, Math.min(1, 1 - meanShapeNorm / 3));
 
     console.log(
@@ -385,40 +399,40 @@ async function computeFLAMEMeshDirect(
     console.warn("[Morphaze] DECA inference failed (shapeParamsAreReal=false), using neutral template:", err);
     shapeParams = new Float32Array(NUM_SHAPE); // all zeros = mean face
     exprParams = new Float32Array(NUM_EXPR);   // all zeros = neutral expression
+    poseParams = new Float32Array(6);
     shapeParamsAreReal = false;
     decaFitConfidence = 0;
+    // Stabilize the zeroed fallback params (no-op mathematically, but keeps the
+    // pipeline uniform — downstream code always uses `stabilized.*`).
+    stabilized = stabilizeParams(shapeParams, exprParams, poseParams);
   }
 
   // 3. FLAME forward pass via FLAMEModel (correct row-major indexing + LBS skinning)
   //    This replaces the inline blendshape math that had column-major indexing bugs
   //    and was missing jaw LBS, pose correctives, and joint regression.
 
-  // 3a. Rest-pose mesh for texture projection (no global rotation — DECA camera is calibrated for this)
+  // 3a. Rest-pose mesh for texture projection (zeroed pose — DECA camera is calibrated for rest pose).
+  //     Uses stabilized shape + expression but fully zeroed pose so the projected
+  //     texture lands correctly in UV space.
   const restPoseMesh = flameModel.forward({
-    shape: shapeParams,
-    expression: exprParams,
-    pose: new Float32Array(6), // zeroed pose = rest pose
+    shape: stabilized.shape,
+    expression: stabilized.expression,
+    pose: new Float32Array(6), // zeroed pose = rest pose for texture projection
     camera: new Float32Array([cameraParams.scale, cameraParams.tx, cameraParams.ty]),
     light: new Float32Array(27),
   });
   const verticesForProjection = restPoseMesh.vertices;
 
-  // 3b. Neutral-pose mesh for viewport rendering
-  //    Use zeroed global_rot so the head is upright in the editor, but keep jaw
-  //    expression so the mouth shape from the photo is preserved.
-  const viewportPose = new Float32Array(6);
-  // Keep jaw rotation (indices 3-5) from DECA for expression, zero global rotation (0-2)
-  viewportPose[3] = poseParams[3]; // jaw_x
-  viewportPose[4] = poseParams[4]; // jaw_y
-  viewportPose[5] = poseParams[5]; // jaw_z
+  // 3b. Viewport mesh for display: uses stabilized displayPose (neutral global rotation
+  //     + soft-clamped jaw) so the head is upright in the editor with natural mouth shape.
   const flameMesh = flameModel.forward({
-    shape: shapeParams,
-    expression: exprParams,
-    pose: viewportPose,
+    shape: stabilized.shape,
+    expression: stabilized.expression,
+    pose: stabilized.displayPose,
     camera: new Float32Array([cameraParams.scale, cameraParams.tx, cameraParams.ty]),
     light: new Float32Array(27),
   });
-  const vertices = flameMesh.vertices; // Float32Array(5023*3) — neutral orientation, jaw expression preserved
+  const vertices = flameMesh.vertices; // Float32Array(5023*3) — neutral orientation, soft-clamped jaw preserved
 
   // 5. Get faces from FLAME model (already validated by FLAMEModel)
   const faces = flameMesh.faces instanceof Uint32Array
@@ -486,12 +500,19 @@ async function computeFLAMEMeshDirect(
 
   return {
     flameParams: {
-      shape: shapeParams,
-      expression: exprParams,
-      pose: poseParams,
+      shape: stabilized.shape,
+      expression: stabilized.expression,
+      pose: stabilized.displayPose,
       camera: new Float32Array([cameraParams.scale, cameraParams.tx, cameraParams.ty]),
       light: new Float32Array(27),
     },
+    // Raw DECA outputs preserved for diagnostics — NOT used for rendering.
+    // Access via result.flameParams for the stabilized (rendered) values.
+    rawDECAParams: shapeParamsAreReal ? {
+      shape: new Float32Array(shapeParams),
+      expression: new Float32Array(exprParams),
+      pose: stabilized.rawPose,
+    } : undefined,
     vertices,
     faces,
     uvs,
@@ -500,7 +521,7 @@ async function computeFLAMEMeshDirect(
     textureHeight: texSize,
     normalMap,
     aoMap,
-    blendshapes: mapToARKit52(exprParams),
+    blendshapes: mapToARKit52(stabilized.expression),
     processingTimeMs,
     shapeParamsAreReal,
     verificationProvisional: true,

@@ -16,6 +16,7 @@
 import { useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { PipelineStatus } from "@/hooks/useAvatarPipeline";
+import CircularProgressRing from "@/components/capture/CircularProgressRing";
 
 interface ProcessingChoreographyProps {
   status: PipelineStatus;
@@ -169,7 +170,12 @@ export default function ProcessingChoreography({
         ))}
       </div>
 
-      {/* Main circular progress */}
+      {/* Main circular progress — wrapped in 24-segment ring */}
+      <CircularProgressRing
+        capturedFrames={Array.from({ length: 24 }, (_, i) => i < Math.floor((progress / 100) * 24))}
+        activeSegment={progress < 100 ? Math.min(23, Math.floor((progress / 100) * 24)) : -1}
+        size={240}
+      >
       <div className="relative" style={{ width: 200, height: 200 }}>
         <svg
           width={200}
@@ -264,6 +270,7 @@ export default function ProcessingChoreography({
           </motion.span>
         </div>
       </div>
+      </CircularProgressRing>
 
       {/* Stage name and description */}
       <div className="text-center space-y-2 relative z-10" aria-live="polite" role="status">

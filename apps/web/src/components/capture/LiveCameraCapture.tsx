@@ -9,8 +9,9 @@
  * "Record" captures a session of face tracking data for playback.
  */
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import CaptureQualityIndicator from "./CaptureQualityIndicator";
 
 /** Simulated blendshape values (52 ARKit blendshapes reduced to key indicators). */
 interface BlendshapeIndicators {
@@ -210,6 +211,18 @@ export default function LiveCameraCapture({ onSessionRecorded, onLiveFrame }: Pr
         ? "bg-yellow-500"
         : "bg-red-500";
 
+  // Derive quality scores for CaptureQualityIndicator from live tracking data
+  const qualityScores = useMemo(() => {
+    // Sharpness: based on FPS — higher FPS means better capture conditions
+    const blurScore = Math.min(1, fps / 30);
+    // Lighting: approximate from confidence — well-lit faces track better
+    const lightingScore = confidence;
+    // Angle: estimate from blendshape symmetry — asymmetric values suggest off-angle
+    const asymmetry = Math.abs(blendshapes.eyeBlinkL - blendshapes.eyeBlinkR);
+    const angleScore = Math.max(0, 1 - asymmetry * 2);
+    return { blurScore, lightingScore, angleScore };
+  }, [fps, confidence, blendshapes.eyeBlinkL, blendshapes.eyeBlinkR]);
+
   if (error) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-12">
@@ -278,6 +291,15 @@ export default function LiveCameraCapture({ onSessionRecorded, onLiveFrame }: Pr
               </span>
             </div>
           )}
+        </div>
+
+        {/* Capture quality indicator — real-time feedback */}
+        <div className="hidden sm:block">
+          <CaptureQualityIndicator
+            blurScore={qualityScores.blurScore}
+            lightingScore={qualityScores.lightingScore}
+            angleScore={qualityScores.angleScore}
+          />
         </div>
 
         {/* Blendshape indicators panel */}

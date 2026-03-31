@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "@/lib/i18n";
 import { FaceLandmarkDetector, type FaceDetectionResult } from "@morphaze/ml-core";
 import CaptureQualityIndicator from "./CaptureQualityIndicator";
+import VerificationBadge from "./VerificationBadge";
 
 interface Props {
   onCapture: (imageData: ImageData) => void;
@@ -230,6 +231,18 @@ export default function SinglePhotoCapture({ onCapture }: Props) {
                 {detectionResult
                   ? `Face detected (${Math.round(detectionResult.confidence * 100)}%)`
                   : "Face detected"}
+              </div>
+            )}
+
+            {/* Verification badge — shown after successful face detection */}
+            {faceDetected && detectionResult && !detectionError && (
+              <div className="absolute bottom-3 start-3">
+                <VerificationBadge
+                  score={detectionResult.confidence}
+                  tier="quick"
+                  loop={1}
+                  maxLoops={1}
+                />
               </div>
             )}
 

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import EmptyState from '@/components/ui/EmptyState';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -168,9 +169,10 @@ export default function ClothingSelector({
       </div>
 
       {filtered.length === 0 && (
-        <p className="text-[10px] font-[Inter] text-[#958ea0] text-center py-6 uppercase tracking-widest">
-          No items available for this slot
-        </p>
+        <EmptyState
+          title="No Items Yet"
+          description="There are no clothing items available for this slot. More items are coming soon."
+        />
       )}
     </section>
   );

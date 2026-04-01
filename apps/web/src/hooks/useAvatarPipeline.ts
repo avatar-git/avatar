@@ -67,6 +67,8 @@ export interface AvatarResult {
   semanticSource?: 'bisenet' | 'approximate';
   /** BiSeNet face parse result (19-class segmentation map, if available) */
   faceParseResult?: import("@morphaze/ml-core").FaceParseResult | null;
+  /** ISP-PRM Phase 3: Identity preservation metrics (ArcFace cosine similarity) */
+  identityMetrics?: import("@morphaze/ml-core").IdentityMetrics | null;
 }
 
 export type PipelineStatus =
@@ -515,6 +517,18 @@ async function computeFLAMEMeshDirect(
   // 8. Pose already applied by FLAMEModel.forward() — includes global rotation,
   //    jaw LBS, pose correctives, and joint regression. No manual Rodrigues needed.
 
+  // ISP-PRM Phase 5: Constrained residual refinement (currently zero-delta scaffold)
+  {
+    const { applyRefinement } = await import("@morphaze/flame");
+    const refined = applyRefinement(vertices, faces, NUM_VERTS);
+    // Copy refined vertices back (zero-delta for now, but diagnostics active)
+    vertices.set(refined.vertices);
+    if (refined.diagnostics.maxDisplacement > 0) {
+      console.log(`[ISP-PRM] Residual refinement: max=${refined.diagnostics.maxDisplacement.toFixed(5)}, ` +
+        `lap=${refined.diagnostics.laplacianEnergy.toFixed(4)}, sym=${refined.diagnostics.symmetryEnergy.toFixed(4)}`);
+    }
+  }
+
   // 9. Viewport normalization: center and scale the posed mesh.
   //    Posed orientation preserved — mesh faces its natural direction.
   let minX = Infinity, maxX = -Infinity;
@@ -546,6 +560,27 @@ async function computeFLAMEMeshDirect(
   const aoMap = uvs && uvs.length >= 2
     ? generateAOMap(vertices, faces, uvs, texSize)
     : null;
+
+  // ISP-PRM Phase 3: Identity preservation check
+  // Compare source selfie ArcFace embedding against a synthetic render check.
+  // For now, we use the selfie embedding as both source and target (self-consistency check).
+  // Future: render the avatar and compare render embedding vs selfie embedding.
+  let identityDrift: import("@morphaze/ml-core").IdentityMetrics | null = null;
+  if (shapeParamsAreReal && mode !== "quick") {
+    try {
+      const selfieEmbed = await computeIdentityEmbedding(photo);
+      if (selfieEmbed && _selfieEmbedding) {
+        const { computeIdentityMetrics } = await import("@morphaze/ml-core");
+        identityDrift = computeIdentityMetrics(selfieEmbed, _selfieEmbedding);
+        console.log(
+          `[ISP-PRM] Identity check: cosine=${identityDrift.cosineSimilarity.toFixed(3)}, ` +
+          `preserved=${identityDrift.identityPreserved}${identityDrift.warning ? ` \u26a0\ufe0f ${identityDrift.warning}` : ''}`
+        );
+      }
+    } catch (err) {
+      console.warn("[ISP-PRM] Identity metrics failed (non-blocking):", err);
+    }
+  }
 
   const processingTimeMs = performance.now() - startTime;
 
@@ -580,6 +615,7 @@ async function computeFLAMEMeshDirect(
     lowTextureCoverage: ((texture as Uint8Array & { coveragePercent?: number }).coveragePercent ?? 100) < 10,
     semanticSource,
     faceParseResult,
+    identityMetrics: identityDrift,
   };
 }
 

@@ -184,7 +184,7 @@ export default function HeroViewport({
         far={4}
       />
 
-      <Environment preset="studio" />
+      <Environment files="/env/studio.hdr" />
     </Canvas>
   );
 }

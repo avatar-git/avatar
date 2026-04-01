@@ -16,10 +16,10 @@ export default function Error({
         onRetry={reset}
         onGoBack={() => { window.location.href = "/"; }}
         suggestions={[
-          "Refresh the page and try again",
+          "Refresh the page and try again (Cmd+Shift+R / Ctrl+Shift+R)",
           "Clear your browser cache and reload",
-          "Try using a different browser (Chrome 113+ recommended)",
-          "Ensure WebGL 2.0 is enabled in your browser settings",
+          "Try using a different browser (Chrome 113+ or Edge recommended)",
+          "Check that your GPU drivers are up to date",
         ]}
       />
     </div>

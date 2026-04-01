@@ -440,7 +440,9 @@ export const AvatarViewport: React.FC<AvatarViewportProps> = ({
         <CameraRig autoRotate={autoRotate} controlsRef={controlsRef} />
         <ScreenshotHelper screenshotRef={screenshotRef} />
 
-        <Environment files="/env/studio.hdr" background={false} />
+        {/* HDR IBL environment — unlocks PBR reflections on all materials.
+             Custom studio HDR from public/; drei preset as fallback. */}
+        <Environment files="/env/studio.hdr" preset="studio" background={false} />
 
         <Suspense fallback={<LoadingIndicator />}>
           {glbUrl ? <AvatarModel url={glbUrl} /> : <PlaceholderFigure />}

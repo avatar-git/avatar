@@ -16,10 +16,14 @@ import BodyCustomizationPanel from '../body/BodyCustomizationPanel';
 import SceneBuilderScreen from '../scene/SceneBuilderScreen';
 import AnimationLibraryScreen from '../animation/AnimationLibraryScreen';
 import ExportDialog from '../export/ExportDialog';
+import FacialHairSelectorPanel from './FacialHairSelector';
+import EyewearSelectorPanel from './EyewearSelector';
+import FootwearSelectorPanel from './FootwearSelector';
 import { ExpressionWheel } from './ExpressionWheel';
 import { FaceRegionSelector } from './FaceRegionSelector';
 import ViewportOverlay from './ViewportOverlay';
 import AISceneCopilot from '../scene/AISceneCopilot';
+import LightingPresets from './LightingPresets';
 
 interface EditorLayoutProps {
   sidebar?: ReactNode;
@@ -71,12 +75,21 @@ function CategoryPanel({ category, fallback, onExport, onExportClose }: { catego
       return <EyeColorSelector />;
     case 'outfit':
       return <ClothingSelector />;
+    case 'beard':
+      return <FacialHairSelectorPanel />;
+    case 'eyewear':
+      return <EyewearSelectorPanel />;
+    case 'shoes':
+      return <FootwearSelectorPanel />;
     case 'animation':
       return <AnimationLibraryScreen />;
     case 'scene':
       return (
         <div className="flex flex-col gap-8">
           <SceneBuilderScreen />
+          <div className="border-t border-[#494454]/20 pt-6">
+            <LightingPresets />
+          </div>
           <div className="border-t border-[#494454]/20 pt-6">
             <h3 className="font-[Manrope] text-[10px] font-bold uppercase tracking-widest text-[#A89DB4] mb-3">
               AI Scene Copilot

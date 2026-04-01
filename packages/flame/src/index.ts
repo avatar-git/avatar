@@ -50,3 +50,18 @@ export {
   type ExpressionRecording,
   type ExpressionRecordingSummary,
 } from "./expression-recording";
+export {
+  generateProceduralBody,
+  DEFAULT_BODY_PARAMS,
+  type BodyParams,
+  type FullBodyMesh,
+} from "./body-model";
+export {
+  solveSingleStep,
+  DEFAULT_SOLVER_CONFIG,
+  type ISPPRMSolverConfig,
+  type SolverResult,
+  type EnergyBreakdown,
+  type FLAMEForwardFn,
+  type FLAMETopology,
+} from "./isp-prm-solver";

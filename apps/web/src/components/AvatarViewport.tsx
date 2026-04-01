@@ -311,6 +311,31 @@ function usePageVisibility() {
   return visible;
 }
 
+/** Ground contact shadow with proper disposal to prevent GPU memory leaks. */
+function GroundShadow() {
+  const meshRef = useRef<THREE.Mesh>(null);
+
+  useEffect(() => {
+    return () => {
+      if (meshRef.current) {
+        meshRef.current.geometry?.dispose();
+        const material = meshRef.current.material;
+        if (Array.isArray(material)) material.forEach((m) => m.dispose());
+        else if (material && typeof (material as THREE.Material).dispose === "function") {
+          (material as THREE.Material).dispose();
+        }
+      }
+    };
+  }, []);
+
+  return (
+    <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.17, 0]} receiveShadow>
+      <circleGeometry args={[0.15, 32]} />
+      <meshStandardMaterial color="#060e20" opacity={0.5} transparent />
+    </mesh>
+  );
+}
+
 export default function AvatarViewport(props: AvatarViewportProps) {
   const pageVisible = usePageVisibility();
 
@@ -346,7 +371,9 @@ export default function AvatarViewport(props: AvatarViewportProps) {
         {/* Task 3: Rim light for specular highlights on skin edges (bloom approximation) */}
         <directionalLight position={[-1, 0.5, -2]} intensity={0.4} color="#ffeedd" />
         <hemisphereLight args={["#b8c9e8", "#2d1f14", 0.5]} />
-        <Environment files="/env/studio.hdr" />
+        {/* HDR IBL environment — unlocks PBR reflections on all materials.
+             Custom studio HDR from public/; drei preset as fallback. */}
+        <Environment files="/env/studio.hdr" preset="studio" />
         <PostProcessingController />
         <FLAMEMesh {...props} />
         <OrbitControls
@@ -363,11 +390,7 @@ export default function AvatarViewport(props: AvatarViewportProps) {
           maxPolarAngle={Math.PI * 0.85}
         />
         {/* Ground contact shadow hint */}
-        {/* TODO L-4: This mesh is not in FLAMEMesh disposal scope — may leak on error boundary unmount */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.17, 0]} receiveShadow>
-          <circleGeometry args={[0.15, 32]} />
-          <meshStandardMaterial color="#060e20" opacity={0.5} transparent />
-        </mesh>
+        <GroundShadow />
       </Canvas>
     </div>
   );

@@ -478,7 +478,88 @@ async function computeFLAMEMeshDirect(
   //    Uses original FLAME-space vertices + DECA camera params for correct
   //    face-to-UV mapping. Eyes, nose, mouth will appear in correct UV positions.
   const texSize = mode === "ultra" ? 2048 : mode === "standard" ? 2048 : 1024;
-  const texture = projectTextureUV(photo, texSize, verticesForProjection, faces, uvs, cameraParams);
+  let texture = projectTextureUV(photo, texSize, verticesForProjection, faces, uvs, cameraParams);
+
+  // ISP-PRM: Optional GFPGAN face restoration via HF Space API
+  // Only for standard/ultra modes (adds ~2-5 seconds latency)
+  if (mode !== "quick") {
+    try {
+      // Extract the projected texture as a base64 PNG for the GFPGAN API
+      const restoreCanvas =
+        typeof OffscreenCanvas !== "undefined"
+          ? new OffscreenCanvas(texSize, texSize)
+          : document.createElement("canvas");
+      restoreCanvas.width = texSize;
+      restoreCanvas.height = texSize;
+      const restoreCtx = restoreCanvas.getContext("2d") as
+        | CanvasRenderingContext2D
+        | OffscreenCanvasRenderingContext2D
+        | null;
+      if (restoreCtx) {
+        const clampedArr = new Uint8ClampedArray(texSize * texSize * 4);
+        clampedArr.set(texture);
+        const imgData = new ImageData(clampedArr, texSize, texSize);
+        restoreCtx.putImageData(imgData, 0, 0);
+
+        // Convert canvas to base64 PNG
+        let base64Png: string;
+        if (restoreCanvas instanceof OffscreenCanvas) {
+          const blob = await restoreCanvas.convertToBlob({ type: "image/png" });
+          const arrayBuf = await blob.arrayBuffer();
+          const bytes = new Uint8Array(arrayBuf);
+          let binary = "";
+          for (let i = 0; i < bytes.length; i++) {
+            binary += String.fromCharCode(bytes[i]);
+          }
+          base64Png = btoa(binary);
+        } else {
+          base64Png = (restoreCanvas as HTMLCanvasElement).toDataURL("image/png").split(",")[1];
+        }
+
+        const restoreResponse = await fetch("/api/avatar/gfpgan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: base64Png, model: "gfpgan" }),
+          signal: AbortSignal.timeout(15_000),
+        });
+
+        if (restoreResponse.ok) {
+          const restored = (await restoreResponse.json()) as { image?: string; processing_time?: number };
+          if (restored.image) {
+            // Decode the restored base64 image back into a texture Uint8Array
+            const restoredBytes = Uint8Array.from(atob(restored.image), (c) => c.charCodeAt(0));
+            const restoredBlob = new Blob([restoredBytes], { type: "image/png" });
+            const restoredBitmap = await createImageBitmap(restoredBlob);
+            const decodeCanvas =
+              typeof OffscreenCanvas !== "undefined"
+                ? new OffscreenCanvas(texSize, texSize)
+                : document.createElement("canvas");
+            decodeCanvas.width = texSize;
+            decodeCanvas.height = texSize;
+            const decodeCtx = decodeCanvas.getContext("2d") as
+              | CanvasRenderingContext2D
+              | OffscreenCanvasRenderingContext2D
+              | null;
+            if (decodeCtx) {
+              decodeCtx.drawImage(restoredBitmap, 0, 0, texSize, texSize);
+              const restoredData = decodeCtx.getImageData(0, 0, texSize, texSize);
+              const restoredTex = new Uint8Array(restoredData.data.buffer) as Uint8Array & {
+                coveragePercent?: number;
+              };
+              // Preserve coverage metadata from original projection
+              restoredTex.coveragePercent = (texture as Uint8Array & { coveragePercent?: number }).coveragePercent;
+              texture = restoredTex;
+              console.log(
+                `[ISP-PRM] GFPGAN face restoration applied (${restored.processing_time?.toFixed(1) ?? "?"}ms server-side)`
+              );
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("[ISP-PRM] GFPGAN restoration failed (non-blocking):", err);
+    }
+  }
 
   // ISP-PRM Phase 4: Real BiSeNet face parsing for semantic region masks.
   // Non-blocking — if BiSeNet fails, the avatar still renders with approximate semantics.

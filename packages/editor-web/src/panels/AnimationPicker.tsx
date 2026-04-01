@@ -15,21 +15,38 @@ export interface AnimationClip {
   category: AnimationCategory;
   duration: number;      // seconds
   loopable: boolean;
-  glbUrl: string;        // R2 CDN URL to animation GLB
+  glbUrl: string;        // R2 CDN URL to animation GLB (empty for procedural)
   thumbnail?: string;
+  /** Whether this animation is procedural (works without GLB files) */
+  procedural?: boolean;
+  /** Procedural animation type key */
+  proceduralType?: 'idle' | 'nod' | 'shake' | 'blink' | 'look-around' | 'thinking';
 }
 
+/**
+ * Procedural animations work without GLB files by driving FLAME expression
+ * params over time (breathing, head nod, blink cycle). These are marked
+ * with `procedural: true` and have empty glbUrl.
+ *
+ * Mixamo animations require CDN-hosted GLB files that are not yet uploaded;
+ * they are marked `procedural: false` with empty glbUrl until available.
+ */
 export const DEFAULT_ANIMATIONS: AnimationClip[] = [
-  { id: 'idle_breathe', name: 'Breathing Idle', category: 'idle', duration: 4.0, loopable: true, glbUrl: '' },
-  { id: 'idle_look', name: 'Looking Around', category: 'idle', duration: 6.0, loopable: true, glbUrl: '' },
-  { id: 'idle_shift', name: 'Weight Shift', category: 'idle', duration: 3.5, loopable: true, glbUrl: '' },
-  { id: 'walk_casual', name: 'Casual Walk', category: 'walk', duration: 1.2, loopable: true, glbUrl: '' },
-  { id: 'walk_confident', name: 'Confident Walk', category: 'walk', duration: 1.0, loopable: true, glbUrl: '' },
-  { id: 'dance_hip_hop', name: 'Hip Hop', category: 'dance', duration: 4.0, loopable: true, glbUrl: '' },
-  { id: 'dance_salsa', name: 'Salsa', category: 'dance', duration: 5.0, loopable: true, glbUrl: '' },
-  { id: 'gesture_wave', name: 'Wave', category: 'gesture', duration: 2.0, loopable: false, glbUrl: '' },
-  { id: 'gesture_thumbsup', name: 'Thumbs Up', category: 'gesture', duration: 1.5, loopable: false, glbUrl: '' },
-  { id: 'gesture_talk', name: 'Talking', category: 'gesture', duration: 3.0, loopable: true, glbUrl: '' },
+  // -- Procedural animations (work immediately) --
+  { id: 'proc_idle_breathing', name: 'Idle Breathing', category: 'standing-idle', duration: 4.0, loopable: true, glbUrl: '', procedural: true, proceduralType: 'idle' },
+  { id: 'proc_head_nod', name: 'Head Nod', category: 'talking-gestures', duration: 1.5, loopable: false, glbUrl: '', procedural: true, proceduralType: 'nod' },
+  { id: 'proc_blink_cycle', name: 'Blink Cycle', category: 'expression', duration: 3.0, loopable: true, glbUrl: '', procedural: true, proceduralType: 'blink' },
+  { id: 'proc_head_shake', name: 'Head Shake', category: 'talking-gestures', duration: 1.8, loopable: false, glbUrl: '', procedural: true, proceduralType: 'shake' },
+  { id: 'proc_look_around', name: 'Look Around', category: 'standing-idle', duration: 4.0, loopable: true, glbUrl: '', procedural: true, proceduralType: 'look-around' },
+  // -- Mixamo animations (require CDN GLB, not yet uploaded) --
+  { id: 'idle_shift', name: 'Weight Shift', category: 'standing-idle', duration: 3.5, loopable: true, glbUrl: '' },
+  { id: 'walk_casual', name: 'Casual Walk', category: 'walking', duration: 1.2, loopable: true, glbUrl: '' },
+  { id: 'walk_confident', name: 'Confident Walk', category: 'walking', duration: 1.0, loopable: true, glbUrl: '' },
+  { id: 'dance_hip_hop', name: 'Hip Hop', category: 'dance-hiphop', duration: 4.0, loopable: true, glbUrl: '' },
+  { id: 'dance_salsa', name: 'Salsa', category: 'dance-other', duration: 5.0, loopable: true, glbUrl: '' },
+  { id: 'gesture_wave', name: 'Wave', category: 'waving-greeting', duration: 2.0, loopable: false, glbUrl: '' },
+  { id: 'gesture_thumbsup', name: 'Thumbs Up', category: 'talking-gestures', duration: 1.5, loopable: false, glbUrl: '' },
+  { id: 'gesture_talk', name: 'Talking', category: 'talking-gestures', duration: 3.0, loopable: true, glbUrl: '' },
 ];
 
 const CATEGORIES = [
@@ -65,20 +82,27 @@ export function AnimationPicker({ currentAnimId, animations, onSelectAnimation }
           <div key={cat}>
             <h4 style={styles.catTitle}>{cat.charAt(0).toUpperCase() + cat.slice(1)}</h4>
             <div style={styles.list}>
-              {clips.map((clip) => (
-                <button
-                  key={clip.id}
-                  style={{
-                    ...styles.clipBtn,
-                    ...(currentAnimId === clip.id ? styles.clipActive : {}),
-                  }}
-                  onClick={() => onSelectAnimation(currentAnimId === clip.id ? null : clip.id)}
-                >
-                  <span style={styles.clipName}>{clip.name}</span>
-                  <span style={styles.clipDuration}>{clip.duration.toFixed(1)}s</span>
-                  {clip.loopable && <span style={styles.loopBadge}>↻</span>}
-                </button>
-              ))}
+              {clips.map((clip) => {
+                const isAvailable = clip.procedural || !!clip.glbUrl;
+                return (
+                  <button
+                    key={clip.id}
+                    style={{
+                      ...styles.clipBtn,
+                      ...(currentAnimId === clip.id ? styles.clipActive : {}),
+                      ...(!isAvailable ? styles.clipUnavailable : {}),
+                    }}
+                    onClick={() => isAvailable ? onSelectAnimation(currentAnimId === clip.id ? null : clip.id) : undefined}
+                    disabled={!isAvailable}
+                    title={isAvailable ? clip.name : `${clip.name} (requires Mixamo GLB upload)`}
+                  >
+                    {clip.procedural && <span style={styles.proceduralBadge}>P</span>}
+                    <span style={styles.clipName}>{clip.name}</span>
+                    <span style={styles.clipDuration}>{clip.duration.toFixed(1)}s</span>
+                    {clip.loopable && <span style={styles.loopBadge}>↻</span>}
+                  </button>
+                );
+              })}
             </div>
           </div>
         );
@@ -105,6 +129,13 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#ccc', cursor: 'pointer', fontSize: 12, textAlign: 'left' as const,
   },
   clipActive: { borderColor: '#7c3aed', background: '#1a0f2e' },
+  clipUnavailable: { opacity: 0.4, cursor: 'not-allowed' },
+  proceduralBadge: {
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    width: 16, height: 16, borderRadius: 3,
+    background: '#1e3a2e', color: '#4ade80', fontSize: 8, fontWeight: 700,
+    flexShrink: 0,
+  },
   clipName: { flex: 1 },
   clipDuration: { color: '#555', fontSize: 10 },
   loopBadge: { color: '#555', fontSize: 12 },

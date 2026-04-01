@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Manrope } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 
 const inter = Inter({
@@ -63,10 +64,8 @@ export default function RootLayout({
   return (
     <html lang="en" dir="ltr" className={`${inter.variable} ${manrope.variable}`} suppressHydrationWarning>
       <head>
-        {/* TODO L-1: Replace dangerouslySetInnerHTML with Next.js <Script> component or external script file */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
+        <Script id="theme-init" strategy="beforeInteractive">
+          {`
               // Service Worker registration
               if ('serviceWorker' in navigator) {
                 window.addEventListener('load', () => {
@@ -84,9 +83,8 @@ export default function RootLayout({
                 }
                 document.documentElement.lang = lang;
               })();
-            `,
-          }}
-        />
+          `}
+        </Script>
       </head>
       <body className="min-h-screen bg-bg-primary text-text-primary font-sans antialiased">
         {children}

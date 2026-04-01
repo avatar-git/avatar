@@ -76,6 +76,7 @@ export function App() {
 
   // Animation
   const [currentAnimId, setCurrentAnimId] = useState<string | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
 
   // Expression presets
   const [activePresetId, setActivePresetId] = useState<string | null>('neutral');
@@ -88,6 +89,30 @@ export function App() {
 
   // Face tracking (Mirror Mode)
   const faceTracking = useFaceTracking();
+
+  /** Play/pause toggle: if an animation is selected, toggles playback;
+   *  if no animation is selected, defaults to the first procedural animation. */
+  const handlePlayPause = useCallback(() => {
+    if (isPlaying) {
+      // Pause: clear the active animation
+      setCurrentAnimId(null);
+      setIsPlaying(false);
+    } else {
+      // Play: resume current or pick the first procedural animation
+      const target = currentAnimId
+        ?? DEFAULT_ANIMATIONS.find((a) => a.procedural)?.id
+        ?? DEFAULT_ANIMATIONS[0]?.id
+        ?? null;
+      setCurrentAnimId(target);
+      setIsPlaying(true);
+    }
+  }, [isPlaying, currentAnimId]);
+
+  /** Stop: clear animation and reset play state */
+  const handleStop = useCallback(() => {
+    setCurrentAnimId(null);
+    setIsPlaying(false);
+  }, []);
 
   const handleMirrorToggle = useCallback(() => {
     if (faceTracking.isTracking) {
@@ -278,7 +303,10 @@ export function App() {
               <AnimationPicker
                 currentAnimId={currentAnimId}
                 animations={DEFAULT_ANIMATIONS}
-                onSelectAnimation={setCurrentAnimId}
+                onSelectAnimation={(id) => {
+                  setCurrentAnimId(id);
+                  setIsPlaying(!!id);
+                }}
               />
             )}
             {activeTab === 'scene' && (
@@ -334,7 +362,10 @@ export function App() {
 
       {/* Bottom timeline bar */}
       <div style={styles.timeline}>
-        <button style={styles.playBtn}>▶</button>
+        <button style={styles.playBtn} onClick={handlePlayPause} title={isPlaying ? 'Pause' : 'Play'}>
+          {isPlaying ? '⏸' : '▶'}
+        </button>
+        <button style={styles.playBtn} onClick={handleStop} title="Stop">⏹</button>
         <span style={styles.timelineLabel}>
           {currentAnimId
             ? DEFAULT_ANIMATIONS.find((a) => a.id === currentAnimId)?.name ?? 'Custom'

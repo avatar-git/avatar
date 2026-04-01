@@ -37,6 +37,12 @@ reports/
 PROMPTS/
 docs/
 examples/
+Mixamo/
+scripts/
+src/
+configs/
+docker/
 
-# Git
+# Git and dev
 .git/
+.claude/

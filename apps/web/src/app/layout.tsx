@@ -40,7 +40,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#0A0E17",
+  themeColor: "#F5F5F7",
 };
 
 /**
@@ -61,7 +61,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" dir="ltr" className={`dark ${inter.variable} ${manrope.variable}`} suppressHydrationWarning>
+    <html lang="en" dir="ltr" className={`${inter.variable} ${manrope.variable}`} suppressHydrationWarning>
       <head>
         {/* TODO L-1: Replace dangerouslySetInnerHTML with Next.js <Script> component or external script file */}
         <script

@@ -25,15 +25,15 @@ export default function DevPortalShell({ children }: DevPortalShellProps) {
   const pathname = usePathname();
 
   return (
-    <div className="h-screen flex bg-bg-primary overflow-hidden">
-      {/* Left sidebar */}
-      <aside className="w-60 shrink-0 border-e border-white/[0.06] bg-white/[0.01] flex flex-col">
+    <div className="h-screen flex bg-[#F5F5F7] overflow-hidden">
+      {/* Left sidebar — white bg */}
+      <aside className="w-60 shrink-0 border-r border-black/[0.08] bg-white flex flex-col">
         {/* Sidebar header */}
-        <div className="h-14 shrink-0 flex items-center gap-2.5 px-4 border-b border-white/[0.06]">
-          <div className="w-7 h-7 rounded-lg bg-accent-primary flex items-center justify-center">
+        <div className="h-14 shrink-0 flex items-center gap-2.5 px-4 border-b border-black/[0.08]">
+          <div className="w-7 h-7 rounded-lg bg-[#1D1D1F] flex items-center justify-center">
             <span className="text-white text-xs font-bold font-[family-name:var(--font-manrope)]">M</span>
           </div>
-          <span className="text-sm font-semibold text-white font-[family-name:var(--font-manrope)]">
+          <span className="text-sm font-semibold text-[#1D1D1F] font-[family-name:var(--font-manrope)]">
             Developer Portal
           </span>
         </div>
@@ -52,8 +52,8 @@ export default function DevPortalShell({ children }: DevPortalShellProps) {
                     href={item.href}
                     className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors ${
                       isActive
-                        ? "bg-accent-primary/10 text-accent-primary font-medium"
-                        : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
+                        ? "bg-[#F5F5F7] text-[#1D1D1F] font-medium border-l-2 border-l-[#1D1D1F]"
+                        : "text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.04]"
                     }`}
                     aria-current={isActive ? "page" : undefined}
                   >
@@ -81,13 +81,13 @@ export default function DevPortalShell({ children }: DevPortalShellProps) {
 
       {/* Main area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top header */}
-        <header className="h-14 shrink-0 flex items-center justify-between px-6 border-b border-white/[0.06] bg-white/[0.01]">
+        {/* Top header — glass surface */}
+        <header className="h-14 shrink-0 flex items-center justify-between px-6 border-b border-black/[0.08] bg-white/85 backdrop-blur-[30px]">
           <div />
           <div className="flex items-center gap-3">
             <button
               type="button"
-              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.04] transition-colors"
+              className="p-2 rounded-lg text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.04] transition-colors"
               aria-label="Settings"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -96,7 +96,7 @@ export default function DevPortalShell({ children }: DevPortalShellProps) {
               </svg>
             </button>
             {/* User avatar placeholder */}
-            <div className="w-7 h-7 rounded-full bg-white/[0.08] border border-white/[0.06]" />
+            <div className="w-7 h-7 rounded-full bg-[#F5F5F7] border border-black/[0.08]" />
           </div>
         </header>
 

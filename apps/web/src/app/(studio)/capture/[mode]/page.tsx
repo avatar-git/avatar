@@ -6,9 +6,11 @@
  */
 
 import { useParams, useRouter } from "next/navigation";
-import { useState, useCallback, Suspense, lazy } from "react";
+import { useState, useCallback, useEffect, Suspense, lazy } from "react";
 import { motion } from "framer-motion";
 import type { CaptureModeId } from "@/components/capture/CaptureModeTabs";
+import { useExpressionRecording } from "@/hooks/useExpressionRecording";
+import { mapCaptureModeToMethod } from "@morphaze/flame";
 
 const SinglePhotoCapture = lazy(() => import("@/components/capture/SinglePhotoCapture"));
 const ThreePhotoCapture = lazy(() => import("@/components/capture/ThreePhotoCapture"));
@@ -62,15 +64,40 @@ export default function CaptureModePage() {
   const [captured, setCaptured] = useState(false);
 
   const isValidMode = VALID_MODES.includes(mode as CaptureModeId);
+  const captureMethod = isValidMode
+    ? mapCaptureModeToMethod(mode as "quick" | "standard" | "ultra" | "video" | "live" | "text")
+    : "quick_selfie";
+  const expression = useExpressionRecording(captureMethod);
+
+  // Start expression recording when capture begins (skip for text mode)
+  useEffect(() => {
+    if (isValidMode && mode !== "text" && !captured) {
+      expression.startRecording().catch(() => {
+        // Expression recording is optional — camera may not be available yet
+      });
+    }
+    return () => {
+      if (expression.isRecording) {
+        expression.stopRecording();
+      }
+    };
+  }, [isValidMode, mode, captured]); // eslint-disable-line react-hooks/exhaustive-deps
   const guidance = isValidMode ? MODE_GUIDANCE[mode as CaptureModeId] : null;
 
   const handleCapture = useCallback(
     (_data: ImageData | ImageData[]) => {
+      // Stop expression recording and log result
+      const recording = expression.stopRecording();
+      if (recording) {
+        console.log(
+          `[Expression] Captured ${recording.frames.length} frames, ` +
+          `${recording.fps.toFixed(1)} fps, best neutral at index ${recording.bestNeutralIndex}`
+        );
+      }
       setCaptured(true);
-      // Navigate to processing with mode context
       router.push("/processing");
     },
-    [router],
+    [router, expression],
   );
 
   const handleVideoCapture = useCallback(
@@ -131,10 +158,10 @@ export default function CaptureModePage() {
           <Suspense fallback={<CaptureLoading />}>
             {mode === "quick" && <SinglePhotoCapture onCapture={handleCapture} />}
             {mode === "standard" && <ThreePhotoCapture onCapture={handleCapture} />}
-            {mode === "ultra" && <UltraCapture360 onCapture={handleCapture} />}
+            {mode === "ultra" && <UltraCapture360 onComplete={handleCapture} onCancel={() => router.push("/capture")} />}
             {mode === "video" && <VideoCapture onCapture={handleVideoCapture} />}
-            {mode === "live" && <LiveCameraCapture onCapture={handleCapture} />}
-            {mode === "text" && <DescriptionCapture onCapture={handleCapture} />}
+            {mode === "live" && <LiveCameraCapture onSessionRecorded={(_frames, bestPhoto) => handleCapture(bestPhoto)} />}
+            {mode === "text" && <DescriptionCapture apiKey="" projectId="default" onAvatarReady={() => {}} />}
           </Suspense>
         </motion.div>
       )}

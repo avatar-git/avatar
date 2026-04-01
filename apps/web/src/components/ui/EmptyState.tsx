@@ -12,16 +12,16 @@ interface EmptyStateProps {
 export default function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
     <div className="w-full max-w-md mx-auto">
-      <div className="flex flex-col items-center text-center px-8 py-12 rounded-2xl backdrop-blur-md bg-white/[0.03] border border-white/[0.06]">
+      <div className="flex flex-col items-center text-center px-8 py-12 rounded-[28px] bg-white shadow-[0_10px_40px_rgba(0,0,0,0.04)]">
         {/* Icon area */}
-        <div className="mb-6 flex items-center justify-center w-16 h-16 rounded-2xl bg-white/[0.04] border border-white/[0.06]">
+        <div className="mb-6 flex items-center justify-center w-16 h-16 rounded-2xl bg-[#F5F5F7] border border-black/[0.08]">
           {icon ?? (
             <svg
               width="28"
               height="28"
               viewBox="0 0 24 24"
               fill="none"
-              stroke="rgba(148,163,184,0.5)"
+              stroke="#6E6E73"
               strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -33,10 +33,10 @@ export default function EmptyState({ icon, title, description, action }: EmptySt
         </div>
 
         {/* Title */}
-        <h3 className="text-base font-semibold text-white mb-2">{title}</h3>
+        <h3 className="text-base font-semibold text-[#1D1D1F] mb-2">{title}</h3>
 
         {/* Description */}
-        <p className="text-sm text-slate-400 leading-relaxed mb-6 max-w-xs">
+        <p className="text-sm text-[#6E6E73] leading-relaxed mb-6 max-w-xs">
           {description}
         </p>
 
@@ -44,7 +44,7 @@ export default function EmptyState({ icon, title, description, action }: EmptySt
         {action && (
           <button
             onClick={action.onClick}
-            className="px-6 py-2.5 rounded-full text-sm font-medium text-white bg-indigo-500 hover:bg-indigo-400 shadow-lg shadow-indigo-500/20 transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:ring-offset-2 focus:ring-offset-[#0a0e1a]"
+            className="px-6 py-2.5 rounded-full text-sm font-medium text-white bg-[#1D1D1F] hover:bg-[#333336] shadow-lg shadow-black/10 transition-all focus:outline-none focus:ring-2 focus:ring-[#1D1D1F]/40 focus:ring-offset-2 focus:ring-offset-[#F5F5F7]"
           >
             {action.label}
           </button>

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Studio Lobby — Capture mode selection and recent avatars.
+ * Studio Lobby -- Capture mode selection and recent avatars.
  * Entry point for studio.morphaze.com.
  */
 
@@ -13,7 +13,7 @@ import CaptureModeTabs, { type CaptureModeId } from "@/components/capture/Captur
 function useGPUTier(): { label: string; color: string } {
   const [tier, setTier] = useState<{ label: string; color: string }>({
     label: "Detecting...",
-    color: "text-slate-400",
+    color: "text-[#6E6E73]",
   });
 
   useEffect(() => {
@@ -21,7 +21,7 @@ function useGPUTier(): { label: string; color: string } {
       const canvas = document.createElement("canvas");
       const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
       if (!gl) {
-        setTier({ label: "No WebGL", color: "text-red-400" });
+        setTier({ label: "No WebGL", color: "text-red-600" });
         return;
       }
       const ext = gl.getExtension("WEBGL_debug_renderer_info");
@@ -31,14 +31,14 @@ function useGPUTier(): { label: string; color: string } {
       const rendererLower = (renderer as string).toLowerCase();
 
       if (/apple m[2-9]|nvidia rtx|radeon rx 7/i.test(rendererLower)) {
-        setTier({ label: `High — ${renderer}`, color: "text-green-400" });
+        setTier({ label: `High -- ${renderer}`, color: "text-green-600" });
       } else if (/nvidia|radeon|intel (iris|arc)/i.test(rendererLower)) {
-        setTier({ label: `Medium — ${renderer}`, color: "text-yellow-400" });
+        setTier({ label: `Medium -- ${renderer}`, color: "text-amber-600" });
       } else {
-        setTier({ label: `Basic — ${renderer}`, color: "text-orange-400" });
+        setTier({ label: `Basic -- ${renderer}`, color: "text-orange-600" });
       }
     } catch {
-      setTier({ label: "Detection failed", color: "text-slate-500" });
+      setTier({ label: "Detection failed", color: "text-[#6E6E73]" });
     }
   }, []);
 
@@ -68,14 +68,39 @@ const MODE_DESCRIPTIONS: Record<CaptureModeId, { summary: string; quality: strin
   },
   text: {
     summary: "Describe the face you want in natural language.",
-    quality: "Generative params — no photo likeness. Experimental feature.",
+    quality: "Generative params -- no photo likeness. Experimental feature.",
   },
+};
+
+/**
+ * Card material class sets for each capture mode.
+ * Quick=WHITE, Standard=DIAMOND (recommended), Ultra=CHARCOAL,
+ * Video=WHITE, Live=DIAMOND, Text=CHARCOAL
+ */
+const MODE_CARD_STYLE: Record<CaptureModeId, string> = {
+  quick: "bg-white rounded-[28px] shadow-[0_10px_40px_rgba(0,0,0,0.04)]",
+  standard: "bg-white/85 backdrop-blur-[30px] border border-black/[0.08] rounded-[28px] ring-1 ring-[#CEFF00]/40",
+  ultra: "bg-[#1D1D1F] text-white rounded-[28px] shadow-[0_10px_40px_rgba(0,0,0,0.04)]",
+  video: "bg-white rounded-[28px] shadow-[0_10px_40px_rgba(0,0,0,0.04)]",
+  live: "bg-white/85 backdrop-blur-[30px] border border-black/[0.08] rounded-[28px]",
+  text: "bg-[#1D1D1F] text-white rounded-[28px] shadow-[0_10px_40px_rgba(0,0,0,0.04)]",
+};
+
+/** Whether the mode card is dark (charcoal) so inner text colors adapt */
+const MODE_IS_DARK: Record<CaptureModeId, boolean> = {
+  quick: false,
+  standard: false,
+  ultra: true,
+  video: false,
+  live: false,
+  text: true,
 };
 
 export default function StudioLobbyPage() {
   const [selectedMode, setSelectedMode] = useState<CaptureModeId>("quick");
   const gpuTier = useGPUTier();
   const modeInfo = MODE_DESCRIPTIONS[selectedMode];
+  const isDark = MODE_IS_DARK[selectedMode];
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center p-8 gap-8 overflow-y-auto">
@@ -85,10 +110,10 @@ export default function StudioLobbyPage() {
         animate={{ opacity: 1, y: 0 }}
         className="text-center"
       >
-        <h1 className="text-3xl font-bold tracking-tight text-white mb-2">
+        <h1 className="text-3xl font-bold tracking-tight text-[#1D1D1F] mb-2">
           Avatar Studio
         </h1>
-        <p className="text-sm text-slate-400 max-w-md">
+        <p className="text-sm text-[#6E6E73] max-w-md">
           Choose a capture mode to begin creating your 3D face mesh.
           Quality and processing time vary by method.
         </p>
@@ -99,7 +124,7 @@ export default function StudioLobbyPage() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.2 }}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08]"
+        className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-black/[0.08] shadow-[0_2px_8px_rgba(0,0,0,0.04)]"
       >
         <div className="w-2 h-2 rounded-full bg-current" />
         <span className={`text-xs font-medium ${gpuTier.color}`}>
@@ -115,24 +140,31 @@ export default function StudioLobbyPage() {
         className="w-full max-w-2xl"
       >
         <CaptureModeTabs
-          selected={selectedMode}
-          onSelect={(mode) => setSelectedMode(mode)}
+          active={selectedMode}
+          onChange={(mode: CaptureModeId) => setSelectedMode(mode)}
         />
       </motion.div>
 
-      {/* Mode Description Card */}
+      {/* Mode Description Card — material varies by selected mode */}
       <motion.div
         key={selectedMode}
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-lg rounded-xl border border-white/[0.08] bg-white/[0.03] p-6"
+        className={`w-full max-w-lg p-6 ${MODE_CARD_STYLE[selectedMode]}`}
       >
-        <h3 className="text-sm font-semibold text-white mb-2 capitalize">
-          {selectedMode} Capture
-        </h3>
-        <p className="text-sm text-slate-400 mb-3">{modeInfo.summary}</p>
-        <div className="text-xs text-slate-500 border-t border-white/[0.06] pt-3">
-          <span className="font-medium text-slate-400">Expected quality:</span>{" "}
+        <div className="flex items-center justify-between mb-2">
+          <h3 className={`text-sm font-semibold capitalize ${isDark ? "text-white" : "text-[#1D1D1F]"}`}>
+            {selectedMode} Capture
+          </h3>
+          {selectedMode === "standard" && (
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[#CEFF00] bg-[#1D1D1F] px-2 py-0.5 rounded-full">
+              Recommended
+            </span>
+          )}
+        </div>
+        <p className={`text-sm mb-3 ${isDark ? "text-white/70" : "text-[#6E6E73]"}`}>{modeInfo.summary}</p>
+        <div className={`text-xs border-t pt-3 ${isDark ? "border-white/[0.1] text-white/50" : "border-black/[0.08] text-[#6E6E73]"}`}>
+          <span className={`font-medium ${isDark ? "text-white/70" : "text-[#1D1D1F]"}`}>Expected quality:</span>{" "}
           {modeInfo.quality}
         </div>
       </motion.div>
@@ -141,33 +173,33 @@ export default function StudioLobbyPage() {
       <div className="flex flex-col sm:flex-row gap-3">
         <a
           href={`/capture/${selectedMode}`}
-          className="px-8 py-3 rounded-full text-sm font-semibold text-white bg-indigo-500 hover:bg-indigo-400 transition-colors shadow-lg shadow-indigo-500/20"
+          className="px-8 py-3 rounded-full text-sm font-semibold text-white bg-[#1D1D1F] hover:bg-[#333336] transition-colors shadow-lg shadow-black/10"
         >
           Start {selectedMode.charAt(0).toUpperCase() + selectedMode.slice(1)} Capture
         </a>
         <button
-          className="px-6 py-3 rounded-full text-sm text-slate-400 border border-white/[0.1] hover:border-white/[0.2] hover:bg-white/[0.03] transition-colors"
+          className="px-6 py-3 rounded-full text-sm text-[#6E6E73] border border-black/[0.1] hover:border-black/[0.2] hover:bg-white transition-colors"
           title="Scan QR code to capture from your phone's camera"
         >
           Capture from Phone (QR)
         </button>
       </div>
 
-      {/* Recent Avatars — empty state */}
+      {/* Recent Avatars -- empty state */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.4 }}
         className="w-full max-w-2xl mt-4"
       >
-        <h2 className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-3">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-[#6E6E73] mb-3">
           Recent Avatars
         </h2>
-        <div className="rounded-xl border border-dashed border-white/[0.08] bg-white/[0.01] p-8 text-center">
-          <p className="text-sm text-slate-500">
+        <div className="rounded-[28px] border border-dashed border-black/[0.08] bg-white p-8 text-center shadow-[0_10px_40px_rgba(0,0,0,0.04)]">
+          <p className="text-sm text-[#6E6E73]">
             No avatars yet. Create one to see it here.
           </p>
-          <p className="text-xs text-slate-600 mt-1">
+          <p className="text-xs text-[#6E6E73]/70 mt-1">
             Avatars are stored in your browser (IndexedDB). Nothing is uploaded unless you choose to export.
           </p>
         </div>

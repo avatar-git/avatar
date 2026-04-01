@@ -82,7 +82,7 @@ export default function DescriptionCapture({
     async (jobId: string): Promise<{ status: string; glbUrl?: string }> => {
       const maxAttempts = 60;
       for (let i = 0; i < maxAttempts; i++) {
-        const res = await fetch(`${baseUrl}/generate/status/${jobId}`, {
+        const res = await fetch(`${baseUrl}/api/text-to-avatar/status/${jobId}`, {
           headers: { Authorization: `Bearer ${apiKey}` },
         });
         const data = await res.json();
@@ -104,7 +104,7 @@ export default function DescriptionCapture({
 
     try {
       addMessage("system", "Generating your avatar...");
-      const result = await apiRequest("/generate/from-description", {
+      const result = await apiRequest("/api/text-to-avatar", {
         description,
         orgId: "default",
         projectId,

@@ -53,15 +53,15 @@ export default function AdminShell({
   const pathname = usePathname();
 
   return (
-    <div className="h-screen flex bg-bg-primary overflow-hidden">
-      {/* Left sidebar */}
-      <aside className="w-[260px] shrink-0 border-e border-white/[0.06] bg-white/[0.01] flex flex-col">
+    <div className="h-screen flex bg-[#F5F5F7] overflow-hidden">
+      {/* Left sidebar — white bg */}
+      <aside className="w-[260px] shrink-0 border-r border-black/[0.08] bg-white flex flex-col">
         {/* Sidebar header */}
-        <div className="h-14 shrink-0 flex items-center gap-2.5 px-4 border-b border-white/[0.06]">
-          <div className="w-7 h-7 rounded-lg bg-red-500/20 border border-red-500/30 flex items-center justify-center">
-            <span className="text-red-400 text-xs font-bold font-[family-name:var(--font-manrope)]">A</span>
+        <div className="h-14 shrink-0 flex items-center gap-2.5 px-4 border-b border-black/[0.08]">
+          <div className="w-7 h-7 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center">
+            <span className="text-red-600 text-xs font-bold font-[family-name:var(--font-manrope)]">A</span>
           </div>
-          <span className="text-sm font-semibold text-white font-[family-name:var(--font-manrope)]">
+          <span className="text-sm font-semibold text-[#1D1D1F] font-[family-name:var(--font-manrope)]">
             Morphaze Admin
           </span>
         </div>
@@ -70,7 +70,7 @@ export default function AdminShell({
         <nav className="flex-1 overflow-y-auto py-3 px-2">
           {NAV_SECTIONS.map((section) => (
             <div key={section.title} className="mb-4">
-              <h3 className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <h3 className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#6E6E73]">
                 {section.title}
               </h3>
               <ul className="space-y-0.5">
@@ -85,8 +85,8 @@ export default function AdminShell({
                         href={item.href}
                         className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors ${
                           isActive
-                            ? "bg-red-500/10 text-red-400 font-medium"
-                            : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
+                            ? "bg-red-50 text-red-600 font-medium"
+                            : "text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.04]"
                         }`}
                         aria-current={isActive ? "page" : undefined}
                       >
@@ -116,15 +116,15 @@ export default function AdminShell({
 
       {/* Main area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top header */}
-        <header className="h-14 shrink-0 flex items-center justify-between px-6 border-b border-white/[0.06] bg-white/[0.01]">
+        {/* Top header — glass surface */}
+        <header className="h-14 shrink-0 flex items-center justify-between px-6 border-b border-black/[0.08] bg-white/85 backdrop-blur-[30px]">
           <div className="flex items-center gap-3">
             {/* Environment badge */}
             <span
               className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
                 environment === "production"
-                  ? "bg-red-500/15 text-red-400 border border-red-500/20"
-                  : "bg-amber-500/15 text-amber-400 border border-amber-500/20"
+                  ? "bg-red-50 text-red-600 border border-red-200"
+                  : "bg-amber-50 text-amber-600 border border-amber-200"
               }`}
             >
               {environment}
@@ -132,8 +132,8 @@ export default function AdminShell({
           </div>
           <div className="flex items-center gap-3">
             {/* Admin user */}
-            <div className="w-7 h-7 rounded-full bg-red-500/15 border border-red-500/20 flex items-center justify-center">
-              <span className="text-red-400 text-[10px] font-bold">AD</span>
+            <div className="w-7 h-7 rounded-full bg-red-50 border border-red-200 flex items-center justify-center">
+              <span className="text-red-600 text-[10px] font-bold">AD</span>
             </div>
           </div>
         </header>

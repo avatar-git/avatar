@@ -10,16 +10,16 @@ const dotStyles = {
   active: 'bg-green-500',
   pending: 'bg-amber-500',
   error: 'bg-red-500',
-  inactive: 'bg-slate-500',
-  unavailable: 'bg-slate-600 border border-dashed border-slate-400',
+  inactive: 'bg-[#6E6E73]',
+  unavailable: 'bg-[#6E6E73] border border-dashed border-[#6E6E73]',
 } as const;
 
 const textStyles = {
-  active: 'text-green-400',
-  pending: 'text-amber-400',
-  error: 'text-red-400',
-  inactive: 'text-slate-400',
-  unavailable: 'text-slate-500',
+  active: 'text-green-600',
+  pending: 'text-amber-600',
+  error: 'text-red-600',
+  inactive: 'text-[#6E6E73]',
+  unavailable: 'text-[#6E6E73]',
 } as const;
 
 export default function StatusBadge({ status, label, size = 'md' }: StatusBadgeProps) {

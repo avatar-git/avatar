@@ -36,22 +36,22 @@ export default function StudioShell({
   onPanelChange,
 }: StudioShellProps) {
   return (
-    <div className="h-screen flex flex-col bg-bg-primary overflow-hidden">
-      {/* Top bar */}
-      <header className="h-12 shrink-0 flex items-center justify-between px-4 border-b border-white/[0.06] bg-white/[0.02]">
+    <div className="h-screen flex flex-col bg-[#F5F5F7] overflow-hidden">
+      {/* Top bar — glass surface */}
+      <header className="h-12 shrink-0 flex items-center justify-between px-4 border-b border-black/[0.08] bg-white/85 backdrop-blur-[30px]">
         <div className="flex items-center gap-3">
           {/* Logo */}
           <a href="/" className="flex items-center gap-2 shrink-0">
-            <div className="w-6 h-6 rounded-md bg-accent-primary flex items-center justify-center">
+            <div className="w-6 h-6 rounded-md bg-[#1D1D1F] flex items-center justify-center">
               <span className="text-white text-xs font-bold font-[family-name:var(--font-manrope)]">M</span>
             </div>
           </a>
-          <div className="w-px h-5 bg-white/[0.08]" />
-          <span className="text-xs text-slate-400 font-medium">Avatar Studio</span>
+          <div className="w-px h-5 bg-black/[0.08]" />
+          <span className="text-xs text-[#6E6E73] font-medium">Avatar Studio</span>
           {avatarName && (
             <>
-              <div className="w-px h-5 bg-white/[0.08]" />
-              <span className="text-xs text-white font-medium truncate max-w-[180px]">{avatarName}</span>
+              <div className="w-px h-5 bg-black/[0.08]" />
+              <span className="text-xs text-[#1D1D1F] font-medium truncate max-w-[180px]">{avatarName}</span>
             </>
           )}
         </div>
@@ -61,7 +61,7 @@ export default function StudioShell({
           <button
             type="button"
             onClick={onUndo}
-            className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.04] transition-colors disabled:opacity-30"
+            className="p-1.5 rounded-md text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.04] transition-colors disabled:opacity-30"
             aria-label="Undo"
             disabled={!onUndo}
           >
@@ -72,7 +72,7 @@ export default function StudioShell({
           <button
             type="button"
             onClick={onRedo}
-            className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.04] transition-colors disabled:opacity-30"
+            className="p-1.5 rounded-md text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.04] transition-colors disabled:opacity-30"
             aria-label="Redo"
             disabled={!onRedo}
           >
@@ -81,13 +81,13 @@ export default function StudioShell({
             </svg>
           </button>
 
-          <div className="w-px h-5 bg-white/[0.08] mx-1" />
+          <div className="w-px h-5 bg-black/[0.08] mx-1" />
 
           {/* Export CTA */}
           <button
             type="button"
             onClick={onExport}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-accent-primary hover:bg-indigo-400 transition-colors"
+            className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-[#1D1D1F] hover:bg-[#333336] transition-colors"
           >
             Export
           </button>
@@ -95,8 +95,8 @@ export default function StudioShell({
       </header>
 
       <div className="flex flex-1 min-h-0">
-        {/* Left sidebar rail */}
-        <aside className="w-16 shrink-0 border-e border-white/[0.06] bg-white/[0.01] flex flex-col items-center py-2 gap-0.5 overflow-y-auto">
+        {/* Left sidebar rail — white bg */}
+        <aside className="w-16 shrink-0 border-r border-black/[0.08] bg-white flex flex-col items-center py-2 gap-0.5 overflow-y-auto">
           {SIDEBAR_ITEMS.map((item) => {
             const isActive = activePanel === item.id;
             return (
@@ -106,8 +106,8 @@ export default function StudioShell({
                 onClick={() => onPanelChange?.(item.id)}
                 className={`w-12 h-12 flex flex-col items-center justify-center gap-0.5 rounded-lg transition-colors ${
                   isActive
-                    ? "bg-accent-primary/15 text-accent-primary"
-                    : "text-slate-500 hover:text-slate-300 hover:bg-white/[0.04]"
+                    ? "bg-[#1D1D1F] text-white"
+                    : "text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.04]"
                 }`}
                 title={item.label}
                 aria-label={item.label}
@@ -136,8 +136,8 @@ export default function StudioShell({
           <div className="flex-1 min-h-0">{children}</div>
 
           {/* Bottom tray */}
-          <div className="h-10 shrink-0 border-t border-white/[0.06] bg-white/[0.01] flex items-center px-4">
-            <span className="text-[10px] text-slate-500">Timeline / Status</span>
+          <div className="h-10 shrink-0 border-t border-black/[0.08] bg-white flex items-center px-4">
+            <span className="text-[10px] text-[#6E6E73]">Timeline / Status</span>
           </div>
         </main>
       </div>

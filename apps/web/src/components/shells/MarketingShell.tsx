@@ -58,18 +58,18 @@ export default function MarketingShell({ children }: MarketingShellProps) {
   const toggleMenu = useCallback(() => setMobileMenuOpen((v) => !v), []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-bg-primary">
-      {/* Navbar */}
+    <div className="min-h-screen flex flex-col bg-[#F5F5F7]">
+      {/* Navbar — glass on light */}
       <header className="fixed top-0 inset-x-0 z-50">
-        <nav className="bg-white/[0.03] backdrop-blur-xl border-b border-white/[0.06]">
+        <nav className="bg-white/85 backdrop-blur-[30px] border-b border-black/[0.08]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-between h-16">
               {/* Logo */}
               <a href="/" className="flex items-center gap-2 shrink-0">
-                <div className="w-8 h-8 rounded-lg bg-accent-primary flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#1D1D1F] flex items-center justify-center">
                   <span className="text-white font-bold text-sm font-[family-name:var(--font-manrope)]">M</span>
                 </div>
-                <span className="text-white font-semibold text-lg font-[family-name:var(--font-manrope)] hidden sm:block">
+                <span className="text-[#1D1D1F] font-semibold text-lg font-[family-name:var(--font-manrope)] hidden sm:block">
                   Morphaze
                 </span>
               </a>
@@ -80,7 +80,7 @@ export default function MarketingShell({ children }: MarketingShellProps) {
                   <a
                     key={link.href}
                     href={link.href}
-                    className="px-3 py-2 text-sm text-slate-300 hover:text-white transition-colors rounded-lg hover:bg-white/[0.04]"
+                    className="px-3 py-2 text-sm text-[#6E6E73] hover:text-[#1D1D1F] transition-colors rounded-lg hover:bg-black/[0.04]"
                   >
                     {link.label}
                   </a>
@@ -89,10 +89,10 @@ export default function MarketingShell({ children }: MarketingShellProps) {
 
               {/* CTA buttons */}
               <div className="hidden md:flex items-center gap-3">
-                <a href="/sign-in" className="btn-ghost text-sm">
+                <a href="/sign-in" className="px-4 py-2 text-sm text-[#6E6E73] hover:text-[#1D1D1F] transition-colors">
                   Sign In
                 </a>
-                <a href="/get-started" className="btn-primary text-sm">
+                <a href="/get-started" className="px-4 py-2 rounded-full text-sm font-medium text-white bg-[#1D1D1F] hover:bg-[#333336] transition-colors">
                   Get Started
                 </a>
               </div>
@@ -101,7 +101,7 @@ export default function MarketingShell({ children }: MarketingShellProps) {
               <button
                 type="button"
                 onClick={toggleMenu}
-                className="md:hidden p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.04] transition-colors"
+                className="md:hidden p-2 rounded-lg text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.04] transition-colors"
                 aria-label="Toggle navigation menu"
                 aria-expanded={mobileMenuOpen}
               >
@@ -125,22 +125,22 @@ export default function MarketingShell({ children }: MarketingShellProps) {
 
           {/* Mobile menu */}
           {mobileMenuOpen && (
-            <div className="md:hidden border-t border-white/[0.06] bg-white/[0.03] backdrop-blur-xl">
+            <div className="md:hidden border-t border-black/[0.08] bg-white/85 backdrop-blur-[30px]">
               <div className="px-4 py-3 space-y-1">
                 {NAV_LINKS.map((link) => (
                   <a
                     key={link.href}
                     href={link.href}
-                    className="block px-3 py-2.5 text-sm text-slate-300 hover:text-white hover:bg-white/[0.04] rounded-lg transition-colors"
+                    className="block px-3 py-2.5 text-sm text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.04] rounded-lg transition-colors"
                   >
                     {link.label}
                   </a>
                 ))}
-                <hr className="border-white/[0.06] my-2" />
-                <a href="/sign-in" className="block px-3 py-2.5 text-sm text-slate-300 hover:text-white">
+                <hr className="border-black/[0.08] my-2" />
+                <a href="/sign-in" className="block px-3 py-2.5 text-sm text-[#6E6E73] hover:text-[#1D1D1F]">
                   Sign In
                 </a>
-                <a href="/get-started" className="block px-3 py-2.5 text-sm font-medium text-accent-primary">
+                <a href="/get-started" className="block px-3 py-2.5 text-sm font-medium text-[#1D1D1F]">
                   Get Started
                 </a>
               </div>
@@ -153,12 +153,12 @@ export default function MarketingShell({ children }: MarketingShellProps) {
       <main className="flex-1 pt-16">{children}</main>
 
       {/* Footer */}
-      <footer className="border-t border-white/[0.06] bg-white/[0.01]">
+      <footer className="border-t border-black/[0.08] bg-[#F5F5F7]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             {FOOTER_COLUMNS.map((col) => (
               <div key={col.title}>
-                <h4 className="text-sm font-semibold text-white mb-4 font-[family-name:var(--font-manrope)]">
+                <h4 className="text-sm font-semibold text-[#1D1D1F] mb-4 font-[family-name:var(--font-manrope)]">
                   {col.title}
                 </h4>
                 <ul className="space-y-2.5">
@@ -166,7 +166,7 @@ export default function MarketingShell({ children }: MarketingShellProps) {
                     <li key={link.href}>
                       <a
                         href={link.href}
-                        className="text-sm text-slate-400 hover:text-white transition-colors"
+                        className="text-sm text-[#6E6E73] hover:text-[#1D1D1F] transition-colors"
                       >
                         {link.label}
                       </a>
@@ -176,8 +176,8 @@ export default function MarketingShell({ children }: MarketingShellProps) {
               </div>
             ))}
           </div>
-          <div className="mt-12 pt-8 border-t border-white/[0.06] text-center">
-            <p className="text-xs text-slate-500">
+          <div className="mt-12 pt-8 border-t border-black/[0.08] text-center">
+            <p className="text-xs text-[#6E6E73]">
               &copy; {new Date().getFullYear()} Morphaze. All rights reserved.
             </p>
           </div>
